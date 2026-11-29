@@ -11417,6 +11417,13 @@
         "indexed": true
       },
       {
+        "path": "reviews/FIRST_PRINCIPLES_REVIEW_2026-11-28.md",
+        "bytes": 43379,
+        "sha256": "aee36761674a21d1d932503e6d00671ea2eed1cb37aa49e1b844bea6bd0afccf",
+        "git_blob_oid": "b1132e1804e3aabc594ca30d0997b4f457b457eb",
+        "indexed": true
+      },
+      {
         "path": "reviews/ncp2-advisory/2026-11-14-fable-consult-on-revision-5/checker/lockstep_check.py",
         "bytes": 23565,
         "sha256": "2cdb78dabbc04c55be8222259d0da052cb2c6dfe2a3c22a579d9b433defb4d77",
@@ -13249,7 +13256,7 @@
     ]
   },
   "counts": {
-    "text_files": 1853,
+    "text_files": 1854,
     "binary_or_non_utf8_files": 29,
     "occurrences": 384,
     "by_token_id": {
@@ -13282,7 +13289,7 @@
       "VALIDATED_CANONICAL_DEFAULT": 3
     }
   },
-  "scanned_path_set_sha256": "54cbbef8af75c0946c17c5ca9dbc1cccf3ab73700275b7137767e0177946068a",
+  "scanned_path_set_sha256": "0e48a6c666e69dc00a033bfba674ecb47f3e324c1f231f1f1583a1f4a9560044",
   "occurrences": [
     {
       "id": "NCP-LATENT-05F479E829ACBE3A83E8",
