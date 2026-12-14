@@ -129,15 +129,20 @@ class FrameTests(unittest.TestCase):
             F.encode({"a": [nested]})
 
     def test_json_padding_is_exact(self) -> None:
-        # Section 3, rule 4: { first, } last, then only the padding that alignment needs.
+        # Section 3, rule 4: { first, } last, then only the padding that alignment needs (0 to 7 spaces).
         F.decode(raw_frame(b'{"a":1}'), F.HANDSHAKE_BOUND)
+        F.decode(raw_frame(b'{"a":1234567}', pad=b" " * 7), F.HANDSHAKE_BOUND)
         for name, frame in {
-            "eight spaces": raw_frame(b'{"a":1}', pad=b" " * 9),
+            "eight spaces": raw_frame(b'{"a":123456}', pad=b" " * 8),
+            "nine spaces": raw_frame(b'{"a":1}', pad=b" " * 9),
             "tab and newline": raw_frame(b'{"a":1}', pad=b"\t\n\r\n "),
             "leading spaces": raw_frame(b"        " + b'{"a":1}'),
         }.items():
             with self.subTest(name), self.assertRaises(F.FrameError):
                 F.decode(frame, F.HANDSHAKE_BOUND)
+        # Encoders also refuse a plain dict carrying a fake ncp.array reference without an Array.
+        with self.assertRaises(F.FrameError):
+            F.encode({"v": {"ncp.array": {"dtype": "u8", "shape": [1], "att": 0}}})
 
     def test_the_json_region_is_at_most_one_mebibyte(self) -> None:
         big = {"a": "x" * (F.MAX_JSON - 16)}
@@ -207,13 +212,22 @@ class FrameTests(unittest.TestCase):
         with ncp.Client(channel, CONTRACT, check_digests=False) as client:
             self.assertEqual(client.call("echo", {"v": F.Array("u8", [2], b"ab")}).body["v"].tolist(), [97, 98])
         self.assertEqual(channel.process.wait(timeout=10), 0)
-        # Never over TCP (section 3, rule 5).
+        # Never over TCP (section 3, rule 5): neither owner nor client accepts it.
         server = ncp.TcpServer(lambda: make_owner(check_digests=False)).start()
         try:
             host, port = server.address[:2]
+            tcp_channel = ncp.connect_tcp(host, port)
+            try:
+                with self.assertRaises(ValueError):
+                    ncp.Client(tcp_channel, CONTRACT, check_digests=False)
+            finally:
+                tcp_channel.close()
             client = ncp.Client(ncp.connect_tcp(host, port), CONTRACT, timeout=5)
-            with self.assertRaises(ncp.Ended):
-                client.open()  # the server refuses to serve without the comparison and closes
+            try:
+                with self.assertRaises(ncp.Ended):
+                    client.open()  # the server refuses to serve without the comparison and closes
+            finally:
+                client.close()
         finally:
             server.stop()
 
@@ -796,6 +810,25 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(client.ping().body, {})
         self.assertTrue(channel.owner.closed)
 
+    def test_failed_context_entry_closes_the_channel_and_reaps_the_child(self) -> None:
+        other = ncp.Contract.from_bytes(CONTRACT.data.replace(b'"version":"1"', b'"version":"9"'))
+        channel = ncp.spawn([sys.executable, "-I", os.path.join(HERE, "echo_owner.py")])
+        with self.assertRaises(ncp.Rejected) as caught:
+            with ncp.Client(channel, other, timeout=10):
+                self.fail("open should have been rejected")
+        self.assertEqual(caught.exception.code, "contract_mismatch")
+        self.assertTrue(channel._closed)
+        self.assertEqual(channel.returncode, 0)
+        # Manual open() remains retryable on rejection.
+        manual = ncp.Client(_Lossless(make_owner()), other)
+        with self.assertRaises(ncp.Rejected) as first:
+            manual.open()
+        self.assertEqual(first.exception.code, "contract_mismatch")
+        self.assertFalse(manual.ended)
+        with self.assertRaises(ncp.Rejected) as second:
+            manual.open()
+        self.assertEqual(second.exception.code, "contract_mismatch")
+
     def test_call_all_sends_every_request_before_it_reads_a_response(self) -> None:
         log: list[tuple[str, int]] = []
 
@@ -1007,6 +1040,34 @@ class StreamTests(unittest.TestCase):
         )
         self.assertEqual(subscriber.receive(late).status, "conflict")
 
+    def test_publisher_ends_on_generic_end_marker_and_uncertain_send(self) -> None:
+        sent: list[bytes] = []
+        publisher = ncp.Publisher("telemetry", CONTRACT.identity, sent.append, exact=True)
+        publisher.publish({"i": 1})
+        publisher.publish({"ncp.end": {"reason": "generic"}})
+        self.assertTrue(publisher.ended)
+        with self.assertRaises(ValueError):
+            publisher.publish({"i": 3})
+        subscriber = ncp.Subscriber({CONTRACT.identity})
+        self.assertEqual(subscriber.receive(sent[0]).status, "accepted")
+        terminal = subscriber.receive(sent[1])
+        self.assertEqual((terminal.status, terminal.end), ("accepted", True))
+        # A send callback that delivers the terminal frame and then raises still closes the publisher.
+        delivered: list[bytes] = []
+
+        def flaky_send(frame: bytes) -> None:
+            delivered.append(frame)
+            if len(delivered) == 2:
+                raise OSError("send failed after write")
+
+        uncertain = ncp.Publisher("telemetry-2", CONTRACT.identity, flaky_send, exact=True)
+        uncertain.publish({"i": 1})
+        with self.assertRaises(OSError):
+            uncertain.end({"reason": "uncertain"})
+        self.assertTrue(uncertain.ended)
+        with self.assertRaises(ValueError):
+            uncertain.publish({"i": 3})
+
     def test_the_subscriber_keeps_a_bounded_number_of_streams(self) -> None:
         subscriber = ncp.Subscriber({CONTRACT.identity}, max_streams=2)
         frames = {}
@@ -1115,6 +1176,57 @@ class TranscriptTests(unittest.TestCase):
                 handle.write(T.MAGIC_V1 + T.RECORD.pack(T.SENT, 5, len(frame)) + frame)
             report = ncp.verify_transcript(path)
             self.assertEqual((report.version, report.records, report.chain_ok), (1, 1, None))
+
+    def test_orderly_idle_shutdown_transcript_verifies(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            owner_path = os.path.join(directory, "owner.ncpt")
+            client_path = os.path.join(directory, "client.ncpt")
+            left, right = socket.socketpair()
+            owner_tap = ncp.Tap(owner_path, recorder="owner")
+            client_tap = ncp.Tap(client_path, recorder="client")
+            owner_channel = ncp.StreamChannel.from_socket(right, tap=owner_tap)
+            client_channel = ncp.StreamChannel.from_socket(left, tap=client_tap)
+            how: list[str] = []
+
+            def run_owner() -> None:
+                how.append(ncp.serve(make_owner(), owner_channel, idle_timeout=0.15))
+
+            thread = threading.Thread(target=run_owner)
+            thread.start()
+            client = ncp.Client(client_channel, CONTRACT, timeout=5)
+            try:
+                client.open()
+                self.assertEqual(client.ping().body, {})
+                thread.join(5)
+                self.assertFalse(thread.is_alive())
+                self.assertEqual(how, ["shutdown"])
+                # Read the owner's idle shutdown frame on the client channel so both transcripts record it.
+                shutdown_frame = client_channel.receive(F.MAX_BOUND, 5)
+                shutdown_msg = response_of(shutdown_frame)
+                self.assertEqual(
+                    (shutdown_msg["outcome"], shutdown_msg["code"], shutdown_msg["session"]),
+                    ("ended", "shutdown", None),
+                )
+            finally:
+                client.state = C.replace(client.state, ended=True, pending=None)
+                client.close()
+                owner_tap.close()
+                client_tap.close()
+            owner_report = ncp.verify_transcript(owner_path)
+            self.assertTrue(owner_report.ok, owner_report)
+            self.assertEqual((owner_report.closed, owner_report.chain_ok), (True, True))
+            (owner_session,) = owner_report.sessions.values()
+            self.assertEqual(
+                (owner_session.role, owner_session.requests, owner_session.complete, owner_session.ended, owner_session.problems),
+                ("owner", 2, False, "shutdown", []),
+            )
+            client_report = ncp.verify_transcript(client_path)
+            self.assertTrue(client_report.ok, client_report)
+            (client_session,) = client_report.sessions.values()
+            self.assertEqual(
+                (client_session.role, client_session.requests, client_session.complete, client_session.ended, client_session.problems),
+                ("client", 2, False, "shutdown", []),
+            )
 
 
 def _certificates(directory: str) -> dict[str, str] | None:
@@ -1261,8 +1373,12 @@ class BindingTests(unittest.TestCase):
             def close(self) -> None:
                 self.inner.close()
 
+        opened: list[ncp.Client] = []
+
         def session(channel=None) -> ncp.Client:
-            return ncp.Client(channel or ncp.connect_unix(path), world, features={"ncp.lockstep": {"rev": [5]}})
+            client = ncp.Client(channel or ncp.connect_unix(path), world, features={"ncp.lockstep": {"rev": [5]}})
+            opened.append(client)
+            return client
 
         try:
             self.assertEqual(owner.stdout.readline().strip(), f"ready unix:{path}")
@@ -1305,7 +1421,10 @@ class BindingTests(unittest.TestCase):
             with self.assertRaises(ncp.Declined):
                 other.step("step", {"dx": 1})
         finally:
+            for client in opened:
+                client.close()
             owner.stdin.close()
+            owner.stdout.close()
             owner.wait(timeout=10)
             shutil.rmtree(directory, ignore_errors=True)
 
@@ -1342,11 +1461,14 @@ class BindingTests(unittest.TestCase):
         try:
             host, port = server.address[:2]
             client = ncp.Client(ncp.connect_tcp(host, port), CONTRACT, timeout=10)
-            client.open()
-            time.sleep(0.5)
-            with self.assertRaises(ncp.Ended) as caught:
-                client.call("echo", {})
-            self.assertIn(caught.exception.code, {"shutdown", "local.closed"})
+            try:
+                client.open()
+                time.sleep(0.5)
+                with self.assertRaises(ncp.Ended) as caught:
+                    client.call("echo", {})
+                self.assertIn(caught.exception.code, {"shutdown", "local.closed"})
+            finally:
+                client.close()
         finally:
             server.stop()
 
@@ -1355,12 +1477,15 @@ class BindingTests(unittest.TestCase):
         try:
             host, port = server.address[:2]
             first = ncp.Client(ncp.connect_tcp(host, port), CONTRACT, timeout=10)
-            first.open()
             second = ncp.Client(ncp.connect_tcp(host, port), CONTRACT, timeout=10)
-            with self.assertRaises(ncp.Rejected) as caught:
-                second.open()
-            self.assertEqual(caught.exception.code, "refused")
-            first.close()
+            try:
+                first.open()
+                with self.assertRaises(ncp.Rejected) as caught:
+                    second.open()
+                self.assertEqual(caught.exception.code, "refused")
+            finally:
+                second.close()
+                first.close()
         finally:
             server.stop()
 
@@ -1394,9 +1519,12 @@ class BindingTests(unittest.TestCase):
             with ncp.Client(ncp.connect_tcp(host, port), CONTRACT, key=KEY) as client:
                 self.assertEqual(client.call("echo", {"a": 1}).body, {"a": 1})
             client = ncp.Client(ncp.connect_tcp(host, port), CONTRACT, timeout=5)
-            with self.assertRaises(ncp.Ended) as caught:
-                client.open()  # the owner finds the unauthenticated frame bad
-            self.assertIn(caught.exception.code, {"local.bad_frame", "local.closed"})
+            try:
+                with self.assertRaises(ncp.Ended) as caught:
+                    client.open()  # the owner finds the unauthenticated frame bad
+                self.assertIn(caught.exception.code, {"local.bad_frame", "local.closed"})
+            finally:
+                client.close()
         finally:
             server.stop()
 
@@ -1527,6 +1655,29 @@ class BindingTests(unittest.TestCase):
         self.assertIsNotNone(channel.returncode)
         self.assertIn("hello from the child", list(channel.stderr_tail))
 
+    def test_serve_returns_ended_after_owner_failure(self) -> None:
+        reasons: list[str] = []
+
+        class Recording(Echo):
+            def close(self, reason: str) -> None:
+                reasons.append(reason)
+
+        left, right = socket.socketpair()
+        how: list[str] = []
+        thread = threading.Thread(
+            target=lambda: how.append(ncp.serve(ncp.Owner(CONTRACT, Recording()), ncp.StreamChannel.from_socket(right)))
+        )
+        thread.start()
+        try:
+            with _Silence(), ncp.Client(ncp.StreamChannel.from_socket(left), CONTRACT, timeout=5) as client:
+                with self.assertRaises(ncp.Ended) as caught:
+                    client.call("fail", {})
+                self.assertEqual(caught.exception.code, "owner_failure")
+        finally:
+            thread.join(5)
+        self.assertEqual(how, ["ended"])
+        self.assertEqual(reasons, ["ended"])
+
 
 class ContractTests(unittest.TestCase):
     def test_identity_is_the_digest_of_exact_bytes(self) -> None:
@@ -1541,6 +1692,36 @@ class ContractTests(unittest.TestCase):
         ):
             with self.subTest(document=document), self.assertRaises(ncp.ContractError):
                 ncp.Contract.from_bytes(document)
+
+    def test_contract_document_is_immutable(self) -> None:
+        typed = ncp.Contract.from_bytes(
+            json.dumps(
+                {
+                    "ncp_contract": 1,
+                    "application": "echo",
+                    "version": "3",
+                    "operations": {
+                        "echo": {
+                            "ncp.schema": {
+                                "request": {
+                                    "type": "object",
+                                    "required": ["v"],
+                                    "properties": {"v": {"type": "integer"}},
+                                }
+                            },
+                            "ncp.reasons": ["echo.busy"],
+                        }
+                    },
+                    "streams": {},
+                }
+            ).encode()
+        )
+        with self.assertRaises(TypeError):
+            typed.document["application"] = "other"  # type: ignore[index]
+        with self.assertRaises(TypeError):
+            typed.document["operations"]["echo"]["ncp.schema"]["request"]["required"] = []  # type: ignore[index]
+        self.assertIsInstance(typed.schema("echo", "request")["required"], tuple)
+        self.assertEqual(typed.reasons("echo"), frozenset({"echo.busy"}))
 
 
 class LockstepTests(unittest.TestCase):

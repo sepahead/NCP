@@ -4,6 +4,7 @@ name: NCP 2 Zenoh binding
 # package in bindings/zenoh, their tests with mutual TLS and access control, and the tests
 # across the two languages.
 on:
+  workflow_dispatch:
   push:
     paths:
       - "bindings/zenoh/**"

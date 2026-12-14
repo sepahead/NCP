@@ -10,8 +10,20 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
+
+
+def _schedule_matches(rows: list[dict], order: list[dict]) -> bool:
+    """Every scheduled trial appears with its exact scheduled identity and multiplicity."""
+    if len(rows) != len(order):
+        return False
+    if not order:
+        return True
+    fields = tuple(sorted(order[0].keys()))
+    expected = Counter(tuple(item.get(k) for k in fields) for item in order)
+    actual = Counter(tuple(row.get(k) for k in fields) for row in rows)
+    return actual == expected
 
 TIMEOUT_S = 2.0
 # The view of a stalled step: revision 7 of the SDKs names the client's time limit with the local
@@ -104,7 +116,7 @@ def main() -> None:
             views.get(str(-plan["oversize_request_k"])) == "refused_before_sending" and result["completed"]
         ):
             violations["E8"].append(label)
-    all_ran = not failed_to_run and len(rows) == len(schedule["order"])
+    all_ran = not failed_to_run and _schedule_matches(rows, schedule["order"])
     decided = {
         name: {"criterion": text, "violations": violations.get(name, []), "holds": all_ran and not violations.get(name)}
         for name, text in HYPOTHESES.items()

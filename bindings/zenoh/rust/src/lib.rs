@@ -37,7 +37,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -54,6 +54,9 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(1);
 /// How long Zenoh keeps a query open for a late reply. [`ncp::Client`] drops a reply that does
 /// not match its current request.
 const QUERY_TIMEOUT: Duration = Duration::from_secs(10);
+/// Bounds on per-channel reply buffers and per-session pending query queues on this lossy transport.
+const MAX_REPLIES: usize = 64;
+const MAX_PENDING_QUERIES: usize = 64;
 
 /// A failure of the binding: a name that is not a plain Zenoh key, or an error of Zenoh.
 #[derive(Debug)]
@@ -118,7 +121,7 @@ pub struct ZenohChannel {
     session: Session,
     key: String,
     timeout: Duration,
-    sender: Sender<Vec<u8>>,
+    sender: SyncSender<Vec<u8>>,
     replies: Receiver<Vec<u8>>,
     tap: Option<Tap>,
 }
@@ -135,7 +138,7 @@ impl fmt::Debug for ZenohChannel {
 impl ZenohChannel {
     /// A channel to the service `ncp/x/<service>` on `session`.
     pub fn new(session: &Session, service: &str) -> Result<ZenohChannel, BindingError> {
-        let (sender, replies) = mpsc::channel();
+        let (sender, replies) = mpsc::sync_channel(MAX_REPLIES);
         Ok(ZenohChannel {
             session: session.clone(),
             key: exchange_key(service)?,
@@ -175,8 +178,9 @@ impl Channel for ZenohChannel {
             .timeout(QUERY_TIMEOUT)
             .callback(move |reply| {
                 if let Ok(sample) = reply.result() {
-                    // The client may have stopped listening; then the reply has no reader.
-                    let _ = sender.send(sample.payload().to_bytes().into_owned());
+                    // The client may have stopped listening, or the reply buffer is full on this
+                    // lossy transport: never block the Zenoh callback thread.
+                    let _ = sender.try_send(sample.payload().to_bytes().into_owned());
                 }
             })
             .wait()
@@ -191,7 +195,16 @@ impl Channel for ZenohChannel {
                 }
                 Ok(frame)
             }
-            Err(RecvTimeoutError::Timeout) => Err(ChannelError::Timeout),
+            Err(RecvTimeoutError::Timeout) => {
+                if self.session.is_closed() {
+                    Err(ChannelError::Closed(io::Error::new(
+                        io::ErrorKind::BrokenPipe,
+                        "zenoh session closed",
+                    )))
+                } else {
+                    Err(ChannelError::Timeout)
+                }
+            }
             Err(RecvTimeoutError::Disconnected) => Err(ChannelError::Closed(io::Error::new(
                 io::ErrorKind::BrokenPipe,
                 "the reply channel closed",
@@ -243,7 +256,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// One session: its owner, the channel to its thread, and what the expiry needs.
 struct Worker<H: Handler> {
-    sender: Sender<(Query, Decoded)>,
+    sender: SyncSender<(Query, Decoded)>,
     owner: Arc<Mutex<Owner<H>>>,
     waiting: usize,
     last: Instant,
@@ -328,7 +341,7 @@ impl<H: Handler + Send + 'static> Shared<H> {
             let owner = (self.make_owner)();
             if owner.key() == self.options.key.as_ref() {
                 let owner = Arc::new(Mutex::new(owner));
-                let (sender, receiver) = mpsc::channel();
+                let (sender, receiver) = mpsc::sync_channel(MAX_PENDING_QUERIES);
                 let thread = {
                     let (shared, session, owner) = (self.clone(), session.clone(), owner.clone());
                     std::thread::Builder::new()
@@ -351,9 +364,17 @@ impl<H: Handler + Send + 'static> Shared<H> {
             // Otherwise the owner's key is not the server's key: the open gets no reply.
         }
         if let Some(worker) = table.workers.get_mut(&session) {
-            worker.waiting += 1;
-            let _ = worker.sender.send((query, decoded));
-            return;
+            match worker.sender.try_send((query, decoded)) {
+                Ok(()) => {
+                    worker.waiting += 1;
+                    return;
+                }
+                Err(TrySendError::Full((query, _)) | TrySendError::Disconnected((query, _))) => {
+                    drop(table);
+                    reply(&self.key, query, None);
+                    return;
+                }
+            }
         }
         let (stopping, full) = (
             table.stopping,

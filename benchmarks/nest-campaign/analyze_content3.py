@@ -9,8 +9,20 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
+
+
+def _schedule_matches(rows: list[dict], order: list[dict]) -> bool:
+    """Every scheduled trial appears with its exact scheduled identity and multiplicity."""
+    if len(rows) != len(order):
+        return False
+    if not order:
+        return True
+    fields = tuple(sorted(order[0].keys()))
+    expected = Counter(tuple(item.get(k) for k in fields) for item in order)
+    actual = Counter(tuple(row.get(k) for k in fields) for row in rows)
+    return actual == expected
 
 HOSTS = ("ncp2_py", "ncp2_rs")
 HYPOTHESES = {
@@ -56,7 +68,7 @@ def main() -> None:
             if reference_2[key] != row["reference_spikes"]:
                 violations["K3"].append(f"{row['config']} block {row['block']}: {row['reference_spikes']} != {reference_2[key]}")
     expected_k3 = 32 * 3
-    all_ran = not failed and len(rows) == len(schedule["order"])
+    all_ran = not failed and _schedule_matches(rows, schedule["order"])
     decided = {
         name: {"criterion": text, "violations": violations.get(name, []),
                "holds": all_ran and not violations.get(name) and (name != "K3" or compared == expected_k3)}

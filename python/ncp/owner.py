@@ -164,7 +164,6 @@ class OwnerConfig:
     max_bound: int = F.DEFAULT_BOUND
     implementation: str = IMPLEMENTATION
     key: bytes | None = field(default=None, repr=False)
-    check_schemas: bool = True
     nonce: Callable[[], str] = field(default=lambda: secrets.token_hex(16), compare=False)
 
     def __post_init__(self) -> None:
@@ -323,7 +322,7 @@ def _call(
     if not of_feature and op not in contract.operations:
         return reply("declined", "unknown_op", {}), Note("admitted", "declined", "unknown_op")
     body = message["body"]
-    if config.check_schemas and not of_feature:
+    if not of_feature:
         mismatch = contract.check_request(op, body)
         if mismatch is not None:
             text = detail(f"request schema: {mismatch}")
@@ -540,7 +539,6 @@ class Owner:
         implementation: str = IMPLEMENTATION,
         nonce: Callable[[], str] | None = None,
         observer: Any = None,
-        check_schemas: bool = True,
     ) -> None:
         if key is not None and not check_digests:
             raise ValueError("an authenticated session always compares digests (section 13.2)")
@@ -552,7 +550,6 @@ class Owner:
             max_bound=max_bound,
             implementation=implementation,
             key=key,
-            check_schemas=check_schemas,
             **options,
         )
         self.handler = handler

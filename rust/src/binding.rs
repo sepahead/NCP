@@ -342,6 +342,8 @@ pub fn serve_with<H: Handler, R: Read, W: Write>(
                     }
                     if owner.closed() {
                         how = "closed";
+                    } else if owner.ended() {
+                        how = "ended";
                     }
                 }
                 Err(FrameError(_)) => {

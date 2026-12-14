@@ -63,12 +63,16 @@ impl Publisher {
         if self.ended {
             return Err(FrameError("the stream has ended".into()));
         }
+        let is_end = body.get(END).is_some();
         let seq = self.seq + 1;
         let message = json!({"ncp": PROTOCOL, "stream": self.stream, "seq": seq, "prev": self.prev,
                              "contract": self.contract, "body": body});
         let frame_bytes = frame::encode_with(&message, arrays, self.key.as_ref(), None)?;
         self.seq = seq;
         self.prev = Some(frame::identity(&frame_bytes));
+        if is_end {
+            self.ended = true;
+        }
         Ok(frame_bytes)
     }
 
@@ -80,9 +84,7 @@ impl Publisher {
             _ => return Err(FrameError("the end message's body is an object".into())),
         };
         body.insert(END.to_owned(), json!({}));
-        let frame_bytes = self.publish(Value::Object(body), &[])?;
-        self.ended = true;
-        Ok(frame_bytes)
+        self.publish(Value::Object(body), &[])
     }
 }
 
@@ -184,7 +186,15 @@ impl Subscriber {
 
     /// Stop comparing each frame's digest with its bytes, under the conditions of spec
     /// section 3, rule 5.
+    ///
+    /// # Panics
+    ///
+    /// If the subscriber has a key (section 13.2).
     pub fn without_digest_check(mut self) -> Subscriber {
+        assert!(
+            self.key.is_none(),
+            "an authenticated stream always compares digests (section 13.2)"
+        );
         self.check_digests = false;
         self
     }

@@ -194,18 +194,22 @@ class Lockstep:
             # Wait until no checked step is still to run (rule 5.1): a step holds the lock from
             # its check to the end of its execution, so the clock read after this is final.
             self._lock.acquire()
-            # A term that moved: another take ran after the owner told the client the term
-            # (rule 5.2). The response names the owner's term.
-            if body["term"] != self.term:
-                term = self.term
+            try:
+                # A term that moved: another take ran after the owner told the client the term
+                # (rule 5.2). The response names the owner's term.
+                if body["term"] != self.term:
+                    raise Declined(
+                        f"term: the term is {self.term}",
+                        code="conflict",
+                        reason=TERM_MOVED,
+                        body={FEATURE: {"term": self.term}},
+                    )
+                # The largest term, which no take can raise (rule 5.2).
+                if self.term >= MAX_TERM:
+                    raise Declined("term: the term is the largest; no take can follow it", code="conflict", reason=LIMIT)
+            except BaseException:
                 self._lock.release()
-                raise Declined(
-                    f"term: the term is {term}", code="conflict", reason=TERM_MOVED, body={FEATURE: {"term": term}}
-                )
-            # The largest term, which no take can raise (rule 5.2).
-            if self.term >= MAX_TERM:
-                self._lock.release()
-                raise Declined("term: the term is the largest; no take can follow it", code="conflict", reason=LIMIT)
+                raise
             self._local.held = True  # execute follows in this thread and releases the lock
             return
         if request.op.startswith(FEATURE + "."):
@@ -360,6 +364,8 @@ class LockstepClient:
     def step(self, op: str, body: dict[str, Any]) -> Result:
         """Send one lockstep step. If the call ends with the step possibly executed, `uncertain`
         holds its tick and request identity; call `recover` with a new client."""
+        if type(body) is not dict:
+            raise UsageError("a lockstep step body must be a dict")
         if TICK in body:
             raise UsageError(f"the client sets {TICK}")
         if self.tick >= MAX_TICK:

@@ -211,6 +211,12 @@ def encode(message: dict[str, Any], *, key: bytes | None = None, limit: int | No
     size = OVERHEAD + len(payload) + len(padding) + attachment_bytes
     if limit is not None and size > limit:
         raise TooLarge(f"a frame of {size} bytes exceeds the limit of {limit}", size, limit)
+    if attachment_bytes > 0xFFFF_FFFF:
+        raise TooLarge(
+            f"attachments of {attachment_bytes} bytes exceed the header limit",
+            size,
+            0xFFFF_FFFF,
+        )
     parts[0] = HEADER.pack(MAGIC, len(payload) + len(padding), attachment_bytes)
     digest = _digest(check_key(key))
     for part in parts:
@@ -265,6 +271,8 @@ def _check_tree(message: dict[str, Any]) -> None:
             for key in item:
                 if type(key) is not str:
                     raise FrameError("member names must be strings")
+                if key == ARRAY_KEY:
+                    raise FrameError("the encoder sets ncp.array")
             children = item.values()
         else:
             children = item
@@ -304,7 +312,7 @@ def _json_text(region: memoryview) -> str:
     if length == 0 or region[0] != 0x7B:
         raise FrameError("the JSON region must start with {")
     end = length
-    while end > 0 and length - end < 8 and region[end - 1] == 0x20:
+    while end > 0 and length - end < 7 and region[end - 1] == 0x20:
         end -= 1
     if end == 0 or region[end - 1] != 0x7D:
         raise FrameError("the JSON region must end with } and at most seven spaces")

@@ -5,7 +5,10 @@
 //! write a transcript that verifies. With a key (section 13.2), only a holder of the key can.
 
 use crate::frame::{self, digest_of, same_digest, FrameError, Key, Verify, MAX_BOUND};
-use crate::messages::{check_request, check_response, check_stream_message, kind};
+use crate::messages::{
+    check_request, check_response, check_stream_message, foreign, is_identity, is_session, kind,
+    PROTOCOL,
+};
 use crate::owner::IMPLEMENTATION;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -57,6 +60,7 @@ struct TapState {
     file: BufWriter<File>,
     chain: [u8; 32],
     count: u64,
+    last_time: u64,
     closed: bool,
 }
 
@@ -139,6 +143,7 @@ impl Tap {
                 file: writer,
                 chain: digest_of(options.key.as_ref(), &[&start]),
                 count: 0,
+                last_time: 0,
                 closed: false,
             }),
             origin: Instant::now(),
@@ -153,11 +158,6 @@ impl Tap {
         if kind != SENT && kind != RECEIVED {
             return Err(io::Error::other("kind must be SENT or RECEIVED"));
         }
-        let nanos = self.origin.elapsed().as_nanos() as u64;
-        let mut head = [0u8; 13];
-        head[0] = kind;
-        head[1..9].copy_from_slice(&nanos.to_be_bytes());
-        head[9..13].copy_from_slice(&(frame.len() as u32).to_be_bytes());
         let mut state = self
             .state
             .lock()
@@ -165,6 +165,12 @@ impl Tap {
         if state.closed {
             return Err(io::Error::other("the transcript is closed"));
         }
+        let nanos = (self.origin.elapsed().as_nanos() as u64).max(state.last_time);
+        state.last_time = nanos;
+        let mut head = [0u8; 13];
+        head[0] = kind;
+        head[1..9].copy_from_slice(&nanos.to_be_bytes());
+        head[9..13].copy_from_slice(&(frame.len() as u32).to_be_bytes());
         let tail = &frame[frame.len().saturating_sub(frame::DIGEST_BYTES)..];
         state.chain = digest_of(self.key.as_ref(), &[&state.chain, &head, tail]);
         let chain = state.chain;
@@ -197,7 +203,8 @@ impl Tap {
             return Ok(());
         }
         state.closed = true;
-        let nanos = self.origin.elapsed().as_nanos() as u64;
+        let nanos = (self.origin.elapsed().as_nanos() as u64).max(state.last_time);
+        state.last_time = nanos;
         let mut head = [0u8; 13];
         head[0] = END;
         head[1..9].copy_from_slice(&nanos.to_be_bytes());
@@ -369,8 +376,14 @@ pub fn iterate(
             out.truncated_at = Some(offset);
             break;
         }
-        let mut frame_bytes = vec![0u8; length];
-        if read_exact_or_short(&mut reader, &mut frame_bytes).map_err(io_error)? != length {
+        // Read incrementally so a truncated file with a huge length field cannot force a large allocation.
+        let mut frame_bytes = Vec::with_capacity(length.min(64 * 1024));
+        reader
+            .by_ref()
+            .take(length as u64)
+            .read_to_end(&mut frame_bytes)
+            .map_err(io_error)?;
+        if frame_bytes.len() != length {
             out.truncated_at = Some(offset);
             break;
         }
@@ -553,6 +566,7 @@ impl Verifier {
         };
         let message = &decoded.message;
         let what = kind(message);
+        let is_foreign = what == "other" && foreign(message);
         let checked = match what {
             "request" => check_request(message),
             "response" => check_response(message),
@@ -567,6 +581,7 @@ impl Verifier {
         }
         match what {
             "request" => self.request(index, record.kind, &decoded),
+            "other" if is_foreign => self.request(index, record.kind, &decoded),
             "response" => self.response(index, record.kind, &decoded),
             "stream" => self.stream(&decoded),
             _ => self
@@ -616,17 +631,24 @@ impl Verifier {
             return;
         }
         let mut disorder = Vec::new();
-        if seq != expected {
-            disorder.push(format!("seq {seq}: expected {expected}"));
-        }
-        if seq == 0 {
-            if message["op"] != "open" || !message["ack"].is_null() {
-                disorder.push("seq 0 is not an open without ack".to_owned());
-            }
-        } else if message["ack"].as_str() != last.as_deref() {
+        if message["ncp"] != PROTOCOL {
             disorder.push(format!(
-                "seq {seq}: ack does not name the previous response"
+                "seq {seq}: protocol version {} is not {PROTOCOL}",
+                message["ncp"]
             ));
+        } else {
+            if seq != expected {
+                disorder.push(format!("seq {seq}: expected {expected}"));
+            }
+            if seq == 0 {
+                if message["op"] != "open" || !message["ack"].is_null() {
+                    disorder.push("seq 0 is not an open without ack".to_owned());
+                }
+            } else if message["ack"].as_str() != last.as_deref() {
+                disorder.push(format!(
+                    "seq {seq}: ack does not name the previous response"
+                ));
+            }
         }
         let in_order = disorder.is_empty();
         if role == "client" {
@@ -645,17 +667,109 @@ impl Verifier {
     fn response(&mut self, index: usize, record_kind: u8, decoded: &frame::Decoded) {
         let message = &decoded.message;
         let Some(session) = message["session"].as_str().map(str::to_owned) else {
-            // A response that names no request: the bad-frame or shutdown response.
+            // A response that names no request: the bad-frame or shutdown response (section 6.2).
             let code = message["code"].as_str().unwrap_or_default().to_owned();
-            if self.pending.len() != 1 {
-                self.report.problems.push(format!(
-                    "record {index}: a {code} response that no single session awaits"
-                ));
+            let body = message["body"].as_object();
+            let has_session = body.is_some_and(|b| b.contains_key("session"));
+            let has_kept = body.is_some_and(|b| b.contains_key("kept"));
+            if has_session || has_kept {
+                let bound_session = body.and_then(|b| b.get("session")).and_then(Value::as_str);
+                let bound_kept = body.and_then(|b| b.get("kept"));
+                let (Some(bound_session), Some(bound_kept_val)) = (bound_session, bound_kept)
+                else {
+                    self.report.problems.push(format!(
+                        "record {index}: a {code} response has an invalid session binding"
+                    ));
+                    return;
+                };
+                if !is_session(bound_session) || !is_identity(bound_kept_val) {
+                    self.report.problems.push(format!(
+                        "record {index}: a {code} response has an invalid session binding"
+                    ));
+                    return;
+                }
+                let bound_kept_str = bound_kept_val.as_str().unwrap_or_default();
+                let Some(&position) = self.index.get(bound_session) else {
+                    self.report.problems.push(format!(
+                        "record {index}: a {code} response names an unknown session"
+                    ));
+                    return;
+                };
+                let last_kept = self.last.get(bound_session).map(String::as_str);
+                let entry = &mut self.report.sessions[position];
+                let expected_kind = if entry.role == "client" {
+                    RECEIVED
+                } else {
+                    SENT
+                };
+                if record_kind != expected_kind {
+                    entry.problems.push(format!(
+                        "record {index}: a response in the direction of the other role"
+                    ));
+                }
+                if last_kept != Some(bound_kept_str) {
+                    entry.problems.push(format!(
+                        "record {index}: a {code} response does not name the last kept response"
+                    ));
+                }
+                entry.ended = Some(code);
+                self.pending.remove(bound_session);
                 return;
             }
-            let owner = self.pending.keys().next().cloned().unwrap_or_default();
-            self.pending.remove(&owner);
-            self.session(&owner, "client").ended = Some(code);
+            if self.pending.len() == 1 {
+                let owner = self.pending.keys().next().cloned().unwrap_or_default();
+                let has_last = self.last.contains_key(&owner);
+                self.pending.remove(&owner);
+                let entry = self.session(&owner, "client");
+                let expected_kind = if entry.role == "client" {
+                    RECEIVED
+                } else {
+                    SENT
+                };
+                if record_kind != expected_kind {
+                    entry.problems.push(format!(
+                        "record {index}: a response in the direction of the other role"
+                    ));
+                }
+                if has_last {
+                    entry.problems.push(format!(
+                        "record {index}: a {code} response does not bind to the open session"
+                    ));
+                }
+                entry.ended = Some(code);
+                return;
+            }
+            if self.pending.is_empty() {
+                let has_active = self.last.keys().any(|s| {
+                    self.index.get(s).is_some_and(|&pos| {
+                        let entry = &self.report.sessions[pos];
+                        !entry.complete && entry.ended.is_none()
+                    })
+                });
+                if has_active {
+                    self.report.problems.push(format!(
+                        "record {index}: an unbound {code} response while a session is open"
+                    ));
+                    return;
+                }
+                if self.report.sessions.len() == 1 {
+                    let entry = &mut self.report.sessions[0];
+                    let expected_kind = if entry.role == "client" {
+                        RECEIVED
+                    } else {
+                        SENT
+                    };
+                    if record_kind != expected_kind {
+                        entry.problems.push(format!(
+                            "record {index}: a response in the direction of the other role"
+                        ));
+                    }
+                }
+                return;
+            }
+            self.report.problems.push(format!(
+                "record {index}: a {code} response that no single session awaits"
+            ));
             return;
         };
         if !self.index.contains_key(&session) {
@@ -755,8 +869,10 @@ impl Verifier {
             }
             return;
         }
-        self.last.insert(session.clone(), identity);
-        self.next_seq.insert(session, seq + 1);
+        if admitted {
+            self.last.insert(session.clone(), identity);
+            self.next_seq.insert(session, seq + 1);
+        }
     }
 
     fn stream(&mut self, decoded: &frame::Decoded) {

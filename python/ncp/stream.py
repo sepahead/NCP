@@ -59,14 +59,16 @@ class Publisher:
         )
         self.seq += 1
         self.prev = F.identity(frame)
+        if isinstance(body, dict) and END in body:
+            self.ended = True
         self._send(frame)
         return frame
 
     def end(self, body: dict[str, Any] | None = None) -> bytes:
         """Send the end message of the stream (rule 8.12): a body with the member `ncp.end`."""
-        frame = self.publish({**(body or {}), END: {}})
-        self.ended = True
-        return frame
+        if body is not None and not isinstance(body, dict):
+            raise TypeError("the end message's body must be a dict or None")
+        return self.publish({**(body or {}), END: {}})
 
 
 @dataclass

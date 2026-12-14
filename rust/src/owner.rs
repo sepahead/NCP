@@ -313,8 +313,6 @@ pub struct OwnerConfig {
     pub implementation: String,
     /// The key of an authenticated session (section 13.2).
     pub key: Option<Key>,
-    /// Whether the owner checks requests against the contract's schemas (section 11).
-    pub check_schemas: bool,
     /// A fresh nonce for each opening (section 7.1, rule 5).
     pub nonce: Arc<dyn Fn() -> String + Send + Sync>,
 }
@@ -324,10 +322,9 @@ impl fmt::Debug for OwnerConfig {
         f.debug_struct("OwnerConfig")
             .field(
                 "application",
-                &self.contracts.first().map(|c| &c.application),
+                &self.contracts.first().map(Contract::application),
             )
             .field("max_bound", &self.max_bound)
-            .field("check_schemas", &self.check_schemas)
             .finish_non_exhaustive()
     }
 }
@@ -338,7 +335,10 @@ impl OwnerConfig {
         let Some(first) = contracts.first() else {
             return Err(FrameError("an owner needs at least one contract".into()));
         };
-        if contracts.iter().any(|c| c.application != first.application) {
+        if contracts
+            .iter()
+            .any(|c| c.application() != first.application())
+        {
             return Err(FrameError(
                 "the contracts of one owner name one application".into(),
             ));
@@ -348,7 +348,6 @@ impl OwnerConfig {
             max_bound: DEFAULT_BOUND,
             implementation: IMPLEMENTATION.to_owned(),
             key: None,
-            check_schemas: true,
             nonce: Arc::new(crate::random_nonce),
         })
     }
@@ -578,7 +577,7 @@ fn call<H: Handler + ?Sized>(
     }
     let message = &decoded.message;
     let body = &message["body"];
-    if config.check_schemas && !of_feature {
+    if !of_feature {
         if let Some(mismatch) = contract.check_request(op, body) {
             let text = detail(&format!("request schema: {mismatch}"));
             let response = small("declined", "body_invalid", json!({"detail": text}))?;
@@ -761,9 +760,11 @@ fn open<H: Handler + ?Sized>(
     {
         return reject("body_invalid", "open member types");
     }
-    let Some(index) = config.contracts.iter().position(|c| {
-        body["application"] == c.application.as_str() && body["contract"] == c.identity.as_str()
-    }) else {
+    let Some(index) = config
+        .contracts
+        .iter()
+        .position(|c| body["application"] == c.application() && body["contract"] == c.identity())
+    else {
         return reject("contract_mismatch", "");
     };
     let bound = bound.unwrap_or_default() as usize;
@@ -807,8 +808,8 @@ fn open<H: Handler + ?Sized>(
     let effective = bound.min(config.max_bound);
     let message = json!({"ncp": PROTOCOL, "session": info.session, "seq": 0, "request": decoded.identity,
                          "outcome": "ok", "code": null,
-                         "body": {"bound": effective, "application": contract.application,
-                                  "contract": contract.identity, "implementation": config.implementation,
+                         "body": {"bound": effective, "application": contract.application(),
+                                  "contract": contract.identity(), "implementation": config.implementation,
                                   "nonce": nonce, "features": enabled}});
     // The client reads the `open` response with the handshake bound (rule 7.1.3).
     let response =
@@ -964,12 +965,6 @@ impl<H: Handler> Owner<H> {
     /// The observer of the owner's events.
     pub fn with_observer(mut self, observer: Arc<dyn Observer>) -> Owner<H> {
         self.observer = observer;
-        self
-    }
-
-    /// Do not check requests against the contract's schemas.
-    pub fn without_schema_check(mut self) -> Owner<H> {
-        self.config.check_schemas = false;
         self
     }
 

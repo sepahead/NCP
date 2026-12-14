@@ -21,7 +21,16 @@ from typing import Any, BinaryIO
 
 from . import frame as F
 from .frame import FrameError
-from .messages import check_request, check_response, check_stream_message, kind as message_kind
+from .messages import (
+    PROTOCOL,
+    check_request,
+    check_response,
+    check_stream_message,
+    foreign,
+    is_identity,
+    is_session,
+    kind as message_kind,
+)
 
 MAGIC_V1 = b"NCPT\x00\x00\x00\x01"
 MAGIC = b"NCPT\x00\x00\x00\x02"
@@ -84,16 +93,21 @@ class Tap:
         if len(header) > MAX_HEADER:
             raise ValueError("the transcript header exceeds 4096 bytes")
         self._file: BinaryIO = open(path, "xb", buffering=1 << 20)
-        self._buffered, self._clock = buffered, clock
-        self._lock = threading.Lock()
-        start = MAGIC + LENGTH.pack(len(header)) + header
-        self._file.write(start)
-        if not buffered:
-            self._file.flush()
-        self._chain = _mac(self._key, start)
-        self._origin = clock()
-        self._count = 0
-        self._closed = False
+        try:
+            self._buffered, self._clock = buffered, clock
+            self._lock = threading.Lock()
+            start = MAGIC + LENGTH.pack(len(header)) + header
+            self._file.write(start)
+            if not buffered:
+                self._file.flush()
+            self._chain = _mac(self._key, start)
+            self._origin = clock()
+            self._last_time = 0
+            self._count = 0
+            self._closed = False
+        except BaseException:
+            self._file.close()
+            raise
 
     def record(self, kind: int, frame: bytes | bytearray | memoryview) -> None:
         if kind not in (SENT, RECEIVED):
@@ -101,7 +115,8 @@ class Tap:
         with self._lock:
             if self._closed:
                 raise ValueError("the transcript is closed")
-            elapsed = max(0, self._clock() - self._origin)
+            elapsed = max(self._last_time, self._clock() - self._origin)
+            self._last_time = elapsed
             head = RECORD.pack(kind, elapsed, len(frame))
             self._chain = _mac(self._key, self._chain, head, bytes(frame[-F.DIGEST_BYTES :]))
             self._file.write(head)
@@ -121,11 +136,14 @@ class Tap:
             if self._closed:
                 return
             self._closed = True
-            elapsed = max(0, self._clock() - self._origin)
-            head = RECORD.pack(END, elapsed, 0)
-            self._chain = _mac(self._key, self._chain, head, COUNT.pack(self._count))
-            self._file.write(head + self._chain)
-            self._file.close()
+            try:
+                elapsed = max(self._last_time, self._clock() - self._origin)
+                self._last_time = elapsed
+                head = RECORD.pack(END, elapsed, 0)
+                self._chain = _mac(self._key, self._chain, head, COUNT.pack(self._count))
+                self._file.write(head + self._chain)
+            finally:
+                self._file.close()
 
     def __enter__(self) -> Tap:
         return self
@@ -340,6 +358,7 @@ def verify(path: str | os.PathLike[str], *, key: bytes | None = None) -> Report:
             continue
         message = decoded.message
         what = message_kind(message)
+        is_foreign = what == "other" and foreign(message)
         try:
             if what == "request":
                 check_request(message)
@@ -350,7 +369,7 @@ def verify(path: str | os.PathLike[str], *, key: bytes | None = None) -> Report:
         except FrameError as error:
             report.problems.append(f"record {index}: {error}")
             continue
-        if what == "request":
+        if what == "request" or is_foreign:
             _request(report, index, record, decoded, pending, last, next_seq, seen)
         elif what == "response":
             _response(report, index, record, decoded, pending, last, next_seq, seen, answers)
@@ -412,19 +431,23 @@ def _request(
         return
     expected = next_seq.get(session, 0)
     disorder = []
-    if seq != expected:
-        disorder.append(f"seq {seq}: expected {expected}")
-    if seq == 0:
-        if message["op"] != "open" or message["ack"] is not None:
-            disorder.append("seq 0 is not an open without ack")
-    elif message["ack"] != last.get(session):
-        disorder.append(f"seq {seq}: ack does not name the previous response")
+    if message["ncp"] != PROTOCOL:
+        disorder.append(f"seq {seq}: protocol version {message['ncp']} is not {PROTOCOL}")
+    else:
+        if seq != expected:
+            disorder.append(f"seq {seq}: expected {expected}")
+        if seq == 0:
+            if message["op"] != "open" or message["ack"] is not None:
+                disorder.append("seq 0 is not an open without ack")
+        elif message["ack"] != last.get(session):
+            disorder.append(f"seq {seq}: ack does not name the previous response")
     if role == "client":
         entry.problems.extend(disorder)  # the recorder's own request
     # An owner receives what a client sends; it must not admit a request out of order, and
     # _response checks that.
     requests.add(decoded.identity)
-    pending[session] = (seq, decoded.identity, message["op"], not disorder)
+    op = message["op"] if type(message.get("op")) is str else ""
+    pending[session] = (seq, decoded.identity, op, not disorder)
 
 
 def _response(
@@ -441,14 +464,52 @@ def _response(
     message = decoded.message
     session = message["session"]
     if session is None:  # names no request: the bad-frame or shutdown response (section 6.2)
-        outstanding = list(pending)
-        if len(outstanding) != 1:
-            report.problems.append(f"record {index}: a {message['code']} response that no single session awaits")
+        code = message["code"]
+        body = message["body"]
+        has_session = "session" in body
+        has_kept = "kept" in body
+        if has_session or has_kept:
+            bound_session = body.get("session")
+            bound_kept = body.get("kept")
+            if not (has_session and has_kept and is_session(bound_session) and is_identity(bound_kept)):
+                report.problems.append(f"record {index}: a {code} response has an invalid session binding")
+                return
+            entry = report.sessions.get(bound_session)
+            if entry is None:
+                report.problems.append(f"record {index}: a {code} response names an unknown session")
+                return
+            expected_kind = RECEIVED if entry.role == "client" else SENT
+            if record.kind != expected_kind:
+                entry.problems.append(f"record {index}: a response in the direction of the other role")
+            if last.get(bound_session) != bound_kept:
+                entry.problems.append(f"record {index}: a {code} response does not name the last kept response")
+            pending.pop(bound_session, None)
+            entry.ended = code
             return
-        owner = outstanding[0]
-        entry = report.sessions[owner]
-        del pending[owner]
-        entry.ended = message["code"]
+        outstanding = list(pending)
+        if len(outstanding) == 1:
+            owner = outstanding[0]
+            entry = report.sessions[owner]
+            expected_kind = RECEIVED if entry.role == "client" else SENT
+            if record.kind != expected_kind:
+                entry.problems.append(f"record {index}: a response in the direction of the other role")
+            if owner in last:
+                entry.problems.append(f"record {index}: a {code} response does not bind to the open session")
+            del pending[owner]
+            entry.ended = code
+            return
+        if not outstanding:
+            active = [s for s in last if not report.sessions[s].complete and report.sessions[s].ended is None]
+            if active:
+                report.problems.append(f"record {index}: an unbound {code} response while a session is open")
+                return
+            if len(report.sessions) == 1:
+                entry = next(iter(report.sessions.values()))
+                expected_kind = RECEIVED if entry.role == "client" else SENT
+                if record.kind != expected_kind:
+                    entry.problems.append(f"record {index}: a response in the direction of the other role")
+            return
+        report.problems.append(f"record {index}: a {code} response that no single session awaits")
         return
     entry = report.sessions.get(session)
     if entry is None:
@@ -488,8 +549,9 @@ def _response(
         seen[session].discard(request_id)  # a corrected request may follow with the same seq
         return
     entry.requests += 1
-    last[session] = decoded.identity
-    next_seq[session] = seq + 1
+    if admits:
+        last[session] = decoded.identity
+        next_seq[session] = seq + 1
     if outcome == "declined":
         entry.declined += 1
     elif outcome == "ended":

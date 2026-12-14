@@ -421,22 +421,18 @@ fn check_schemas(value: &Value, path: &str, parts: &[&str]) -> Result<(), Contra
 }
 
 /// A contract document and its identity: the SHA-256 digest of its exact bytes (section 11).
+///
+/// The validated snapshot is read-only so its bytes, identity, and parsed schemas stay in
+/// agreement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Contract {
-    /// The exact bytes.
-    pub data: Vec<u8>,
-    /// The identity.
-    pub identity: String,
-    /// The application name.
-    pub application: String,
-    /// The contract version.
-    pub version: String,
-    /// The operation names.
-    pub operations: Vec<String>,
-    /// The stream type names.
-    pub streams: Vec<String>,
-    /// The parsed document.
-    pub document: Value,
+    data: Vec<u8>,
+    identity: String,
+    application: String,
+    version: String,
+    operations: Vec<String>,
+    streams: Vec<String>,
+    document: Value,
 }
 
 impl Contract {
@@ -499,6 +495,41 @@ impl Contract {
     pub fn load(path: impl AsRef<std::path::Path>) -> Result<Contract, ContractError> {
         let data = std::fs::read(path).map_err(|e| ContractError(e.to_string()))?;
         Contract::from_bytes(data)
+    }
+
+    /// The exact contract bytes.
+    pub fn data(&self) -> &[u8] {
+        &self.data
+    }
+
+    /// The contract identity: SHA-256 of its exact bytes as 64 lowercase hexadecimal characters.
+    pub fn identity(&self) -> &str {
+        &self.identity
+    }
+
+    /// The application name.
+    pub fn application(&self) -> &str {
+        &self.application
+    }
+
+    /// The contract version.
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+
+    /// The operation names.
+    pub fn operations(&self) -> &[String] {
+        &self.operations
+    }
+
+    /// The stream type names.
+    pub fn streams(&self) -> &[String] {
+        &self.streams
+    }
+
+    /// The parsed contract document.
+    pub fn document(&self) -> &Value {
+        &self.document
     }
 
     /// Whether the contract has the operation `op`.

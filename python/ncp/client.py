@@ -368,6 +368,12 @@ class Client:
             raise TypeError("contract must be an ncp.Contract")
         if key is not None and not check_digests:
             raise ValueError("an authenticated session always compares digests (section 13.2)")
+        if not check_digests and not getattr(channel, "local", False):
+            raise ValueError(
+                "the digest comparison can be turned off only on a local pipe or Unix domain socket (section 3, rule 5)"
+            )
+        if type(retries) is not int or retries < 0:
+            raise ValueError("retries must be a non-negative integer")
         if session is not None and not is_session(session):
             raise ValueError("session must be a lowercase version 4 UUID")
         self.channel, self.contract = channel, contract
@@ -446,7 +452,16 @@ class Client:
 
     def __enter__(self) -> Client:
         if not self.state.opened:
-            self.open()
+            try:
+                self.open()
+            except BaseException:
+                self.state = replace(self.state, ended=True, pending=None)
+                if hasattr(self.channel, "close"):
+                    try:
+                        self.channel.close()
+                    except OSError:
+                        pass
+                raise
         return self
 
     def __exit__(self, kind: Any, error: Any, traceback: Any) -> None:
@@ -458,12 +473,13 @@ class Client:
                 self.channel.close()
 
     # ------------------------------------------------------------------ the driver
-    def _event(self, kind: str, op: str | None, outcome: Any = None) -> None:
+    def _event(self, kind: str, op: str | None, outcome: Any = None, seq: int | None = None) -> None:
         if self.observer is E.DEFAULT:
             return  # the default observer reports only E.REPORTED_BY_DEFAULT, which a client never emits
         code = getattr(outcome, "code", None)
         name = "ok" if isinstance(outcome, Result) else type(outcome).__name__.lower() if outcome else None
-        self.observer.event(E.Event(kind, "client", self.state.session, self.state.seq, op, name, code))
+        event_seq = self.state.seq if seq is None else seq
+        self.observer.event(E.Event(kind, "client", self.state.session, event_seq, op, name, code))
 
     def _start(self, op: str, body: Any) -> Pending:
         self.state, frame = request(self.state, op, body, key=self.key, run=self.run, features=self.features)
@@ -475,10 +491,12 @@ class Client:
     def _send(self, frame: bytes) -> None:
         try:
             self.channel.send(frame)
-        except OSError as error:
+        except (EOFError, OSError) as error:
             # The binding failed: no response can arrive, and the request is possibly executed.
+            pending = self.state.pending
             self.state, verdict = closed(self.state, str(error))
             if verdict is not None:
+                self._event("verdict", pending.op if pending else None, verdict, pending.seq if pending else None)
                 raise verdict from error
             raise
 
@@ -490,7 +508,7 @@ class Client:
             except TimeoutError:
                 self.state, action = time_out(self.state, lossy=lossy, retries=self.retries)
                 if isinstance(action, bytes):
-                    self._event("resent", pending.op)
+                    self._event("resent", pending.op, seq=pending.seq)
                     self._send(action)
                     continue
                 verdict: Result | CallError | None = action
@@ -505,9 +523,9 @@ class Client:
                     self.state, frame, lossy=lossy, key=self.key, check_digest=self.check_digests
                 )
                 if verdict is None:
-                    self._event("ignored", pending.op)
+                    self._event("ignored", pending.op, seq=pending.seq)
                     continue
-            self._event("verdict", pending.op, verdict)
+            self._event("verdict", pending.op, verdict, seq=pending.seq)
             if isinstance(verdict, Result):
                 return verdict
             assert verdict is not None

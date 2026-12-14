@@ -281,10 +281,12 @@ def run_scenarios(vectors: dict[str, Any], make_owner: OwnerFactory) -> tuple[li
             close()
             skipped += 1
             continue
+        closers = [close]
         try:
-            failures += _scenario(vectors, scenario, contract_id, handle, stop, make_owner)
+            failures += _scenario(vectors, scenario, contract_id, handle, stop, make_owner, closers)
         finally:
-            close()
+            for finish in reversed(closers):
+                finish()
     return failures, skipped
 
 
@@ -295,6 +297,7 @@ def _scenario(
     handle: Callable[[bytes], bytes],
     stop: Callable[[], None] | None,
     make_owner: OwnerFactory,
+    closers: list[Callable[[], None]],
 ) -> list[str]:
     failures = []
     history: list[str] = []
@@ -309,7 +312,8 @@ def _scenario(
             responses.append(None)
             continue
         if "owner" in step:
-            handle, stop, _ = make_owner(step["owner"] == "stopping")
+            handle, stop, close = make_owner(step["owner"] == "stopping")
+            closers.append(close)
             history = []
             frames.append(None)
             responses.append(None)

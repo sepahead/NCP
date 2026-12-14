@@ -6,6 +6,7 @@ name: NCP 2
 # audit and mutation test, the owners against the compiled Lean model, and differential fuzzing of
 # the decoders and message checks.
 on:
+  workflow_dispatch:
   push:
     paths:
       - "python/**"

@@ -522,7 +522,7 @@ fn a_stopping_server_answers_as_rule_9_2_9_says() {
     let contract = Contract::from_bytes(CONTRACT.to_vec()).unwrap();
     let open = frame::encode(
         &json!({"ncp": 2, "session": session, "seq": 0, "op": "open", "ack": null,
-                "body": {"application": "echo", "contract": contract.identity,
+                "body": {"application": "echo", "contract": contract.identity(),
                          "bound": ncp::HANDSHAKE_BOUND}}),
         &[],
     )
@@ -979,4 +979,28 @@ fn rust_client_with_the_python_owner() {
     );
     session.close().wait().unwrap();
     std::fs::remove_file(log).unwrap();
+}
+
+#[test]
+fn closed_zenoh_session_ends_client_with_unknown_verdict() {
+    let service = Service::plain(ServeOptions::default());
+    let mut client = service.client(service.channel());
+    client.open().unwrap();
+    let reply = client.call("echo", json!({"k": 1}), &[]).unwrap();
+    assert_eq!(reply.message["body"], json!({"k": 1}));
+    service.client.close().wait().unwrap();
+    match client.call("echo", json!({"k": 2}), &[]) {
+        Err(Error::Ended {
+            code,
+            executed,
+            request,
+            ..
+        }) => {
+            assert_eq!(code, "local.closed");
+            assert_eq!(executed, Executed::Unknown);
+            assert!(request.is_some());
+        }
+        other => panic!("expected local.closed Unknown, got {other:?}"),
+    }
+    assert!(client.ended());
 }

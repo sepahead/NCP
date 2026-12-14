@@ -23,6 +23,7 @@ Python package, python/ncp/vectors.json, which `python -m ncp conformance` uses)
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import hmac
 import json
@@ -172,6 +173,7 @@ def frames() -> list[dict]:
         valid("escaped backslash before u and hex digits", F.encode({"a": "\\ud83d/", "\\udc00": 1})),
         valid("escaped backslash, then an escaped solidus", raw(b'{"a":"\\\\ud83d\\/"}')),
         valid("white space between tokens", raw(b'{ "a" : [ 1 , 2 ] }')),
+        valid("seven spaces of padding", raw(b'{"a":1234567}', pad=b" " * 7)),
         # 12 + J is a multiple of 8, so the largest JSON region is 1 MiB minus 4 bytes.
         valid("the largest JSON region: 1 MiB minus 4 bytes", raw(b'{"a":"' + b"x" * (F.MAX_JSON - 16) + b'"}'), F.MAX_BOUND),
         # Section 5, rule 4: at most 1024 attachments.
@@ -206,7 +208,7 @@ def frames() -> list[dict]:
         invalid("digest", good[:-1] + bytes([good[-1] ^ 1])),
         invalid("magic version 1", b"NCP\x01" + good[4:]),
         invalid("json region not aligned", raw(b"{}", pad=b"")),
-        invalid("eight spaces of padding", raw(b'{"a":1}', pad=b" " * 9)),
+        invalid("eight spaces of padding", raw(b'{"a":123456}', pad=b" " * 8)),
         invalid("padding of tabs and newlines", raw(b'{"a":1}', pad=b"\t\n\r\n ")),
         invalid("leading spaces", raw(b"        " + b'{"a":1}')),
         invalid("padding of zero bytes", raw(b'{"a":1}', pad=b"\x00")),
@@ -1072,6 +1074,36 @@ def transcripts() -> list[dict]:
     owner_session = {**session, "role": "owner"}
     short = rec[:2] + [T.Record(T.RECEIVED, rec[1].time_ns, b"0123456789")] + rec[2:]
 
+    # Orderly idle and pending shutdowns, chain binding, direction, and foreign protocol requests.
+    bound_shutdown = ncp.messages.shutdown_response(session=SESSION, kept=F.identity(rec[3].frame))
+    stale_shutdown = ncp.messages.shutdown_response(session=SESSION, kept=F.identity(rec[1].frame))
+    unbound_shutdown = ncp.messages.shutdown_response()
+    idle_owner_shutdown = flipped[:4] + [T.Record(T.SENT, flipped[3].time_ns + 1, bound_shutdown)]
+    idle_client_shutdown = rec[:4] + [T.Record(T.RECEIVED, rec[3].time_ns + 1, bound_shutdown)]
+    pending_client_shutdown = rec[:5] + [T.Record(T.RECEIVED, rec[4].time_ns + 1, bound_shutdown)]
+    stale_owner_shutdown = flipped[:4] + [T.Record(T.SENT, flipped[3].time_ns + 1, stale_shutdown)]
+    wrong_dir_shutdown = flipped[:4] + [T.Record(T.RECEIVED, flipped[3].time_ns + 1, bound_shutdown)]
+    unbound_open_shutdown = flipped[:4] + [T.Record(T.SENT, flipped[3].time_ns + 1, unbound_shutdown)]
+    pre_open_shutdown = [T.Record(T.SENT, 1000, unbound_shutdown)]
+    foreign_req = F.encode({"ncp": 3, "session": SESSION, "seq": 0, "future": True})
+    foreign_resp = F.encode(
+        {
+            "ncp": 2,
+            "session": SESSION,
+            "seq": 0,
+            "request": F.identity(foreign_req),
+            "outcome": "rejected",
+            "code": "wrong_protocol",
+            "body": {},
+        }
+    )
+    foreign_exchange = [
+        T.Record(T.RECEIVED, 1000, foreign_req),
+        T.Record(T.SENT, 2000, foreign_resp),
+    ]
+    partial_owner = {"role": "owner", "requests": 2, "declined": 0, "complete": False, "problems": False}
+    partial_client = {**partial_owner, "role": "client"}
+
     def expect(ok: bool, *, closed: bool = True, truncated: bool = False, chain_ok: bool | None = True,
                problems: bool | None = None, sessions: list[dict] | None = None, version: int = 2) -> dict:
         return {
@@ -1118,6 +1150,22 @@ def transcripts() -> list[dict]:
         # Section 10.1: a verifier ignores members of the header that it does not know.
         ("a header with members that the verifier does not know, chain recomputed", resealed(rec, later_header),
          None, expect(True)),
+        ("an owner stops an idle session, chain recomputed", resealed(idle_owner_shutdown),
+         None, expect(True, sessions=[partial_owner])),
+        ("a client receives an idle shutdown, chain recomputed", resealed(idle_client_shutdown),
+         None, expect(True, sessions=[partial_client])),
+        ("a client receives a bound shutdown while a request waits, chain recomputed", resealed(pending_client_shutdown),
+         None, expect(True, sessions=[partial_client])),
+        ("a bound shutdown names an earlier kept response, chain recomputed", resealed(stale_owner_shutdown),
+         None, expect(False, sessions=[{**partial_owner, "problems": True}])),
+        ("a bound shutdown in the wrong direction, chain recomputed", resealed(wrong_dir_shutdown),
+         None, expect(False, sessions=[{**partial_owner, "problems": True}])),
+        ("an unbound shutdown while a session is open, chain recomputed", resealed(unbound_open_shutdown),
+         None, expect(False, sessions=[partial_owner])),
+        ("an owner stops a connection before open, chain recomputed", resealed(pre_open_shutdown),
+         None, expect(True, sessions=[])),
+        ("an owner rejects a request of another protocol version, chain recomputed", resealed(foreign_exchange),
+         None, expect(True, sessions=[{"role": "owner", "requests": 0, "declined": 0, "complete": False, "problems": False}])),
     ]
     out = []
     for name, data, key, expected in cases:
@@ -1265,8 +1313,18 @@ def schemas() -> list[dict]:
     return out
 
 
-def main() -> None:
-    outputs = sys.argv[1:] or [os.path.join(HERE, "vectors.json"), os.path.join(ROOT, "python", "ncp", "vectors.json")]
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="generate.py",
+        description="Generate conformance/vectors.json and python/ncp/vectors.json from spec/NCP-2.md.",
+    )
+    parser.add_argument(
+        "outputs",
+        nargs="*",
+        help="output JSON paths (default: conformance/vectors.json and python/ncp/vectors.json)",
+    )
+    parsed = parser.parse_args(argv)
+    outputs = parsed.outputs or [os.path.join(HERE, "vectors.json"), os.path.join(ROOT, "python", "ncp", "vectors.json")]
     vectors = {
         "spec": "spec/NCP-2.md",
         "revision": REVISION,

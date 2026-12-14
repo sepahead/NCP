@@ -452,7 +452,7 @@ fn a_declined_answer_never_changes() {
     );
     let session = ncp::random_session();
     let open = json!({"ncp": 2, "session": session, "seq": 0, "op": "open", "ack": null,
-                      "body": {"application": "echo", "contract": contract().identity, "bound": 65536}});
+                      "body": {"application": "echo", "contract": contract().identity(), "bound": 65536}});
     let opened = owner
         .handle(frame::encode(&open, &[]).expect("open"))
         .expect("open");
@@ -468,7 +468,7 @@ fn a_declined_answer_never_changes() {
 fn each_opening_has_its_own_nonce() {
     let session = ncp::random_session();
     let open = json!({"ncp": 2, "session": session, "seq": 0, "op": "open", "ack": null,
-                      "body": {"application": "echo", "contract": contract().identity, "bound": 65536}});
+                      "body": {"application": "echo", "contract": contract().identity(), "bound": 65536}});
     let open = frame::encode(&open, &[]).expect("open");
     let (mut first, mut second) = (
         owner(Echo::default(), MAX_BOUND),
@@ -518,7 +518,7 @@ fn several_contracts_and_the_handler_hooks() {
             Ok(())
         }
         fn execute(&mut self, request: &Request<'_>) -> Result<Reply, AppError> {
-            Ok(json!({"version": request.contract.version, "features": request.features, "run": request.run}).into())
+            Ok(json!({"version": request.contract.version(), "features": request.features, "run": request.run}).into())
         }
         fn open(&mut self, info: &OpenInfo<'_>) -> Result<Map<String, Value>, Refused> {
             if info.run == Some("refuse") {
@@ -943,7 +943,7 @@ fn call_all_returns_the_error_of_one_session_in_its_place() {
 #[test]
 fn the_subscriber_applies_its_bound_to_each_frame() {
     // Rule 8.4: a frame over the subscriber's bound is a bad frame, and changes no stream state.
-    let identity = contract().identity;
+    let identity = contract().identity().to_owned();
     let mut publisher = Publisher::exact("big", &identity).expect("publisher");
     let blob = ncp::Array::new(
         ncp::Dtype::U8,
@@ -963,7 +963,7 @@ fn the_subscriber_applies_its_bound_to_each_frame() {
 
 #[test]
 fn streams_detect_loss_repeats_conflicts_and_forgery() {
-    let identity = contract().identity;
+    let identity = contract().identity().to_owned();
     let mut publisher = Publisher::new("sensor", &identity).expect("publisher");
     assert!(publisher.stream().starts_with("sensor/") && publisher.stream().len() == 23);
     let frames: Vec<Vec<u8>> = (0..6)
@@ -1241,6 +1241,8 @@ fn the_json_padding_is_exact() {
         frame_bytes
     };
     assert!(frame::decode(make(br#"{"a":1}"#, b"     "), MAX_BOUND).is_ok());
+    assert!(frame::decode(make(br#"{"a":1234567}"#, &[b' '; 7]), MAX_BOUND).is_ok());
+    assert!(frame::decode(make(br#"{"a":123456}"#, &[b' '; 8]), MAX_BOUND).is_err());
     assert!(frame::decode(make(br#"{"a":1}"#, &[b' '; 9]), MAX_BOUND).is_err());
     assert!(frame::decode(make(br#"{"a":1}"#, b"\t\n\r\n "), MAX_BOUND).is_err());
     assert!(frame::decode(make(br#"        {"a":1}"#, b""), MAX_BOUND).is_err());
@@ -3013,4 +3015,186 @@ fn an_observer_gets_every_event_and_the_default_wants_only_errors() {
     assert!(!default.wants("admitted") && !default.wants("verdict"));
     assert!(!events::Silent.wants("application_error"));
     assert!(owner_events.wants("verdict"));
+}
+
+#[test]
+fn orderly_idle_shutdown_transcript_verifies() {
+    let directory = scratch("idle-shutdown");
+    let owner_path = directory.join("owner.ncpt");
+    let owner_tap = Arc::new(ncp::Tap::create(&owner_path).expect("tap"));
+    let listener = ncp::listen_tcp("127.0.0.1:0", false).expect("listen");
+    let address = listener.local_addr().expect("addr");
+    let server_tap = owner_tap.clone();
+    let server_thread = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("accept");
+        let mut channel = ncp::tcp_channel(stream)
+            .expect("channel")
+            .with_tap(server_tap);
+        let mut owner = owner(Echo::default(), MAX_BOUND);
+        ncp::serve_with(
+            &mut owner,
+            &mut channel,
+            &ncp::ServeOptions {
+                idle_timeout: Some(Duration::from_millis(150)),
+                ..ncp::ServeOptions::default()
+            },
+        )
+        .expect("serve")
+    });
+    let mut client = Client::new(
+        ncp::connect_tcp(address, false).expect("connect"),
+        &contract(),
+    );
+    client.open().expect("open");
+    client.ping().expect("ping");
+    let how = server_thread.join().expect("server");
+    assert_eq!(how, "shutdown");
+    owner_tap.close().expect("close tap");
+    let (code, executed) = ended(client.call("echo", json!({}), &[]));
+    assert_eq!((code.as_str(), executed), ("shutdown", Executed::No));
+    let report = transcript::verify(&owner_path, None).expect("verify");
+    assert!(report.ok(), "{report:?}");
+    assert_eq!((report.closed, report.chain_ok), (true, Some(true)));
+    assert_eq!(report.sessions.len(), 1);
+    let session = &report.sessions[0];
+    assert_eq!(
+        (
+            session.role.as_str(),
+            session.requests,
+            session.complete,
+            session.ended.as_deref(),
+            session.problems.is_empty(),
+        ),
+        ("owner", 2, false, Some("shutdown"), true)
+    );
+}
+
+#[test]
+fn concurrent_tap_is_monotonic_and_huge_truncated_record_does_not_oom() {
+    let directory = scratch("tap-concurrent");
+    let path = directory.join("concurrent.ncpt");
+    let tap = Arc::new(ncp::Tap::create(&path).expect("tap"));
+    let frame_bytes = frame::encode(&json!({"a": 1}), &[]).expect("frame");
+    let threads: Vec<_> = (0..4)
+        .map(|_| {
+            let tap = tap.clone();
+            let frame_bytes = frame_bytes.clone();
+            std::thread::spawn(move || {
+                for _ in 0..50 {
+                    tap.record(transcript::SENT, &frame_bytes).expect("record");
+                }
+            })
+        })
+        .collect();
+    for thread in threads {
+        thread.join().expect("join");
+    }
+    tap.close().expect("close");
+    let read = transcript::read(&path).expect("read");
+    assert_eq!(read.records.len(), 200);
+    assert!(read.closed && read.chain_ok == Some(true));
+    assert!(
+        read.records
+            .windows(2)
+            .all(|w| w[0].time_ns <= w[1].time_ns),
+        "concurrent tap timestamps must not decrease"
+    );
+    // A truncated file claiming a 4 GiB record must report truncation cleanly without allocating 4 GiB.
+    let bad_path = directory.join("huge.ncpt");
+    let header = br#"{"chain":"sha256"}"#;
+    let mut raw = transcript::FILE_MAGIC.to_vec();
+    raw.extend_from_slice(&(header.len() as u32).to_be_bytes());
+    raw.extend_from_slice(header);
+    raw.push(transcript::SENT);
+    raw.extend_from_slice(&0u64.to_be_bytes());
+    raw.extend_from_slice(&u32::MAX.to_be_bytes());
+    raw.extend_from_slice(b"short");
+    std::fs::write(&bad_path, &raw).expect("write");
+    let report = transcript::verify(&bad_path, None).expect("verify");
+    assert!(report.truncated_at.is_some());
+    assert!(!report.ok());
+}
+
+#[test]
+fn publisher_ends_on_generic_end_marker_and_subscriber_key_requires_digest_check() {
+    let identity = contract().identity().to_owned();
+    let mut publisher = Publisher::exact("generic-end", &identity).expect("publisher");
+    let first = publisher.publish(json!({"i": 1}), &[]).expect("first");
+    let terminal = publisher
+        .publish(json!({"ncp.end": {"reason": "done"}}), &[])
+        .expect("end");
+    assert!(publisher.publish(json!({"i": 3}), &[]).is_err());
+    let mut subscriber = Subscriber::new([identity.clone()]);
+    assert_eq!(
+        subscriber.receive(first).0,
+        Delivery::Accepted {
+            lost: 0,
+            end: false
+        }
+    );
+    assert_eq!(
+        subscriber.receive(terminal).0,
+        Delivery::Accepted { lost: 0, end: true }
+    );
+    let key = Key::new((0..32).collect()).expect("key");
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        Subscriber::new([identity])
+            .with_key(key)
+            .without_digest_check()
+    }));
+    assert!(
+        panic.is_err(),
+        "an authenticated subscriber must compare digests"
+    );
+}
+
+#[test]
+fn serve_with_returns_ended_after_owner_failure() {
+    struct Recording {
+        reasons: Arc<Mutex<Vec<String>>>,
+    }
+    impl Handler for Recording {
+        fn validate(&mut self, _: &Request<'_>) -> Result<(), Invalid> {
+            Ok(())
+        }
+        fn execute(&mut self, request: &Request<'_>) -> Result<Reply, AppError> {
+            if request.op == "fail" {
+                return Err("boom".into());
+            }
+            Ok(request.body.clone().into())
+        }
+        fn close(&mut self, reason: &str) {
+            self.reasons.lock().expect("lock").push(reason.to_owned());
+        }
+    }
+    let reasons = Arc::new(Mutex::new(Vec::new()));
+    let listener = ncp::listen_tcp("127.0.0.1:0", false).expect("listen");
+    let address = listener.local_addr().expect("addr");
+    let server_reasons = reasons.clone();
+    let server_thread = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("accept");
+        let mut channel = ncp::tcp_channel(stream).expect("channel");
+        let mut owner = Owner::new(
+            contract(),
+            Recording {
+                reasons: server_reasons,
+            },
+        )
+        .with_observer(quiet());
+        ncp::serve_with(&mut owner, &mut channel, &ncp::ServeOptions::default()).expect("serve")
+    });
+    let mut client = Client::new(
+        ncp::connect_tcp(address, false).expect("connect"),
+        &contract(),
+    );
+    client.open().expect("open");
+    let (code, executed) = ended(client.call("fail", json!({}), &[]));
+    assert_eq!(
+        (code.as_str(), executed),
+        ("owner_failure", Executed::Unknown)
+    );
+    drop(client);
+    let how = server_thread.join().expect("server");
+    assert_eq!(how, "ended");
+    assert_eq!(*reasons.lock().expect("lock"), vec!["ended".to_owned()]);
 }

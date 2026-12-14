@@ -3,6 +3,7 @@ agents in rounds, in a fixed order, and tells each agent which requests each rou
 
 from __future__ import annotations
 
+import math
 import secrets
 import threading
 import time
@@ -100,8 +101,8 @@ class Rounds:
             or not all(type(name) is str and 1 <= len(name) <= MAX_NAME for name in names)
         ):
             raise ValueError(f"members: one or more distinct names of 1 to {MAX_NAME} characters")
-        if not deadline > 0:
-            raise ValueError("deadline must be positive")
+        if not (isinstance(deadline, (int, float)) and not isinstance(deadline, bool) and math.isfinite(deadline) and deadline > 0):
+            raise ValueError("deadline must be a finite positive number")
         if op not in contract.operations:
             raise ValueError(f"the contract has no operation {op!r}")
         self.contract, self.op = contract, op
@@ -113,6 +114,7 @@ class Rounds:
         self.error: BaseException | None = None  # set when a step failed; no later round runs
         self._members = frozenset(names)
         self._lock = threading.Lock()
+        self._cond = threading.Condition(self._lock)
         self._sessions: dict[str, _AgentHandler] = {}
         self._slots: dict[str, _Slot] = {}  # the open round's requests, reserved or added
         self._pending = 0  # requests of the open round that are reserved but not yet added
@@ -141,7 +143,9 @@ class Rounds:
         """Validate a request and reserve its place in the open round. The owner executes every
         request that it validated, so a reserved place is filled at once by `_wait`."""
         if request.op != self.op:
-            return
+            if request.op.startswith(FEATURE + "."):
+                raise Declined(f"operation: the rounds profile defines no operation {request.op}", code="unknown_op")
+            raise Declined(f"operation: rounds handles only {self.op}", code="body_invalid")
         if FEATURE not in request.features:
             raise Declined(f"feature: the session did not enable {FEATURE}", reason=NO_FEATURE)
         body = request.body
@@ -157,7 +161,15 @@ class Rounds:
         agent, number = member["agent"], member["round"]
         if agent not in self._members:
             raise Declined("member: unknown agent", reason=UNKNOWN_MEMBER)
-        with self._lock:
+        with self._cond:
+            # Decide expiry and new admission under one lock (profile, section 5): an open round
+            # whose deadline has passed closes before any late caller can enter it, after any
+            # request reserved before the deadline finishes entering `_wait`.
+            while self._slots and self.clock() >= self._opened + self.deadline:
+                if self._pending == 0:
+                    self._close(self.closed + 1)
+                else:
+                    self._cond.wait()
             if self.error is not None:
                 raise Declined(f"stopped: a step failed in round {self.closed}; the rounds have stopped",
                                code="conflict", reason=STOPPED, body={FEATURE: {"failed": self.closed}})
@@ -185,12 +197,14 @@ class Rounds:
     def _wait(self, handler: _AgentHandler, body: Any) -> dict[str, Any]:
         """Add a validated request to its round, wait until the round closes, and return the
         agent's result with the record."""
-        with self._lock:
+        with self._cond:
             number = self.closed + 1
             slot = self._slots[handler.agent]  # type: ignore[index]
             slot.body = body
             self._pending -= 1
             self._close_if_ready(number)
+            if self._pending == 0:
+                self._cond.notify_all()
             deadline = self._opened + self.deadline
         # Each request waits on its own event, so that a closed round wakes its requests without
         # making them queue for the lock.
@@ -199,7 +213,7 @@ class Rounds:
             if remaining > 0:
                 slot.done.wait(remaining)
                 continue
-            with self._lock:
+            with self._cond:
                 if not slot.done.is_set():
                     self._close_if_ready(number)
             # After the deadline, a round stays open only while a reserved request is being
@@ -252,6 +266,7 @@ class Rounds:
         self._slots = {}
         for _, slot in applied:
             slot.done.set()
+        self._cond.notify_all()
 
 
 class _AgentHandler:

@@ -6,6 +6,7 @@ import hashlib
 import math
 import os
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Mapping
 
 from . import frame as F
@@ -42,7 +43,16 @@ class ContractError(ValueError):
 
 
 def _is_number(value: Any) -> bool:
-    return type(value) is int or type(value) is float
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
+def _freeze(value: Any) -> Any:
+    """Return a recursively read-only snapshot of a validated JSON document."""
+    if type(value) is dict:
+        return MappingProxyType({k: _freeze(v) for k, v in value.items()})
+    if type(value) is list:
+        return tuple(_freeze(item) for item in value)
+    return value
 
 
 def compile_schema(schema: Any, path: str = "$") -> dict[str, Any]:
@@ -134,7 +144,7 @@ def check(schema: Mapping[str, Any], value: Any, path: str = "$") -> str | None:
     """None if `value` matches `schema` (section 11.1), otherwise the first mismatch."""
     kind = json_type(value)
     if "type" in schema:
-        allowed = schema["type"] if type(schema["type"]) is list else [schema["type"]]
+        allowed = schema["type"] if isinstance(schema["type"], (list, tuple)) else (schema["type"],)
         if kind not in allowed and not (kind == "integer" and "number" in allowed):
             return f"{path}: expected {' or '.join(allowed)}, found {kind}"
     if "enum" in schema and not any(json_equal(value, option) for option in schema["enum"]):
@@ -199,12 +209,12 @@ def _check_array(schema: Mapping[str, Any], value: F.Array, path: str) -> str | 
     if "ncp.array" not in schema:
         return None
     spec = schema["ncp.array"]
-    dtypes = spec["dtype"] if type(spec["dtype"]) is list else [spec["dtype"]]
+    dtypes = spec["dtype"] if isinstance(spec["dtype"], (list, tuple)) else (spec["dtype"],)
     if value.dtype not in dtypes:
         return f"{path}: dtype {value.dtype} is not {' or '.join(dtypes)}"
     shape = spec["shape"]
     if len(shape) != len(value.shape) or any(n is not None and n != m for n, m in zip(shape, value.shape)):
-        return f"{path}: shape {list(value.shape)} does not match {shape}"
+        return f"{path}: shape {list(value.shape)} does not match {list(shape)}"
     return None
 
 
@@ -255,7 +265,7 @@ class Contract:
             document["version"],
             frozenset(operations),
             frozenset(streams),
-            document,
+            _freeze(document),
         )
 
     @classmethod

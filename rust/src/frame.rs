@@ -166,7 +166,14 @@ pub fn digest_of(key: Option<&Key>, parts: &[&[u8]]) -> [u8; 32] {
 
 /// Equality of two digests in a time that does not depend on where they differ.
 pub fn same_digest(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b) {
+        diff |= std::hint::black_box(x ^ y);
+    }
+    std::hint::black_box(diff) == 0
 }
 
 impl fmt::Display for FrameError {
@@ -375,19 +382,30 @@ pub fn encode_with(
         }));
     }
     let mut attachment_length = 0usize;
-    for (index, array) in arrays.iter().enumerate() {
-        if index > 0 {
-            attachment_length = attachment_length.next_multiple_of(8);
-        }
-        attachment_length += array.data.len();
-    }
-    let total = HEADER_BYTES + json_length + attachment_length + DIGEST_BYTES;
-    if attachment_length > u32::MAX as usize {
-        return Err(EncodeError::TooLarge(TooLarge {
-            size: total,
+    let too_large_attachments = |size: usize| {
+        EncodeError::TooLarge(TooLarge {
+            size,
             limit: u32::MAX as usize,
             json: false,
-        }));
+        })
+    };
+    for (index, array) in arrays.iter().enumerate() {
+        if index > 0 {
+            attachment_length = attachment_length
+                .checked_next_multiple_of(8)
+                .ok_or_else(|| too_large_attachments(usize::MAX))?;
+        }
+        attachment_length = attachment_length
+            .checked_add(array.data.len())
+            .ok_or_else(|| too_large_attachments(usize::MAX))?;
+    }
+    let total = HEADER_BYTES
+        .checked_add(json_length)
+        .and_then(|n| n.checked_add(attachment_length))
+        .and_then(|n| n.checked_add(DIGEST_BYTES))
+        .ok_or_else(|| too_large_attachments(usize::MAX))?;
+    if attachment_length > u32::MAX as usize {
+        return Err(too_large_attachments(total));
     }
     if let Some(limit) = limit {
         if total > limit {
@@ -486,19 +504,20 @@ pub fn remaining_length(header: &[u8], bound: usize) -> Result<usize, FrameError
     if header[..4] != MAGIC {
         return bad("magic");
     }
-    let json_length = u32::from_be_bytes([header[4], header[5], header[6], header[7]]) as usize;
+    let json_length = u32::from_be_bytes([header[4], header[5], header[6], header[7]]) as u64;
     let attachment_length =
-        u32::from_be_bytes([header[8], header[9], header[10], header[11]]) as usize;
-    if json_length < 4 || !(HEADER_BYTES + json_length).is_multiple_of(8) {
+        u32::from_be_bytes([header[8], header[9], header[10], header[11]]) as u64;
+    if json_length < 4 || !(HEADER_BYTES as u64 + json_length).is_multiple_of(8) {
         return bad("json region length");
     }
-    if json_length > MAX_JSON {
+    if json_length > MAX_JSON as u64 {
         return bad("the JSON region exceeds 1 MiB");
     }
-    if HEADER_BYTES + DIGEST_BYTES + json_length + attachment_length > bound {
+    let total = HEADER_BYTES as u64 + DIGEST_BYTES as u64 + json_length + attachment_length;
+    if total > bound as u64 {
         return bad("frame exceeds the bound");
     }
-    Ok(json_length + attachment_length + DIGEST_BYTES)
+    Ok((json_length + attachment_length + DIGEST_BYTES as u64) as usize)
 }
 
 /// A received array: element type, shape, and its byte range in the frame.
@@ -611,7 +630,7 @@ fn json_text(region: &[u8]) -> Result<&[u8], FrameError> {
         return bad("the JSON region must start with {");
     }
     let mut end = region.len();
-    while end > 0 && region.len() - end < 8 && region[end - 1] == b' ' {
+    while end > 0 && region.len() - end < 7 && region[end - 1] == b' ' {
         end -= 1;
     }
     if end == 0 || region[end - 1] != b'}' {

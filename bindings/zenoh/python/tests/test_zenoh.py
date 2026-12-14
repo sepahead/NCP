@@ -268,6 +268,55 @@ class ExchangeTests(unittest.TestCase):
             client.call("fail", {})
         self.assertEqual((caught.exception.code, caught.exception.executed), ("owner_failure", ncp.Executed.UNKNOWN))
 
+    def test_closed_zenoh_session_ends_client_with_unknown_verdict(self) -> None:
+        # Spec 7.6 rule 7: closing the client's Zenoh session ends the NCP session with
+        # local.closed and Executed.UNKNOWN, naming the affected request, with no pending call left.
+        service = plain_service()
+        try:
+            client = service.client()
+            client.open()
+            self.assertEqual(client.call("echo", {"k": 1}).body, {"k": 1})
+            service.client_session.close()
+            with self.assertRaises(ncp.Ended) as caught:
+                client.call("echo", {"k": 2})
+            self.assertEqual((caught.exception.code, caught.exception.executed), ("local.closed", ncp.Executed.UNKNOWN))
+            self.assertIsNotNone(caught.exception.request)
+            self.assertTrue(client.ended)
+            self.assertIsNone(client.state.pending)
+        finally:
+            service.close()
+
+    def test_closed_zenoh_session_during_resend_ends_client_with_unknown_verdict(self) -> None:
+        # Also test transport closure between the initial send (reply lost) and the retry send.
+        service = plain_service()
+        try:
+            base = ncp_zenoh.ZenohChannel(service.client_session, service.name, timeout=0.15)
+            sends = [0]
+
+            class CloseBeforeResend:
+                lossy = True
+                local = False
+
+                def send(self, frame: bytes) -> None:
+                    sends[0] += 1
+                    if sends[0] == 1:
+                        return  # simulate a lost first query
+                    service.client_session.close()
+                    base.send(frame)
+
+                def receive(self, bound: int, timeout: float | None) -> bytes:
+                    return base.receive(bound, timeout)
+
+            client = ncp.Client(CloseBeforeResend(), CONTRACT, retries=2)
+            with self.assertRaises(ncp.Ended) as caught:
+                client.open()
+            self.assertEqual((caught.exception.code, caught.exception.executed), ("local.closed", ncp.Executed.UNKNOWN))
+            self.assertIsNotNone(caught.exception.request)
+            self.assertTrue(client.ended)
+            self.assertIsNone(client.state.pending)
+        finally:
+            service.close()
+
 
 class StopTests(unittest.TestCase):
     def test_a_stopping_server_answers_as_rule_9_2_9_says(self) -> None:

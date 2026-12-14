@@ -134,12 +134,10 @@ def call(arguments: argparse.Namespace) -> int:
     else:
         channel = spawn(shlex.split(arguments.spawn))
     body = json.loads(arguments.body) if arguments.body else {}
-    client = Client(channel, contract, key=key, timeout=arguments.timeout)
     try:
-        client.open()
-        result = client.call(arguments.op, body)
-        print(json.dumps(_readable(result.body), ensure_ascii=False, indent=1))
-        client.close()
+        with Client(channel, contract, key=key, timeout=arguments.timeout) as client:
+            result = client.call(arguments.op, body)
+            print(json.dumps(_readable(result.body), ensure_ascii=False, indent=1))
     except CallError as error:
         print(f"{type(error).__name__}: {error}")
         return 1

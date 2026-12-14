@@ -211,8 +211,8 @@ pub fn new_state(contract: &Contract, session: Option<String>, bound: usize) -> 
     assert!((HANDSHAKE_BOUND..=MAX_BOUND).contains(&bound), "bound");
     ClientState {
         session,
-        application: contract.application.clone(),
-        contract: contract.identity.clone(),
+        application: contract.application().to_owned(),
+        contract: contract.identity().to_owned(),
         requested_bound: bound,
         bound: HANDSHAKE_BOUND,
         seq: 0,

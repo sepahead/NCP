@@ -252,7 +252,7 @@ fn owner_scenarios() {
     )
     .expect("contract");
     assert_eq!(
-        contract.identity,
+        contract.identity(),
         all["contract_identity"].as_str().unwrap_or_default()
     );
     let mut failures = Vec::new();
@@ -290,7 +290,7 @@ fn owner_scenarios() {
                 let body = if let Some(spec) = step.get("open") {
                     let mut body = json!({
                         "application": spec.get("application").cloned().unwrap_or(json!("conformance")),
-                        "contract": spec.get("contract").cloned().unwrap_or(json!(contract.identity)),
+                        "contract": spec.get("contract").cloned().unwrap_or(json!(contract.identity())),
                         "bound": spec.get("bound").cloned().unwrap_or(Value::Null),
                     });
                     if let Some(omit) = spec.get("omit").and_then(Value::as_str) {

@@ -321,8 +321,172 @@ class RoundsTests(unittest.TestCase):
         for members in ([], ["a", "a"], [""], ["x" * 129], [1]):
             with self.assertRaises(ValueError):
                 make_rounds(members, World())
-        with self.assertRaises(ValueError):
-            make_rounds(["a"], World(), deadline=0)
+        for bad_deadline in (0, -1, float("inf"), float("nan"), True):
+            with self.subTest(deadline=bad_deadline), self.assertRaises(ValueError):
+                make_rounds(["a"], World(), deadline=bad_deadline)
+
+    def test_deadline_cutoff_excludes_late_caller_before_waiter_wakes(self) -> None:
+        # Profile section 5: expiry and new admission share one lock, so a caller at or after the
+        # deadline never enters an expired round even before the waiting thread resumes.
+        for name, late_time, admitted in (
+            ("before cutoff", 4.999, True),
+            ("at exact cutoff", 5.0, False),
+            ("after cutoff", 6.0, False),
+        ):
+            with self.subTest(name):
+                world = World()
+                now = [0.0]
+                parked = threading.Event()
+                calls = [0]
+
+                def clock() -> float:
+                    calls[0] += 1
+                    if calls[0] == 3:
+                        parked.set()
+                    return now[0]
+
+                rounds = ncp.Rounds(CONTRACT, "act", ["a", "b"], world, deadline=5.0, clock=clock)
+                a, b = client_for(rounds.owner()), client_for(rounds.owner())
+                holder: list[object] = []
+
+                def run_a() -> None:
+                    holder.append(a.call("act", act("a", 1)))
+
+                thread = threading.Thread(target=run_a)
+                thread.start()
+                self.assertTrue(parked.wait(5))
+                now[0] = late_time
+                if admitted:
+                    result_b = b.call("act", act("b", 1))
+                    thread.join(5)
+                    record = ncp.RoundRecord.of(holder[0], "a")
+                    self.assertEqual((record.agents, record.missing), (("a", "b"), ()))
+                    self.assertEqual(ncp.RoundRecord.of(result_b, "b"), record)
+                    self.assertEqual(world.rounds, [(1, ["a", "b"])])
+                else:
+                    with self.assertRaises(ncp.Declined) as caught:
+                        b.call("act", act("b", 1))
+                    self.assertEqual((caught.exception.code, caught.exception.reason), ("conflict", "ncp.rounds.excluded"))
+                    self.assertEqual(caught.exception.body["ncp.rounds"], {"missed": 1})
+                    thread.join(5)
+                    record = ncp.RoundRecord.of(holder[0], "a")
+                    self.assertEqual((record.agents, record.missing), (("a",), ("b",)))
+                    self.assertEqual(world.rounds, [(1, ["a"])])
+                    # b stays excluded in round 2 and a completes round 2 alone.
+                    with self.assertRaises(ncp.Declined) as next_caught:
+                        b.call("act", act("b", 2))
+                    self.assertEqual(next_caught.exception.reason, "ncp.rounds.excluded")
+                    round_two = ncp.RoundRecord.of(a.call("act", act("a", 2)), "a")
+                    self.assertEqual((round_two.round, round_two.agents, round_two.missing), (2, ("a",), ()))
+                    self.assertEqual(world.rounds, [(1, ["a"]), (2, ["a"])])
+
+    def test_deadline_cutoff_with_real_monotonic_clock(self) -> None:
+        # Replay from first-principles review: real monotonic clock with a longer switch interval.
+        world = World()
+        waiting = threading.Event()
+        samples: list[float] = []
+
+        def clock() -> float:
+            now = time.monotonic()
+            samples.append(now)
+            if len(samples) == 3:
+                waiting.set()
+            return now
+
+        rounds = ncp.Rounds(CONTRACT, "act", ["a", "b"], world, deadline=0.030, clock=clock)
+        a, b = client_for(rounds.owner()), client_for(rounds.owner())
+        previous = sys.getswitchinterval()
+        sys.setswitchinterval(0.25)
+        try:
+            holder: list[object] = []
+            thread = threading.Thread(target=lambda: holder.append(a.call("act", act("a", 1))))
+            thread.start()
+            self.assertTrue(waiting.wait(2))
+            while time.monotonic() < samples[0] + 0.040:
+                pass
+            with self.assertRaises(ncp.Declined) as caught:
+                b.call("act", act("b", 1))
+            self.assertEqual((caught.exception.code, caught.exception.reason), ("conflict", "ncp.rounds.excluded"))
+            thread.join(5)
+            record = ncp.RoundRecord.of(holder[0], "a")
+            self.assertEqual((record.agents, record.missing), (("a",), ("b",)))
+            self.assertEqual(world.rounds, [(1, ["a"])])
+        finally:
+            sys.setswitchinterval(previous)
+
+    def test_late_caller_waits_for_reserved_request_then_is_excluded(self) -> None:
+        # b reserves before expiry, clock jumps past deadline, c arrives before b enters _wait:
+        # b must remain in round 1, and c must be excluded after round 1 closes.
+        world = World()
+        now = [0.0]
+        reserved = threading.Event()
+        release_b = threading.Event()
+        rounds = ncp.Rounds(CONTRACT, "act", ["a", "b", "c"], world, deadline=5.0, clock=lambda: now[0])
+        a = client_for(rounds.owner())
+        slow_owner = rounds.owner()
+        inner = slow_owner.handler
+
+        class Slow:
+            def open(self, info):
+                return inner.open(info)
+
+            def validate(self, request):
+                inner.validate(request)
+                reserved.set()
+                release_b.wait(5)
+
+            def execute(self, request):
+                return inner.execute(request)
+
+        slow_owner.handler = Slow()
+        b, c = client_for(slow_owner), client_for(rounds.owner())
+        results: dict[str, object] = {}
+        tb = threading.Thread(target=lambda: results.__setitem__("b", b.call("act", act("b", 1))))
+        tb.start()
+        self.assertTrue(reserved.wait(5))
+        ta = threading.Thread(target=lambda: results.__setitem__("a", a.call("act", act("a", 1))))
+        ta.start()
+        while len(rounds._slots) < 2:
+            time.sleep(0.001)
+        now[0] = 6.0  # past deadline while b is still reserved (_pending == 1)
+
+        def call_c() -> None:
+            try:
+                results["c"] = c.call("act", act("c", 1))
+            except ncp.Declined as error:
+                results["c"] = error
+
+        tc = threading.Thread(target=call_c)
+        tc.start()
+        time.sleep(0.05)  # c is waiting for b to finish adding its reserved request
+        release_b.set()
+        for thread in (ta, tb, tc):
+            thread.join(5)
+        record = ncp.RoundRecord.of(results["a"], "a")
+        self.assertEqual((record.agents, record.missing), (("a", "b"), ("c",)))
+        self.assertEqual(ncp.RoundRecord.of(results["b"], "b"), record)
+        self.assertIsInstance(results["c"], ncp.Declined)
+        self.assertEqual((results["c"].code, results["c"].reason), ("conflict", "ncp.rounds.excluded"))
+        self.assertEqual(world.rounds, [(1, ["a", "b"])])
+
+    def test_unknown_rounds_feature_operation_is_declined(self) -> None:
+        # Core rule 7.3.12: the profile declines an operation of its feature that it does not define
+        # with unknown_op, leaving the session healthy, both as the first call and between rounds.
+        world = World()
+        rounds = make_rounds(["a"], world)
+        a = client_for(rounds.owner())
+        with self.assertRaises(ncp.Declined) as first:
+            a.call("ncp.rounds.future", {})
+        self.assertEqual((first.exception.code, first.exception.reason), ("unknown_op", None))
+        self.assertEqual(world.rounds, [])
+        round_one = ncp.RoundRecord.of(a.call("act", act("a", 1)), "a")
+        self.assertEqual((round_one.round, round_one.agents), (1, ("a",)))
+        with self.assertRaises(ncp.Declined) as middle:
+            a.call("ncp.rounds.future", {})
+        self.assertEqual((middle.exception.code, middle.exception.reason), ("unknown_op", None))
+        round_two = ncp.RoundRecord.of(a.call("act", act("a", 2)), "a")
+        self.assertEqual((round_two.round, round_two.agents), (2, ("a",)))
+        self.assertEqual(world.rounds, [(1, ["a"]), (2, ["a"])])
 
 
 if __name__ == "__main__":

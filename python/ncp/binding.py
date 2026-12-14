@@ -72,9 +72,10 @@ class StreamChannel:
         close: Callable[[], None] | None = None,
         local: bool = False,
         pending: Callable[[], int] | None = None,
+        settimeout: Callable[[float | None], None] | None = None,
     ) -> None:
         self._read_into, self._write, self._fileno, self._close = read_into, write, fileno, close
-        self._pending = pending
+        self._pending, self._settimeout = pending, settimeout
         self._buffer = bytearray(1 << 16)
         self._start = self._end = 0  # unread bytes are _buffer[_start:_end]
         self.tap, self.local = tap, local
@@ -84,7 +85,10 @@ class StreamChannel:
         def write(data: bytes) -> None:
             view = memoryview(data)
             while view:
-                view = view[os.write(write_fd, view) :]
+                written = os.write(write_fd, view)
+                if written == 0:
+                    raise BrokenPipeError("short write to file descriptor")
+                view = view[written:]
 
         def close() -> None:
             for fd in {read_fd, write_fd}:
@@ -107,8 +111,19 @@ class StreamChannel:
             except OSError:
                 pass  # the kernel keeps its own limit
         local = getattr(socket, "AF_UNIX", None) is not None and sock.family == socket.AF_UNIX
-        pending = sock.pending if isinstance(sock, ssl.SSLSocket) else None
-        return cls(sock.recv_into, sock.sendall, sock.fileno(), tap=tap, close=sock.close, local=local, pending=pending)
+        is_tls = isinstance(sock, ssl.SSLSocket)
+        pending = sock.pending if is_tls else None
+        settimeout = sock.settimeout if is_tls else None
+        return cls(
+            sock.recv_into,
+            sock.sendall,
+            sock.fileno(),
+            tap=tap,
+            close=sock.close,
+            local=local,
+            pending=pending,
+            settimeout=settimeout,
+        )
 
     def send(self, frame: bytes) -> None:
         # The tap records the frame first (spec section 10.2), so that a transcript holds every
@@ -158,11 +173,28 @@ class StreamChannel:
                 self._buffer.extend(bytes(size - len(self._buffer)))
             if deadline is not None and not (self._pending is not None and self._pending()):
                 remaining = deadline - time.monotonic()
-                if remaining <= 0 or not select.select([self._fileno], [], [], remaining)[0]:
+                if remaining <= 0 or not _wait_readable(self._fileno, remaining):
                     if self._end == self._start:
                         raise IdleTimeout("no frame before the time limit")
                     raise TimeoutError("no complete frame before the time limit")
-            count = self._read_into(memoryview(self._buffer)[self._end :])
+            if self._settimeout is not None:
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        if self._end == self._start:
+                            raise IdleTimeout("no frame before the time limit")
+                        raise TimeoutError("no complete frame before the time limit")
+                    self._settimeout(remaining)
+                else:
+                    self._settimeout(None)
+                try:
+                    count = self._read_into(memoryview(self._buffer)[self._end :])
+                except TimeoutError:
+                    if self._end == self._start:
+                        raise IdleTimeout("no frame before the time limit") from None
+                    raise TimeoutError("no complete frame before the time limit") from None
+            else:
+                count = self._read_into(memoryview(self._buffer)[self._end :])
             if not count:
                 raise ChannelClosed("the peer closed the stream")
             self._end += count
@@ -170,6 +202,15 @@ class StreamChannel:
     def close(self) -> None:
         if self._close is not None:
             self._close()
+
+
+def _wait_readable(fileno: int, timeout: float) -> bool:
+    """Wait until `fileno` is readable or closed, avoiding select's FD_SETSIZE limit on POSIX."""
+    if hasattr(select, "poll"):
+        poller = select.poll()
+        poller.register(fileno, select.POLLIN)
+        return bool(poller.poll(max(0.0, timeout) * 1000.0))
+    return bool(select.select([fileno], [], [], max(0.0, timeout))[0])
 
 
 class ChildChannel(StreamChannel):
@@ -188,11 +229,15 @@ class ChildChannel(StreamChannel):
         def write(data: bytes) -> None:
             view = memoryview(data)
             while view:
-                view = view[os.write(write_fd, view) :]
+                written = os.write(write_fd, view)
+                if written == 0:
+                    raise BrokenPipeError("short write to child pipe")
+                view = view[written:]
 
         super().__init__(_fd_reader(read_fd), write, read_fd, tap=tap, local=True)
         self.process, self.grace = process, grace
         self.stderr_tail: collections.deque[str] = collections.deque(maxlen=50)
+        self._stderr_thread: threading.Thread | None = None
         self._closed = False
 
     def close(self) -> None:
@@ -214,6 +259,8 @@ class ChildChannel(StreamChannel):
             except subprocess.TimeoutExpired:
                 self.process.kill()
                 self.process.wait()
+        if self._stderr_thread is not None:
+            self._stderr_thread.join(timeout=1.0)
 
     @property
     def returncode(self) -> int | None:
@@ -249,10 +296,15 @@ def spawn(
         assert stream is not None
 
         def drain() -> None:
-            for line in iter(stream.readline, b""):
-                channel.stderr_tail.append(line.decode("utf-8", "replace").rstrip("\n"))
+            try:
+                for line in iter(stream.readline, b""):
+                    channel.stderr_tail.append(line.decode("utf-8", "replace").rstrip("\n"))
+            finally:
+                stream.close()
 
-        threading.Thread(target=drain, daemon=True).start()
+        thread = threading.Thread(target=drain, daemon=True)
+        channel._stderr_thread = thread
+        thread.start()
     return channel
 
 
@@ -345,6 +397,8 @@ def serve(
             channel.send(response)
             if owner.closed:
                 how = "closed"
+            elif owner.ended:
+                how = "ended"
     except (ChannelClosed, BrokenPipeError, ConnectionResetError):
         return how
     finally:
@@ -413,8 +467,9 @@ def connect_tcp(
         except OSError as error:
             sock.close()
             last = error
-    assert last is not None
-    raise last
+    if last is not None:
+        raise last
+    raise OSError(f"no address resolved for {host}:{port}")
 
 
 def connect_unix(path: str, *, tap: Tap | None = None, timeout: float = 10.0) -> StreamChannel:
@@ -580,6 +635,8 @@ class _Server:
         deadline = time.monotonic() + grace
         for thread, _ in active:
             thread.join(max(0.0, deadline - time.monotonic()))
+        if self._thread.is_alive():
+            self._thread.join(max(0.0, deadline - time.monotonic()))
 
 
 class TcpServer(_Server):

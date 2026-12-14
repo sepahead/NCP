@@ -27,7 +27,9 @@ optional: it needs `eclipse-zenoh`, and the NCP 2 core package `ncp` never impor
 
 from __future__ import annotations
 
+import collections
 import json
+import math
 import queue
 import re
 import threading
@@ -39,6 +41,7 @@ import ncp
 import zenoh
 from ncp import events as E
 from ncp import frame as F
+from ncp.binding import ChannelClosed
 from ncp.messages import check_request, foreign
 from ncp.transcript import RECEIVED, SENT, Tap
 
@@ -64,6 +67,9 @@ DEFAULT_TIMEOUT_S = 1.0
 # How long Zenoh keeps a query open for a late reply. A reply after the client's time limit still
 # reaches the channel; ncp.Client drops a reply that does not match its current request.
 QUERY_TIMEOUT_S = 10.0
+# Bounds on per-channel reply buffers and per-session pending query queues on this lossy transport.
+MAX_REPLIES = 64
+MAX_PENDING_QUERIES = 64
 # Chunks of letters, digits, '_', '.', and '-', separated by '/': a Zenoh key without wildcards.
 _NAME = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\Z")
 
@@ -105,23 +111,31 @@ class ZenohChannel:
     ) -> None:
         self.session, self.key = session, exchange_key(service)
         self.timeout, self.tap = timeout, tap
-        self._replies: queue.SimpleQueue[bytes] = queue.SimpleQueue()
+        self._replies: queue.Queue[bytes] = queue.Queue(maxsize=MAX_REPLIES)
 
     def _on_reply(self, reply: zenoh.Reply) -> None:
         sample = reply.ok
         if sample is not None:  # an error reply carries no frame
-            self._replies.put(sample.payload.to_bytes())
+            try:
+                self._replies.put_nowait(sample.payload.to_bytes())
+            except queue.Full:
+                pass  # lossy transport: drop excess replies rather than grow without bound
 
     def send(self, frame: bytes) -> None:
         if self.tap is not None:
             self.tap.record(SENT, frame)
-        self.session.get(self.key, self._on_reply, payload=frame, timeout=QUERY_TIMEOUT_S)
+        try:
+            self.session.get(self.key, self._on_reply, payload=frame, timeout=QUERY_TIMEOUT_S)
+        except zenoh.ZError as error:
+            raise ChannelClosed(f"zenoh: {error}") from error
 
     def receive(self, bound: int, timeout: float | None) -> bytes:
         """The next reply. Raises TimeoutError after `timeout`, or the channel's own limit."""
         try:
             frame = self._replies.get(timeout=self.timeout if timeout is None else timeout)
         except queue.Empty:
+            if self.session.is_closed():
+                raise ChannelClosed("zenoh session closed") from None
             raise TimeoutError("no reply from the owner") from None
         if self.tap is not None:
             self.tap.record(RECEIVED, frame)
@@ -131,26 +145,43 @@ class ZenohChannel:
         pass
 
 
-
-
 class _Worker:
     """One session: its owner, the queries that wait for it, and its thread."""
 
     def __init__(self, server: Server, session: str, owner: ncp.Owner) -> None:
         self.server, self.session, self.owner = server, session, owner
-        self.queries: queue.SimpleQueue[tuple[zenoh.Query, F.Decoded] | None] = queue.SimpleQueue()
+        self._cond = threading.Condition()
+        self._queue: collections.deque[tuple[zenoh.Query, F.Decoded]] = collections.deque()
+        self._closed = False
         self.lock = threading.Lock()  # one step of the owner at a time; stop() waits for it
         self.waiting = 0  # queries queued or in progress; guarded by the server's lock
         self.last = time.monotonic()  # the time of the last response; guarded by the server's lock
         self.thread = threading.Thread(target=self._run, name=f"ncp-zenoh {session[:8]}", daemon=True)
 
+    def enqueue(self, query: zenoh.Query, decoded: F.Decoded) -> bool:
+        with self._cond:
+            if self._closed or len(self._queue) >= MAX_PENDING_QUERIES:
+                return False
+            self._queue.append((query, decoded))
+            self._cond.notify()
+            return True
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()
+
     def _run(self) -> None:
         server = self.server
         while True:
-            item = self.queries.get()
-            if item is None:
-                break
-            query, decoded = item
+            with self._cond:
+                while not self._queue and not self._closed:
+                    self._cond.wait()
+                if self._closed:
+                    dropped = list(self._queue)
+                    self._queue.clear()
+                    break
+                query, decoded = self._queue.popleft()
             response = None
             try:
                 with self.lock:
@@ -174,6 +205,8 @@ class _Worker:
                 self.last = time.monotonic()
                 if self.owner.session is None and self.waiting == 0:
                     server._forget(self)  # the open was not accepted: there is no session to keep
+        for query, _ in dropped:
+            server._reply(query, None)
 
 
 class Server:
@@ -207,8 +240,12 @@ class Server:
         observer: Any = None,
         key: bytes | None = None,
     ) -> None:
-        if expire_after_s <= 0 or max_sessions < 1:
-            raise ValueError("expire_after_s must be positive and max_sessions at least 1")
+        if (
+            not (isinstance(expire_after_s, (int, float)) and not isinstance(expire_after_s, bool) and math.isfinite(expire_after_s) and expire_after_s > 0)
+            or type(max_sessions) is not int
+            or max_sessions < 1
+        ):
+            raise ValueError("expire_after_s must be finite and positive, and max_sessions at least 1")
         self.zenoh_session, self.key, self.make_owner = session, exchange_key(service), make_owner
         self.frame_key = F.check_key(key)
         # The largest bound of a session that the server holds or held: the bound for the first
@@ -254,7 +291,7 @@ class Server:
         if self.workers.get(worker.session) is not worker:
             return False
         del self.workers[worker.session]
-        worker.queries.put(None)
+        worker.close()
         return True
 
     def _finish(self, worker: _Worker, reason: str) -> None:
@@ -320,10 +357,16 @@ class Server:
                 self.workers[session] = worker
                 worker.thread.start()
             if worker is not None:
-                worker.waiting += 1
-                worker.queries.put((query, decoded))
-                return
+                if worker.enqueue(query, decoded):
+                    worker.waiting += 1
+                    return
+                dropped = True
+            else:
+                dropped = False
             stopping, full = self.stopping, len(self.workers) >= self.max_sessions
+        if dropped:
+            self._reply(query, None)
+            return
         if not small:
             response = None  # above the handshake bound of a session that the server does not hold
         elif other or seq > 0:
@@ -370,6 +413,8 @@ class Server:
         if self._queryable is not None:
             self._queryable.undeclare()
         self._done.set()
+        if self._janitor.is_alive():
+            self._janitor.join(timeout=5.0)
         with self.lock:
             workers = [worker for worker in list(self.workers.values()) if self._forget(worker)]
         for worker in workers:

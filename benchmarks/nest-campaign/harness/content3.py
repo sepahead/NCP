@@ -35,14 +35,24 @@ def run(command: list[str], env: dict, cwd: Path) -> str:
 
 
 def bits(value) -> bytes:
-    """The eight bytes of a float64; a value that is not a number (null from JSON) has no bits."""
-    return struct.pack("<d", value) if isinstance(value, float) else b"not a float64"
+    """The eight bytes of a float64; reject any value that is not a float."""
+    if type(value) is not float:
+        raise ValueError(f"expected float64, got {type(value).__name__}: {value!r}")
+    return struct.pack("<d", value)
+
+
+def _column_triples(senders: list, steps: list, values: list, first: int, kind: str) -> Counter:
+    if not (len(senders) == len(steps) == len(values)):
+        raise ValueError(
+            f"{kind} columns differ in length: senders={len(senders)}, steps={len(steps)}, values={len(values)}"
+        )
+    return Counter((s - first, step, bits(val)) for s, step, val in zip(senders, steps, values, strict=True))
 
 
 def multisets(events: dict) -> tuple[Counter, Counter]:
     first = events["first"]
-    spikes = Counter(zip((s - first for s in events["senders"]), events["steps"], map(bits, events["offsets"])))
-    vm = Counter(zip((s - first for s in events["vm_senders"]), events["vm_steps"], map(bits, events["vm_values"])))
+    spikes = _column_triples(events["senders"], events["steps"], events["offsets"], first, "spikes")
+    vm = _column_triples(events["vm_senders"], events["vm_steps"], events["vm_values"], first, "vm")
     return spikes, vm
 
 
@@ -76,13 +86,29 @@ def self_test() -> None:
         "-0.0 for 0.0": ("senders", lambda e: {**e, "offsets": [-0.0, 0.025, 0.0, 0.0999]}),
         "a potential one ulp off": ("vm", lambda e: {**e, "vm_values": [-70.0, -69.99999999999999,
                                                                          math.nextafter(-65.5, 0)]}),
-        "a potential that is not a number": ("vm", lambda e: {**e, "vm_values": [-70.0, None, -65.5]}),
         "a sample lost": ("vm", lambda e: {**e, **{k: e[k][:-1] for k in ("vm_senders", "vm_steps", "vm_values")}}),
     }
     for label, (kind, change) in changes.items():
         row = compare("x", reference, multisets(change(events)), emitted)
         assert not row[f"x_{'spikes' if kind == 'senders' else 'vm'}_exact"], label
-    print(f"self-test: the comparison detects all {len(changes)} kinds of difference")
+    # Unequal column lengths and non-float64 samples must be rejected rather than dropped or collapsed.
+    malformed = {
+        "extra offset": lambda e: {**e, "offsets": [*e["offsets"], 0.0]},
+        "missing sender": lambda e: {**e, "senders": e["senders"][:-1]},
+        "extra vm value": lambda e: {**e, "vm_values": [*e["vm_values"], -70.0]},
+        "missing vm step": lambda e: {**e, "vm_steps": e["vm_steps"][:-1]},
+        "null vm value": lambda e: {**e, "vm_values": [-70.0, None, -65.5]},
+        "integer vm value": lambda e: {**e, "vm_values": [-70.0, 123, -65.5]},
+        "boolean offset": lambda e: {**e, "offsets": [True, 0.025, 0.0, 0.0999]},
+    }
+    for label, change in malformed.items():
+        try:
+            multisets(change(events))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"malformed events were accepted: {label}")
+    print(f"self-test: the comparison detects all {len(changes)} value differences and rejects {len(malformed)} malformed inputs")
 
 
 def main() -> None:
