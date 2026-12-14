@@ -6,7 +6,7 @@ They complement the Lean proofs in [`../formal`](../formal/README.md). The proof
 | Program | What it checks | Against |
 | --- | --- | --- |
 | [`simulate.py`](simulate.py) | The Python client and owner together, in every reachable state of bounded runs with faults | The eight properties of section 7.7, and progress without faults |
-| [`lockstep.py`](lockstep.py) | The Python owner with the lockstep profile and a stepping client, in every reachable state of bounded runs with faults | Six safety properties, a stable holder, and progress without faults |
+| [`lockstep.py`](lockstep.py) | The Python owner with the lockstep profile and a stepping client, in every reachable state of bounded runs with faults | Seven safety properties, a stable holder, and progress without faults |
 | [`conformance.py`](conformance.py) | The Python and Rust owners, on random traces | The Lean model of the owner, compiled into an oracle |
 
 ## simulate.py: an exhaustive check of the client and owner
@@ -92,7 +92,7 @@ The program sends the same random traces to three owners: the compiled Lean mode
 The traces hold correct, repeated, stale, skipped, and foreign requests, every `open` verdict, invalid, failing, and too large calls, unknown operations, `ncp.ping`, `close`, exact copies of earlier requests, stops, and restarts of the owner.
 For every input, all owners must give the same outcome and code.
 A response that the owner sends again must have the same bytes.
-The application of the Python owner records what it executes, and no request may execute twice, also across restarts.
+The application of the Python owner and [`model_owner.rs`](../rust/examples/model_owner.rs) record what they execute, and no request may execute twice, also across restarts.
 The run fails if the traces do not reach every code that an owner sends.
 
 An external owner program speaks a command protocol on its standard input and output, so that the harness can stop and restart it:
@@ -116,4 +116,4 @@ python3 model/conformance.py --traces 20000 --oracle formal/.lake/build/bin/ncp2
 python3 model/conformance.py --traces 20000 --self-test --oracle formal/.lake/build/bin/ncp2-oracle
 ```
 
-[`../scripts/check_ncp2.sh`](../scripts/check_ncp2.sh) runs all six.
+[`../scripts/check_ncp2.sh`](../scripts/check_ncp2.sh) runs the six gate commands.

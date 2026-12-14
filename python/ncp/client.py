@@ -135,8 +135,10 @@ assert [f.name for f in fields(ClientState)] == [
 
 def new_state(contract: Contract, *, session: str | None = None, bound: int = F.DEFAULT_BOUND) -> ClientState:
     """The state of a new client of `contract`."""
-    if not F.HANDSHAKE_BOUND <= bound <= F.MAX_BOUND:
+    if type(bound) is not int or not F.HANDSHAKE_BOUND <= bound <= F.MAX_BOUND:
         raise ValueError(f"bound must be from {F.HANDSHAKE_BOUND} to {F.MAX_BOUND}")
+    if session is not None and not is_session(session):
+        raise ValueError("session must be a lowercase version 4 UUID")
     return ClientState(session or str(uuid.uuid4()), contract.application, contract.identity, bound)
 
 
@@ -456,7 +458,7 @@ class Client:
                 self.open()
             except BaseException:
                 self.state = replace(self.state, ended=True, pending=None)
-                if hasattr(self.channel, "close"):
+                if not getattr(self.channel, "lossy", False) and hasattr(self.channel, "close"):
                     try:
                         self.channel.close()
                     except OSError:
@@ -469,7 +471,7 @@ class Client:
             self.close()
         else:  # leave the session; an outstanding request stays possibly executed
             self.state = replace(self.state, ended=True, pending=None)
-            if hasattr(self.channel, "close"):
+            if not getattr(self.channel, "lossy", False) and hasattr(self.channel, "close"):
                 self.channel.close()
 
     # ------------------------------------------------------------------ the driver

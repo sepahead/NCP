@@ -356,9 +356,10 @@ class LockstepClient:
         try:
             (self.tick, self.state, self.request, self.history), self.term = take(self.client, self.term)
         except Declined as declined:
-            told = _told_term(declined)  # the owner told a newer term: the next take names it (rule 4.1)
-            if told is not None:
-                self.term = told
+            if declined.reason == TERM_MOVED:
+                told = _told_term(declined)  # the owner told a newer term: the next take names it (rule 4.1)
+                if told is not None:
+                    self.term = told
             raise
 
     def step(self, op: str, body: dict[str, Any]) -> Result:

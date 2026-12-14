@@ -47,12 +47,15 @@ So the owner's claims do not depend on the client or on the network.
 | `Commitment` | Equal identities of the last responses of two histories imply equal histories. | 7.7, property 8; assumption A3 |
 | `OkIsOwnExecution` | An `ok` response that names a request is the response of exactly one execution of it. | 7.7, property 4 |
 | `DeclinedIsFinal` | A request that the owner declined never executes, after any further inputs. | 7.7, property 5 |
-| `ShutdownIsFinal` | A request that got `shutdown` is never admitted by the same run of the owner, after any further inputs. Across a restart, the request names a chain that no later opening continues, as in `OpeningsDisjoint`; no claim states this. | 7.7, property 5 |
+| `ShutdownIsFinal` | A request that got `shutdown` is never admitted by the same run of the owner, after any further inputs. | 7.7, property 5 |
+| `ShutdownIsFinalAcrossRestarts` | A request that got `shutdown` in one run is never admitted in another run whose `open` inputs do not share a nonce with the first run's. | 7.7, property 5; assumption A4 |
+| `DeclinedIsFinalAcrossRestarts` | A request that was declined in one run is never admitted in another run whose `open` inputs do not share a nonce with the first run's. | 7.7, property 5; assumption A4 |
 | `HistoryFromInputs` | The owner admits only requests that it received. | 7.3 |
 | `FaultFreeProgress` | Over a network without faults, a client that follows section 7.6 gets `open` and every valid call executed, in order. | 7.3, 7.6 |
 | `UnknownIsLast` | A client that follows section 7.6 has at most one verdict "possibly executed" in a session, and it is the last. | 7.7, property 7 |
 | `RejectedOnlyForOpen` | Such a client has the verdict "rejected" only for `open`. A rejection of another request ends its session as possibly executed. | 7.6.4 |
 | `ClientTruthful` | Each verdict "executed" and "not executed" of such a client is true in the owner's history, then and after any further inputs. | 7.7, property 7 |
+| `ClientTruthfulAcrossRestarts` | Each verdict "executed" and "not executed" of such a client is true across any list of restarted owner runs whose `open` inputs never share a nonce. | 7.7, property 7; assumption A4 |
 
 The safety claims would also hold for an owner that executes nothing. `FaultFreeProgress` rules that out.
 `StaleMayHaveExecuted` corrected an earlier text of the specification, whose table of codes listed `seq_stale` with the requests that did not execute.
@@ -60,8 +63,8 @@ The safety claims would also hold for an owner that executes nothing. `FaultFree
 The assumptions of section 7.7 appear in the claims as hypotheses:
 
 - **A1 and A2** (changed frames are detected; no third party forges frames). The client claims assume that every response that the client accepts is one that the owner sent.
-- **A3** (no two frames of the runs share a digest). `Commitment`, `OpeningsDisjoint`, `OkIsOwnExecution`, `DeclinedIsFinal`, `ShutdownIsFinal`, and `ClientTruthful` assume that the digest has no collision among the frames or requests of the runs. No function from all frames to 256-bit digests is injective, so the claims assume only what a collision-resistant digest can give.
-- **A4** (no two openings share a nonce). `OpeningsDisjoint` assumes that the `open` inputs of the two runs have different nonces.
+- **A3** (no two frames of the runs share a digest). `Commitment`, `OpeningsDisjoint`, `OkIsOwnExecution`, `DeclinedIsFinal`, `ShutdownIsFinal`, `ShutdownIsFinalAcrossRestarts`, `DeclinedIsFinalAcrossRestarts`, `ClientTruthful`, and `ClientTruthfulAcrossRestarts` assume that the digest has no collision among the frames or requests of the runs. No function from all frames to 256-bit digests is injective, so the claims assume only what a collision-resistant digest can give.
+- **A4** (no two openings share a nonce). `OpeningsDisjoint`, `ShutdownIsFinalAcrossRestarts`, `DeclinedIsFinalAcrossRestarts`, and `ClientTruthfulAcrossRestarts` assume that the `open` inputs of distinct runs have different nonces.
 
 [`Audit.lean`](Audit.lean) proves each statement from the library, so a theorem whose type drifts from its claim fails the build. It prints the axioms of each proof.
 The gate allows only Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`), so no `sorry` and no added axiom.
@@ -71,43 +74,46 @@ The gate also replays every proof with `leanchecker --fresh`: the Lean kernel ch
 
 A proof shows only what its statement says, and a weak statement can be proved about a bad model.
 [`mutants.py`](mutants.py) measures what the claims constrain.
-It injects eleven defects, one at a time, into a temporary copy: nine into the owner model and two into the client model.
+It injects twelve defects, one at a time, into a temporary copy: nine into the owner model and three into the client model.
 It checks that the mutated model still compiles, and requires the proofs to fail.
 Lake stops at the first module that fails. The script therefore replaces each failing proof with `sorry`, builds again until the build succeeds, and reads the axioms of every claim.
 A claim whose proof now uses `sorryAx` is a claim whose proof the defect broke.
 
 Each defect breaks the proof of the claim that forbids it.
-An owner that declines every call breaks exactly two proofs: the progress claim, and the example in which `seq_stale` answers a request that executed. The other seventeen claims, every safety claim among them, still prove for it with the standard axioms only.
-A constant nonce breaks `OpeningsDisjoint`: without assumption A4 on real nonces, a copy of a step from an earlier opening could run again.
+An owner that declines every call breaks exactly two proofs: the progress claim, and the example in which `seq_stale` answers a request that executed. The other twenty claims, every safety claim among them, still prove for it with the standard axioms only.
+A constant nonce breaks `OpeningsDisjoint`, `ShutdownIsFinalAcrossRestarts`, `DeclinedIsFinalAcrossRestarts`, `FaultFreeProgress`, and `ClientTruthfulAcrossRestarts`: without assumption A4 on real nonces, a copy of a step from an earlier opening could run again.
 
 Read the table in two ways.
 A blank cell is a proof: the claim still holds for the broken model, so the claim does not constrain that rule.
 An `x` means that the proof as written fails. Many proofs share the owner invariant, so one broken rule breaks many of them, and an `x` alone does not show that the claim is false for that model.
-Eleven mutants are a sample of defects, not a measure of every possible one.
+Twelve mutants are a sample of defects, not a measure of every possible one.
 `mutants.py --table` prints the table, and the gate fails if this copy differs from the run.
 
 <!-- mutant-table:begin -->
-| Claim | no ack check | gaps accepted | runs after end | re-executes copy | rejection changes state | decline not kept | stop ignored | constant nonce | declines every call | client goes on after rejection | client goes on after time limit |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `AtMostOnce` | x | x | x | x | x | x |  |  |  |  |  |
-| `InOrder` | x | x | x | x | x | x |  |  |  |  |  |
-| `Acknowledged` | x | x | x | x | x | x |  |  |  |  |  |
-| `NothingAfterEnd` | x | x | x | x | x | x |  |  |  |  |  |
-| `RejectedChangesNothing` |  |  |  | x | x |  |  |  |  |  |  |
-| `RetransmissionIdentical` | x | x | x | x | x | x |  |  |  |  |  |
-| `Commitment` | x | x | x | x | x | x |  |  |  |  |  |
-| `OpeningsDisjoint` | x | x | x | x | x | x |  | x |  |  |  |
-| `OkIsOwnExecution` | x | x | x | x | x | x |  |  |  |  |  |
-| `DeclinedIsFinal` | x | x | x | x | x | x |  |  |  |  |  |
-| `ShutdownIsFinal` | x | x | x | x | x | x | x |  |  |  |  |
-| `RejectionMeansNotAdmitted` | x | x | x | x | x | x |  |  |  |  |  |
-| `StaleMayHaveExecuted` |  |  |  |  |  |  |  |  | x |  |  |
-| `NothingAfterStop` |  |  |  | x |  |  | x |  |  |  |  |
-| `HistoryFromInputs` |  |  |  | x |  |  |  |  |  |  |  |
-| `FaultFreeProgress` |  |  |  |  |  |  |  | x | x |  |  |
-| `UnknownIsLast` |  |  |  |  |  |  |  |  |  |  | x |
-| `RejectedOnlyForOpen` |  |  |  |  |  |  |  |  |  | x |  |
-| `ClientTruthful` | x | x | x | x | x | x | x |  |  |  |  |
+| Claim | no ack check | gaps accepted | runs after end | re-executes copy | rejection changes state | decline not kept | stop ignored | constant nonce | declines every call | client goes on after rejection | client goes on after time limit | client trusts rejected call |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `AtMostOnce` | x | x | x | x | x | x |  |  |  |  |  |  |
+| `InOrder` | x | x | x | x | x | x |  |  |  |  |  |  |
+| `Acknowledged` | x | x | x | x | x | x |  |  |  |  |  |  |
+| `NothingAfterEnd` | x | x | x | x | x | x |  |  |  |  |  |  |
+| `RejectedChangesNothing` |  |  |  | x | x |  |  |  |  |  |  |  |
+| `RetransmissionIdentical` | x | x | x | x | x | x |  |  |  |  |  |  |
+| `Commitment` | x | x | x | x | x | x |  |  |  |  |  |  |
+| `OpeningsDisjoint` | x | x | x | x | x | x |  | x |  |  |  |  |
+| `OkIsOwnExecution` | x | x | x | x | x | x |  |  |  |  |  |  |
+| `DeclinedIsFinal` | x | x | x | x | x | x |  |  |  |  |  |  |
+| `ShutdownIsFinal` | x | x | x | x | x | x | x |  |  |  |  |  |
+| `ShutdownIsFinalAcrossRestarts` | x | x | x | x | x | x | x | x |  |  |  |  |
+| `DeclinedIsFinalAcrossRestarts` | x | x | x | x | x | x |  | x |  |  |  |  |
+| `RejectionMeansNotAdmitted` | x | x | x | x | x | x |  |  |  |  |  |  |
+| `StaleMayHaveExecuted` |  |  |  |  |  |  |  |  | x |  |  |  |
+| `NothingAfterStop` |  |  |  | x |  |  | x |  |  |  |  |  |
+| `HistoryFromInputs` |  |  |  | x |  |  |  |  |  |  |  |  |
+| `FaultFreeProgress` |  |  |  |  |  |  |  | x | x |  |  |  |
+| `UnknownIsLast` |  |  |  |  |  |  |  |  |  |  | x |  |
+| `RejectedOnlyForOpen` |  |  |  |  |  |  |  |  |  | x |  |  |
+| `ClientTruthful` | x | x | x | x | x | x | x |  |  |  |  | x |
+| `ClientTruthfulAcrossRestarts` | x | x | x | x | x | x | x | x |  |  |  | x |
 <!-- mutant-table:end -->
 
 ## The model as a test oracle
@@ -122,7 +128,7 @@ This follows the pattern of AWS Cedar: a proved model, and differential tests of
 ## What is not proved
 
 - **The implementations.** The Python and Rust owners and clients are not proved. The oracle traces test the owners against the proved model, and the shared vectors test both SDKs. These tests cover many inputs, but not all.
-- **Client verdicts across a restart of the owner.** `ClientTruthful` is about one run of one owner. A client that keeps its session while the owner restarts talks to two runs. [`../model/simulate.py`](../model/simulate.py) checks the real SDK client and owner in this case, in every reachable state of bounded runs with up to two faults. That check found the gap that rule 7.6.4 closes: a delayed copy of `open` can open a lost session again, and a later call then gets `rejected` although an earlier copy may have executed. The Lean model does not cover two runs for the client.
+- **Byte-stream nameless responses and client crashes.** `ClientModel` models responses that name a request, as on the Zenoh binding, and does not model nameless `bad_frame` or `shutdown` frames on the byte-stream binding (section 6.2) or crashes of the client. [`../model/simulate.py`](../model/simulate.py) checks bound and replayed nameless frames against the real SDK client and owner in every reachable state of bounded runs with up to two faults.
 - **The frame codec.** Decoding, the JSON rules, attachments, and digests are tested by the shared vectors and by differential fuzzing (`../conformance`), not proved.
 - **The digest and the peer.** The claims assume that `H` has no collision among the frames involved. For SHA-256, this is an assumption about the hash function, not a theorem. The client claims also assume that no third party forges frames.
 - **Liveness under faults.** No claim says that a request sent again eventually gets a response. `FaultFreeProgress` covers only a network that delivers every frame once, in order, and unchanged.

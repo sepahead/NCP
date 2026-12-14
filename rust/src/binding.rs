@@ -54,6 +54,7 @@ pub struct StreamChannel<R: Read, W: Write> {
     closer: Option<Box<dyn FnMut() + Send>>,
     timeouts: Option<TimeoutSetter>,
     timeout: Option<Duration>,
+    timeout_armed: bool,
     local: bool,
 }
 
@@ -81,6 +82,7 @@ impl<R: Read, W: Write> StreamChannel<R, W> {
             closer: None,
             timeouts: None,
             timeout: None,
+            timeout_armed: false,
             local: false,
         }
     }
@@ -138,6 +140,7 @@ impl<R: Read, W: Write> StreamChannel<R, W> {
                     });
                 }
                 set(Some(remaining)).map_err(ReceiveError::Closed)?;
+                self.timeout_armed = true;
             }
             match self.reader.read(&mut self.buffer[self.end..]) {
                 Ok(0) => {
@@ -182,22 +185,29 @@ impl<R: Read, W: Write> StreamChannel<R, W> {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
-        self.fill(1, earliest(whole, idle.map(|d| start + d)))?;
-        let deadline = earliest(whole, frame_limit.map(|d| Instant::now() + d));
-        self.fill(HEADER_BYTES, deadline)?;
-        let rest = frame::remaining_length(&self.buffer[self.start..self.end], bound)
-            .map_err(ReceiveError::BadFrame)?;
-        let total = HEADER_BYTES + rest;
-        self.fill(total, deadline)?;
-        let frame = self.buffer[self.start..self.start + total].to_vec();
-        self.start += total;
-        if self.start == self.end {
-            self.start = 0;
-            self.end = 0;
+        let result = (|| {
+            self.fill(1, earliest(whole, idle.map(|d| start + d)))?;
+            let deadline = earliest(whole, frame_limit.map(|d| Instant::now() + d));
+            self.fill(HEADER_BYTES, deadline)?;
+            let rest = frame::remaining_length(&self.buffer[self.start..self.end], bound)
+                .map_err(ReceiveError::BadFrame)?;
+            let total = HEADER_BYTES + rest;
+            self.fill(total, deadline)?;
+            let frame = self.buffer[self.start..self.start + total].to_vec();
+            self.start += total;
+            if self.start == self.end {
+                self.start = 0;
+                self.end = 0;
+            }
+            Ok(frame)
+        })();
+        if self.timeout_armed {
+            if let Some(set) = &self.timeouts {
+                let _ = set(None);
+            }
+            self.timeout_armed = false;
         }
-        if let Some(set) = &self.timeouts {
-            let _ = set(None);
-        }
+        let frame = result?;
         if let Some(tap) = &self.tap {
             tap.record(RECEIVED, &frame).map_err(ReceiveError::Closed)?;
         }
@@ -334,7 +344,10 @@ pub fn serve_with<H: Handler, R: Read, W: Write>(
             match owner.handle(frame_bytes) {
                 Ok(response) => {
                     if let Err(error) = channel.send_frame(&response) {
-                        return if error.kind() == io::ErrorKind::BrokenPipe {
+                        return if matches!(
+                            error.kind(),
+                            io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
+                        ) {
                             Ok(how)
                         } else {
                             Err(error)
@@ -772,6 +785,21 @@ fn session<F, H, R, W>(
         channel.close_now();
         return;
     }
+    struct ActiveGuard<'a> {
+        active: &'a Sessions,
+        id: u64,
+    }
+    impl Drop for ActiveGuard<'_> {
+        fn drop(&mut self) {
+            if let Ok(mut active) = self.active.lock() {
+                active.remove(&self.id);
+            }
+        }
+    }
+    let _guard = ActiveGuard {
+        active: &shared.active,
+        id,
+    };
     if !shared.stop.load(Ordering::Acquire) {
         let mut owner = (shared.make_owner)();
         if let Ok(mut config) = shared.config.lock() {
@@ -785,9 +813,8 @@ fn session<F, H, R, W>(
         if let Err(error) = serve_with(&mut owner, &mut channel, &options) {
             shared.report("server_error", "a session failed", Some(error.to_string()));
         }
-    }
-    if let Ok(mut active) = shared.active.lock() {
-        active.remove(&id);
+    } else {
+        channel.close_now();
     }
 }
 
@@ -901,12 +928,20 @@ where
             });
         }
     });
+    let wake_addr = if local.ip().is_unspecified() {
+        match local {
+            SocketAddr::V4(_) => SocketAddr::from(([127, 0, 0, 1], local.port())),
+            SocketAddr::V6(_) => SocketAddr::from(([0, 0, 0, 0, 0, 0, 0, 1], local.port())),
+        }
+    } else {
+        local
+    };
     Ok(Server {
         stop,
         active,
         accept: Some(accept),
         wake: Box::new(move || {
-            let _ = TcpStream::connect_timeout(&local, Duration::from_secs(1));
+            let _ = TcpStream::connect_timeout(&wake_addr, Duration::from_secs(1));
         }),
         address: local.to_string(),
         path: None,

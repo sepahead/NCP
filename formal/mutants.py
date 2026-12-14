@@ -80,6 +80,10 @@ MUTANTS = (
      "    | some r => { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, none)] }",
      "    | some r => { c with pending := none, ended := false, verdicts := c.verdicts ++ [(r, .unknown, none)] }",
      "UnknownIsLast"),
+    ("rejected_call_not_run", "ClientModel",
+     "            { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, some p)] }",
+     "            { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .notRun, some p)] }",
+     "ClientTruthfulAcrossRestarts"),
 )
 # Column headings of the published table, in the order of MUTANTS.
 LABELS = {
@@ -94,6 +98,7 @@ LABELS = {
     "declines_every_call": "declines every call",
     "rejected_call_continues": "client goes on after rejection",
     "timeout_continues": "client goes on after time limit",
+    "rejected_call_not_run": "client trusts rejected call",
 }
 TABLE_BEGIN = "<!-- mutant-table:begin -->"
 TABLE_END = "<!-- mutant-table:end -->"

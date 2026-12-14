@@ -179,6 +179,7 @@ def _records(
     """The records of a transcript. With `check`, compare each chain value (version 2)."""
     chain = _mac(key, start) if version == 2 else b""
     count = 0
+    last_time: int | None = None
     while True:
         offset = handle.tell()
         head = handle.read(RECORD.size)
@@ -193,6 +194,8 @@ def _records(
             if length != 0 or len(value) != CHAIN_BYTES:
                 out.truncated_at = offset
                 return
+            if last_time is not None and time_ns < last_time:
+                out.problems.append(f"record {count}: the end record's time is earlier than the record before it")
             if check:
                 chain = _mac(key, chain, head, COUNT.pack(count))
                 if not hmac.compare_digest(chain, value):
@@ -222,6 +225,7 @@ def _records(
                     out.chain_ok = False
                     out.problems.append(f"record {count}: the chain value differs; the file changed at or before it")
                     chain = value  # report each break once, and go on from the recorded value
+        last_time = time_ns
         count += 1
         yield Record(kind, time_ns, frame, value)
 

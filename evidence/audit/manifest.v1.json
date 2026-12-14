@@ -8,8 +8,8 @@
   "artifacts": [
     {
       "path": "evidence/audit/latent-path-inventory.v1.json",
-      "sha256": "4c65e89647fa5bf6a4c42e2534e5d1c32fa0f083260cb9020cf0c27fc06c0b65",
-      "bytes": 746626,
+      "sha256": "3580eff626bdcf58a75f5695d71dd4ab690b144c2366f165cdd9104fd7286ffc",
+      "bytes": 746628,
       "records": 384
     },
     {

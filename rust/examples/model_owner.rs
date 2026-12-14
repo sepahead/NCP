@@ -16,12 +16,17 @@ use ncp::{
     Owner, Refused, Reply, Request, HANDSHAKE_BOUND,
 };
 use serde_json::{json, Map, Value};
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::io::{self, Read, Write};
+use std::rc::Rc;
 use std::sync::Arc;
 
 const CONTRACT: &[u8] = br#"{"ncp_contract":1,"application":"model","version":"1","operations":{"step":{}},"streams":{}}"#;
 
-struct Model;
+struct Model {
+    executed: Rc<RefCell<HashSet<String>>>,
+}
 
 impl Handler for Model {
     fn open(&mut self, info: &OpenInfo<'_>) -> Result<Map<String, Value>, Refused> {
@@ -42,6 +47,13 @@ impl Handler for Model {
     }
 
     fn execute(&mut self, request: &Request<'_>) -> Result<Reply, AppError> {
+        assert!(
+            self.executed
+                .borrow_mut()
+                .insert(request.identity.to_owned()),
+            "the Rust owner executed request {} twice",
+            request.identity
+        );
         if request.body["fail"] == true {
             return Err("injected failure".into());
         }
@@ -58,10 +70,16 @@ impl Handler for Model {
 
 fn main() -> io::Result<()> {
     let contract = Contract::from_bytes(CONTRACT.to_vec()).map_err(io::Error::other)?;
+    let executed = Rc::new(RefCell::new(HashSet::new()));
     let new_owner = || {
-        Owner::new(contract.clone(), Model)
-            .with_max_bound(HANDSHAKE_BOUND)
-            .with_observer(Arc::new(events::Silent))
+        Owner::new(
+            contract.clone(),
+            Model {
+                executed: executed.clone(),
+            },
+        )
+        .with_max_bound(HANDSHAKE_BOUND)
+        .with_observer(Arc::new(events::Silent))
     };
     let mut owner = new_owner();
     let mut input = io::stdin().lock();

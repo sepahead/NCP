@@ -1020,7 +1020,7 @@ def transcripts() -> list[dict]:
             data += original[-(T.RECORD.size + 32) :]
         return bytes(data)
 
-    def resealed(records: list[T.Record], start: bytes | None = None) -> bytes:
+    def resealed(records: list[T.Record], start: bytes | None = None, end_time: int | None = None) -> bytes:
         """The records with a chain recomputed from the start: a consistent file without a key.
         `start` replaces the magic and the header."""
         start = original[:header_end] if start is None else start
@@ -1030,7 +1030,7 @@ def transcripts() -> list[dict]:
             head = T.RECORD.pack(item.kind, item.time_ns, len(item.frame))
             chain = hashlib.sha256(chain + head + item.frame[-32:]).digest()
             data += head + item.frame + chain
-        head = T.RECORD.pack(T.END, records[-1].time_ns + 1, 0)
+        head = T.RECORD.pack(T.END, records[-1].time_ns + 1 if end_time is None else end_time, 0)
         chain = hashlib.sha256(chain + head + struct.pack(">Q", len(records))).digest()
         return bytes(data + head + chain)
 
@@ -1166,6 +1166,8 @@ def transcripts() -> list[dict]:
          None, expect(True, sessions=[])),
         ("an owner rejects a request of another protocol version, chain recomputed", resealed(foreign_exchange),
          None, expect(True, sessions=[{"role": "owner", "requests": 0, "declined": 0, "complete": False, "problems": False}])),
+        ("the end record's time is earlier than the record before it, chain recomputed",
+         resealed(rec, end_time=rec[-1].time_ns - 1), None, expect(False)),
     ]
     out = []
     for name, data, key, expected in cases:

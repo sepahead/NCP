@@ -17,7 +17,7 @@ name = "ncp_zenoh"
 
 [dependencies]
 sepahead-ncp-core = { path = "../../../rust", version = "2.0.0-rc.7" }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # TCP and TLS links only: no QUIC, no shared memory, no compression.
 zenoh = { version = "1.10.2", default-features = false, features = ["transport_tcp", "transport_tls"] }
 
@@ -32,5 +32,5 @@ all = { level = "deny", priority = -1 }
 [[example]]
 name = "zenoh_echo_owner"
 
-# Its own workspace and lockfile: the NCP 2 core crate keeps its four dependencies.
+# Its own workspace and lockfile: the NCP 2 core crate keeps its five dependencies.
 [workspace]

@@ -2543,8 +2543,85 @@ class LockstepTests(unittest.TestCase):
                 self.assertIs(judge(known, (5, "r5"), taken), ncp.Executed.UNKNOWN)
         self.assertIs(judge(known, (5, None), (5, "s5", None, "h1")), ncp.Executed.UNKNOWN)  # "ran" cannot be shown
 
+    def test_lockstep_take_only_updates_term_on_term_moved(self) -> None:
+        class OddDecline:
+            def open(self, info):
+                return {"ncp.lockstep": {"rev": 5, "tick": 0, "state": None, "request": None, "term": 0,
+                                         "history": "c" * 32, "take": True}}
+
+            def validate(self, request):
+                if request.op == "ncp.lockstep.take":
+                    if request.body["term"] == 0:
+                        return
+                    raise ncp.Declined("other conflict", code="conflict", reason="ncp.lockstep.limit",
+                                       body={"ncp.lockstep": {"term": 99}})
+
+            def execute(self, request):
+                return {"tick": 0, "state": None, "request": None, "term": 1, "history": "c" * 32}
+
+        client = ncp.Client(_Lossless(ncp.Owner(self.CONTRACT, OddDecline())), self.CONTRACT,
+                            features={"ncp.lockstep": {"rev": [5]}})
+        stepper = ncp.LockstepClient(client)
+        self.assertEqual(stepper.term, 1)
+        with self.assertRaises(ncp.Declined):
+            stepper.take()
+        self.assertEqual(stepper.term, 1)
+
 
 class PackageTests(unittest.TestCase):
+    def test_new_state_validates_session_and_bound(self) -> None:
+        with self.assertRaises(ValueError):
+            ncp.client.new_state(CONTRACT, session="not-a-uuid")
+        with self.assertRaises(ValueError):
+            ncp.client.new_state(CONTRACT, bound=65536.5)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            ncp.client.new_state(CONTRACT, bound=True)
+
+    def test_context_manager_does_not_close_lossy_channel(self) -> None:
+        closed = False
+
+        class LossyChannel:
+            lossy = True
+            local = False
+
+            def send(self, frame: bytes) -> None:
+                raise EOFError("gone")
+
+            def receive(self, bound: int, timeout: float | None) -> bytes:
+                raise EOFError("gone")
+
+            def close(self) -> None:
+                nonlocal closed
+                closed = True
+
+        with self.assertRaises(ncp.Ended):
+            with ncp.Client(LossyChannel(), CONTRACT):
+                pass
+        self.assertFalse(closed)
+
+        # Also on exception exit after open.
+        owner = make_owner()
+        inner = _Lossless(owner)
+
+        class SharedLossy:
+            lossy = True
+            local = False
+
+            def send(self, frame: bytes) -> None:
+                inner.send(frame)
+
+            def receive(self, bound: int, timeout: float | None) -> bytes:
+                return inner.receive(bound, timeout)
+
+            def close(self) -> None:
+                nonlocal closed
+                closed = True
+
+        with self.assertRaises(RuntimeError):
+            with ncp.Client(SharedLossy(), CONTRACT):
+                raise RuntimeError("app error")
+        self.assertFalse(closed)
+
     def test_implementation_names_the_package_version(self) -> None:
         import tomllib
 

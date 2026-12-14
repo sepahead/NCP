@@ -333,6 +333,7 @@ pub fn iterate(
         [0; 32]
     };
     let mut count = 0u64;
+    let mut last_time: Option<u64> = None;
     loop {
         let mut head = [0u8; 13];
         let got = read_exact_or_short(&mut reader, &mut head).map_err(io_error)?;
@@ -352,6 +353,11 @@ pub fn iterate(
             {
                 out.truncated_at = Some(offset);
                 break;
+            }
+            if last_time.is_some_and(|t| time_ns < t) {
+                out.problems.push(format!(
+                    "record {count}: the end record's time is earlier than the record before it"
+                ));
             }
             if check {
                 chain = digest_of(chain_key, &[&chain, &head, &count.to_be_bytes()]);
@@ -407,6 +413,7 @@ pub fn iterate(
             }
             value = Some(recorded);
         }
+        last_time = Some(time_ns);
         offset += 13 + length as u64 + if version == 2 { 32 } else { 0 };
         count += 1;
         visit(Record {

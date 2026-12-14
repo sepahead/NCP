@@ -697,6 +697,44 @@ class KeyedRoutingTests(unittest.TestCase):
         self.assertEqual((message["outcome"], message["code"]), ("rejected", "wrong_protocol"))
         self.assertEqual(server.sessions, 0)
 
+    def test_worker_drains_queued_queries_on_close(self) -> None:
+        gate = threading.Event()
+        entered = threading.Event()
+
+        class Slow:
+            def validate(self, request) -> None:
+                pass
+
+            def execute(self, request) -> dict:
+                entered.set()
+                gate.wait(5)
+                return dict(request.body)
+
+        server = ncp_zenoh.Server(None, "test/drain", lambda: ncp.Owner(CONTRACT, Slow(), observer=QUIET), observer=QUIET)
+        self.servers.append(server)
+        session = str(uuid.uuid4())
+        opening = F.encode({"ncp": 2, "session": session, "seq": 0, "op": "open", "ack": None,
+                            "body": {"application": "echo", "contract": CONTRACT.identity, "bound": F.HANDSHAKE_BOUND}})
+        open_replies: queue.SimpleQueue = queue.SimpleQueue()
+        server._on_query(FakeQuery(opening, open_replies))
+        opened = F.decode(open_replies.get(timeout=5), F.MAX_BOUND)
+        step1 = F.encode({"ncp": 2, "session": session, "seq": 1, "op": "echo", "ack": opened.identity, "body": {"k": 1}})
+        replies1: queue.SimpleQueue = queue.SimpleQueue()
+        replies2: queue.SimpleQueue = queue.SimpleQueue()
+        server._on_query(FakeQuery(step1, replies1))
+        self.assertTrue(entered.wait(5))
+        # Enqueue a second copy while the first is in progress, then close the worker before releasing it.
+        server._on_query(FakeQuery(step1, replies2))
+        worker = server.workers[session]
+        worker.close()
+        gate.set()
+        worker.thread.join(timeout=5)
+        self.assertFalse(worker.thread.is_alive())
+        first = F.decode(replies1.get(timeout=5), F.MAX_BOUND).message
+        second = F.decode(replies2.get(timeout=5), F.MAX_BOUND).message
+        self.assertEqual((first["outcome"], first["body"]), ("ok", {"k": 1}))
+        self.assertEqual((second["outcome"], second["body"]), ("ok", {"k": 1}))
+
 
 class ExpiryTests(unittest.TestCase):
     def test_a_forgotten_session_ends_with_session_expired(self) -> None:

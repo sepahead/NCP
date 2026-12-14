@@ -336,6 +336,7 @@
         "vectors:scenarios:a stopping owner admits nothing new",
         "lean:NothingAfterStop",
         "lean:ShutdownIsFinal",
+        "lean:ShutdownIsFinalAcrossRestarts",
         "test:python:test_a_stopping_owner_admits_nothing_new",
         "test:rust:a_stopping_owner_admits_nothing_new",
         "model:conformance",
@@ -363,6 +364,7 @@
         "test:python:test_close_and_ping",
         "lean:FaultFreeProgress",
         "lean:DeclinedIsFinal",
+        "lean:DeclinedIsFinalAcrossRestarts",
         "model:conformance",
         "test:python:test_a_take_fences_the_steps_of_earlier_openings",
         "test:rust:a_take_fences_the_steps_of_earlier_openings",
@@ -429,6 +431,7 @@
         "vectors:clients:a rejection of a request other than open ends the session, possibly executed",
         "vectors:clients:a rejected open leaves no session; the same open can follow",
         "lean:RejectedOnlyForOpen",
+        "lean:ClientTruthfulAcrossRestarts",
         "test:python:test_a_rejected_call_ends_the_session_possibly_executed",
         "model:simulate:P6"
       ]
@@ -440,6 +443,7 @@
         "vectors:clients:ended codes and what executed",
         "lean:UnknownIsLast",
         "lean:ClientTruthful",
+        "lean:ClientTruthfulAcrossRestarts",
         "model:simulate:P7"
       ]
     },

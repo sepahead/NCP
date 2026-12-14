@@ -3198,3 +3198,75 @@ fn serve_with_returns_ended_after_owner_failure() {
     assert_eq!(how, "ended");
     assert_eq!(*reasons.lock().expect("lock"), vec!["ended".to_owned()]);
 }
+
+#[test]
+fn receive_with_clears_socket_timeout_after_idle_error() {
+    let listener = ncp::listen_tcp("127.0.0.1:0", false).expect("listen");
+    let address = listener.local_addr().expect("addr");
+    let sender = std::thread::spawn(move || {
+        let mut peer = ncp::connect_tcp(address, false).expect("connect");
+        std::thread::sleep(Duration::from_millis(120));
+        let frame = frame::encode(&json!({"hello": true}), &[]).expect("frame");
+        peer.send_frame(&frame).expect("send");
+    });
+    let (stream, _) = listener.accept().expect("accept");
+    let mut channel = ncp::tcp_channel(stream).expect("channel");
+    assert!(matches!(
+        channel.receive_with(HANDSHAKE_BOUND, Some(Duration::from_millis(20)), None, None),
+        Err(ncp::binding::ReceiveError::Idle)
+    ));
+    // A subsequent untimed receive must not inherit the expired 20 ms socket timeout.
+    let bytes = channel
+        .receive_with(HANDSHAKE_BOUND, None, None, None)
+        .expect("untimed receive after idle");
+    let decoded = frame::decode(bytes, HANDSHAKE_BOUND).expect("decode");
+    assert_eq!(decoded.message["hello"], true);
+    sender.join().expect("sender");
+}
+
+#[test]
+fn server_releases_session_slot_if_handler_panics() {
+    struct Panicking;
+    impl Handler for Panicking {
+        fn validate(&mut self, _: &Request<'_>) -> Result<(), Invalid> {
+            Ok(())
+        }
+        fn execute(&mut self, request: &Request<'_>) -> Result<Reply, AppError> {
+            if request.body["panic"] == true {
+                panic!("simulated handler panic");
+            }
+            Ok(request.body.clone().into())
+        }
+    }
+    let mut server = ncp::serve_tcp(
+        "127.0.0.1:0",
+        false,
+        || Owner::new(contract(), Panicking).with_observer(quiet()),
+        Limits {
+            max_sessions: 1,
+            ..Limits::default()
+        },
+    )
+    .expect("server");
+    let mut first = Client::new(
+        ncp::connect_tcp(server.address(), false).expect("connect"),
+        &contract(),
+    );
+    first.open().expect("open");
+    let _ = first.call("echo", json!({"panic": true}), &[]);
+    drop(first);
+    let deadline = std::time::Instant::now() + Duration::from_secs(2);
+    while server.sessions() > 0 && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(server.sessions(), 0, "panicking session must free its slot");
+    let mut second = Client::new(
+        ncp::connect_tcp(server.address(), false).expect("connect 2"),
+        &contract(),
+    );
+    second.open().expect("second session opens after panic");
+    let reply = second.call("echo", json!({"ok": 1}), &[]).expect("call");
+    assert_eq!(reply.message["body"], json!({"ok": 1}));
+    second.close().expect("close");
+    server.stop(Duration::from_secs(1));
+}

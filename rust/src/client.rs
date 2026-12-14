@@ -416,7 +416,7 @@ pub fn receive(
         // The result stays in `decoded`: an `ok` response needs no copy of its body.
         if pending.op == "open" {
             let body = &message["body"];
-            let bound = body["bound"].as_u64().map(|b| b as usize);
+            let bound = body["bound"].as_u64().and_then(|b| usize::try_from(b).ok());
             let valid = bound
                 .is_some_and(|b| (HANDSHAKE_BOUND..=state.requested_bound).contains(&b))
                 && is_nonce(&body["nonce"])

@@ -28,7 +28,7 @@ NCP 2 is a release candidate. It is not final, and it is not ready for productio
 
 | Evidence | Result for revision 7, with the speed changes of 19 November 2026 | Where |
 | --- | --- | --- |
-| Proofs | Nineteen claims about the owner and a client that obeys the rules, in Lean, with the three standard axioms only. Eleven injected defects each break the claim that forbids them. | [`formal/`](../formal/README.md) |
+| Proofs | Twenty-two claims about the owner and a client that obeys the rules, including across arbitrary owner restarts, in Lean, with the three standard axioms only. Twelve injected defects each break the claim that forbids them. | [`formal/`](../formal/README.md) |
 | Model check of the exchange | The Python client and owner, with up to two faults: 5,150,954 states, every property holds. | [`model/`](../model/README.md) |
 | Model check of the lockstep profile | 565,424 worlds with one fault in the gate. 13,621,815 worlds with two faults, outside the gate. | [`model/`](../model/README.md) |
 | Fault campaigns | 4,560 trials over Unix domain sockets and TCP and 960 trials over Zenoh, first with revision 7 (protocols 6 and 7) and again with the speed changes (protocols 8 and 9): no wrong result, and every verdict true against the owner's execution log. | [Fault campaign](../benchmarks/fault-campaign/README.md#results-of-protocols-8-and-9) |

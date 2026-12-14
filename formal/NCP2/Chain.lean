@@ -218,4 +218,53 @@ theorem Chain.shared_prefix {xs ys : List Exchange} {x y : Exchange}
       injection this
     exact ih (by omega) (by omega) hreq
 
+/-- The first exchange of a chain is an `open` with no acknowledgement. -/
+theorem Chain.head_ack_none {xs : List Exchange} {x : Exchange} (hc : Chain H xs x) :
+    (xs[0]'(by have := hc.ne_nil; cases xs <;> simp_all)).request.ack = none := by
+  induction hc with
+  | start _ _ h_ack _ _ => exact h_ack
+  | extend xs y x hc _ _ _ _ _ ih =>
+    have hpos : 0 < xs.length := by have := hc.ne_nil; cases xs <;> simp_all
+    rw [List.getElem_append_left hpos]
+    exact ih
+
+/-- A request that acknowledges a response of one chain is never admitted in another chain whose
+first response differs, if `H` has no collision among the frames of the two chains. -/
+theorem Chain.ack_disjoint {xs ys : List Exchange} {x y : Exchange}
+    (hx : Chain H xs x) (hy : Chain H ys y)
+    (hinj : ∀ f ∈ frames xs, ∀ g ∈ frames ys, H f = H g → f = g)
+    (hhead : (xs[0]'(by have := hx.ne_nil; cases xs <;> simp_all)).response ≠
+      (ys[0]'(by have := hy.ne_nil; cases ys <;> simp_all)).response)
+    {r : Request} {z : Exchange} (hz : z ∈ xs) (h_ack : r.ack = some (H (.resp z.response))) :
+    r ∉ ys.map (·.request) := by
+  intro hmem
+  obtain ⟨w, hw, hwr⟩ := List.mem_map.1 hmem
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hw
+  cases j with
+  | zero =>
+    have hnone := hy.head_ack_none
+    rw [hwr, h_ack] at hnone
+    cases hnone
+  | succ k =>
+    have ha := hy.ack_index k hj
+    rw [hwr, h_ack] at ha
+    injection ha with hid
+    have hresp : z.response = (ys[k]'(by omega)).response := by
+      have := hinj _ (frames_mem_resp hz) _ (frames_mem_resp (List.getElem_mem (by omega))) hid
+      injection this
+    have hreq : z.request = (ys[k]'(by omega)).request := by
+      have hid' : H (.req z.request) = H (.req (ys[k]'(by omega)).request) := by
+        rw [← hx.resp_req z hz, ← hy.resp_req _ (List.getElem_mem (by omega)), hresp]
+      have := hinj _ (frames_mem_req hz) _ (frames_mem_req (List.getElem_mem (by omega))) hid'
+      injection this
+    obtain ⟨m, hm, rfl⟩ := List.getElem_of_mem hz
+    have hmk : m = k := by
+      have hsm := hx.seq_index m hm
+      have hsk := hy.seq_index k (by omega)
+      rw [← hsm, ← hsk, hreq]
+    subst hmk
+    cases m with
+    | zero => exact hhead hresp
+    | succ m' => exact hhead (hx.shared_prefix hy hinj m' hm (by omega) hreq)
+
 end NCP2

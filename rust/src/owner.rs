@@ -767,7 +767,9 @@ fn open<H: Handler + ?Sized>(
     else {
         return reject("contract_mismatch", "");
     };
-    let bound = bound.unwrap_or_default() as usize;
+    let Some(bound) = bound.and_then(|b| usize::try_from(b).ok()) else {
+        return reject("bound_unacceptable", "");
+    };
     if !(HANDSHAKE_BOUND..=MAX_BOUND).contains(&bound) {
         return reject("bound_unacceptable", "");
     }

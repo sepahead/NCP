@@ -97,6 +97,28 @@ def ShutdownIsFinal : Prop :=
     (∀ q ∈ requests (inputs ++ more), H (.req q) = H (.req r) → q = r) →
     r ∉ (history H app (inputs ++ more)).map (·.request)
 
+/-- 7.7.5, across restarts: a request that got `shutdown` in one run is never admitted in another
+run whose `open` inputs do not share a nonce with the first run's (assumption A4). -/
+def ShutdownIsFinalAcrossRestarts : Prop :=
+  ∀ (H : Frame → Id) (app₁ app₂ : App) (in₁ in₂ : List Input) (r : Request) (p : Response),
+    p ∈ responses H app₁ {} in₁ → p.code = some .shutdown → p.request = H (.req r) →
+    (∀ r₁ b₁ r₂ b₂, Input.req r₁ b₁ ∈ in₁ → Input.req r₂ b₂ ∈ in₂ →
+      r₁.op = .openSession → r₂.op = .openSession → b₁.nonce ≠ b₂.nonce) →
+    (∀ f ∈ framesOf (history H app₁ in₁), ∀ g ∈ framesOf (history H app₂ in₂), H f = H g → f = g) →
+    (∀ q ∈ requests in₁, H (.req q) = H (.req r) → q = r) →
+    r ∉ (history H app₂ in₂).map (·.request)
+
+/-- 7.7.5, across restarts: a request that was declined in one run is never admitted in another run
+whose `open` inputs do not share a nonce with the first run's (assumption A4). -/
+def DeclinedIsFinalAcrossRestarts : Prop :=
+  ∀ (H : Frame → Id) (app₁ app₂ : App) (in₁ in₂ : List Input) (r : Request) (p : Response),
+    p ∈ responses H app₁ {} in₁ → p.outcome = .declined → p.request = H (.req r) →
+    (∀ r₁ b₁ r₂ b₂, Input.req r₁ b₁ ∈ in₁ → Input.req r₂ b₂ ∈ in₂ →
+      r₁.op = .openSession → r₂.op = .openSession → b₁.nonce ≠ b₂.nonce) →
+    (∀ f ∈ framesOf (history H app₁ in₁), ∀ g ∈ framesOf (history H app₂ in₂), H f = H g → f = g) →
+    (∀ q ∈ requests in₁, H (.req q) = H (.req r) → q = r) →
+    r ∉ (history H app₂ in₂).map (·.request)
+
 /-- 7.7.6: every rejection except `seq_stale` means that the owner has not admitted the request. -/
 def RejectionMeansNotAdmitted : Prop :=
   ∀ (H : Frame → Id) (app : App) (inputs : List Input) (r : Request) (b : Behavior),
@@ -174,5 +196,31 @@ def ClientTruthful : Prop :=
       (x.2.1 = .ran → ∃ y ∈ history H app (inputs ++ more), y.request = x.1 ∧ Executed y ∧
         ∀ z ∈ history H app (inputs ++ more), z.request = x.1 → z = y) ∧
       (x.2.1 = .notRun → ∀ y ∈ history H app (inputs ++ more), y.request = x.1 → ¬ Executed y)
+
+/-- 7.7.7, across restarts: every verdict "executed" and "not executed" of a client that follows
+section 7.6 is true across any list of restarted owner runs whose `open` inputs never share a nonce
+(assumption A4), if every response that the client accepts came from one of those runs and `H` has
+no collision among the frames and requests involved (assumption A3). -/
+def ClientTruthfulAcrossRestarts : Prop :=
+  ∀ (H : Frame → Id) (s : Nat) (events : List ClientEvent) (runs : List (App × List Input)),
+    (∀ p ∈ received events, ∃ k : Fin runs.length, p ∈ responses H runs[k].1 {} runs[k].2) →
+    (∀ (i j : Fin runs.length), i ≠ j →
+      ∀ r₁ b₁ r₂ b₂, Input.req r₁ b₁ ∈ runs[i].2 → Input.req r₂ b₂ ∈ runs[j].2 →
+        r₁.op = .openSession → r₂.op = .openSession → b₁.nonce ≠ b₂.nonce) →
+    (∀ (i j : Fin runs.length),
+      ∀ f ∈ framesOf (history H runs[i].1 runs[i].2),
+      ∀ g ∈ framesOf (history H runs[j].1 runs[j].2), H f = H g → f = g) →
+    (∀ x ∈ (clientRun H { session := s } events).verdicts,
+      ∀ k : Fin runs.length, ∀ q ∈ requests runs[k].2, H (.req q) = H (.req x.1) → q = x.1) →
+    ∀ x ∈ (clientRun H { session := s } events).verdicts,
+      (x.2.1 = .ran →
+        ∃ k : Fin runs.length, ∃ y ∈ history H runs[k].1 runs[k].2,
+          y.request = x.1 ∧ Executed y ∧
+          (∀ z ∈ history H runs[k].1 runs[k].2, z.request = x.1 → z = y) ∧
+          (x.1.seq > 0 → ∀ j : Fin runs.length, j ≠ k →
+            x.1 ∉ (history H runs[j].1 runs[j].2).map (·.request))) ∧
+      (x.2.1 = .notRun →
+        ∀ k : Fin runs.length, ∀ y ∈ history H runs[k].1 runs[k].2,
+          y.request = x.1 → ¬ Executed y)
 
 end NCP2.Statements

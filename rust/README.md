@@ -166,4 +166,4 @@ cargo test --release
 ```
 
 The tests include the shared conformance vectors of `../conformance` and, when `python3` is available, a session with the Python owner.
-The examples are the owners and clients of the benchmarks and of the conformance tools: `echo_owner`, `bench_client`, `model_owner`, `conformance_owner`, and `decode_corpus`.
+The examples are the owners and clients of the benchmarks and of the conformance tools: `echo_owner`, `bench_client`, `model_owner`, `conformance_owner`, `decode_corpus`, and `lockstep_owner`.

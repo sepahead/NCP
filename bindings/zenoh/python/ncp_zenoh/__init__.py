@@ -177,9 +177,7 @@ class _Worker:
             with self._cond:
                 while not self._queue and not self._closed:
                     self._cond.wait()
-                if self._closed:
-                    dropped = list(self._queue)
-                    self._queue.clear()
+                if not self._queue:
                     break
                 query, decoded = self._queue.popleft()
             response = None
@@ -205,8 +203,6 @@ class _Worker:
                 self.last = time.monotonic()
                 if self.owner.session is None and self.waiting == 0:
                     server._forget(self)  # the open was not accepted: there is no session to keep
-        for query, _ in dropped:
-            server._reply(query, None)
 
 
 class Server:

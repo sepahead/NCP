@@ -415,4 +415,75 @@ theorem shutdown_is_final {o : Owner} (hinv : Inv H o) (inputs more : List Input
         exact hnot
       · exact ih (inv_step hinv r' b) hp' (fun q hq => hinj q (by simp [requests, hq]))
 
+/-- A `shutdown` step answers a request that acknowledges the kept response in the owner's
+history. -/
+theorem step_shutdown_ack {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior)
+    (h : (step H app o r b).2.code = some .shutdown) :
+    ∃ y ∈ o.log, r.ack = some (H (.resp y.response)) := by
+  revert h
+  unfold step
+  split
+  · simp [reject, reply]
+  split
+  · unfold openStep
+    repeat' split
+    all_goals simp [reject, reply]
+  · rename_i s₀ hs₀
+    rcases hinv with ⟨hn, _, _⟩ | ⟨s, y, hs, hc, hk, hh, _, hl⟩
+    · rw [hn] at hs₀; cases hs₀
+    split
+    · simp [reject, reply]
+    split
+    · rename_i k hk'
+      rw [hk] at hk'; cases hk'
+      split
+      · split
+        · intro h; exact ((hl y hc.last_mem).2.2.2.2 h).elim
+        · simp [reject, reply]
+      · unfold checkThenAdmit
+        split
+        · simp [reject, reply]
+        split
+        · simp [reject, reply]
+        split
+        · simp [reject, reply]
+        split
+        · simp [reject, reply]
+        rename_i ack h_ack
+        split
+        · simp [reject, reply]
+        rename_i hmatch
+        split
+        · simp [reject, reply]
+        split
+        · intro _
+          have heq : some (H (.resp y.response)) = some ack := Classical.byContradiction hmatch
+          injection heq with hid
+          exact ⟨y, hc.last_mem, by rw [h_ack, hid]⟩
+        · intro h
+          exact ((answer_keepable (H := H) (app := app) o.bound r b).2.2 (by simpa [admit] using h)).elim
+    · rename_i hk'; rw [hk] at hk'; cases hk'
+
+/-- A request that got `shutdown` during a run acknowledged a response in that run's history. -/
+theorem responses_shutdown_ack {o : Owner} (hinv : Inv H o) (inputs : List Input)
+    {p : Response} {r : Request} (hp : p ∈ responses H app o inputs)
+    (hs : p.code = some .shutdown) (hreq : p.request = H (.req r))
+    (hinj : ∀ q ∈ requests inputs, H (.req q) = H (.req r) → q = r) :
+    ∃ y ∈ (run H app o inputs).log, r.ack = some (H (.resp y.response)) := by
+  induction inputs generalizing o with
+  | nil => cases hp
+  | cons i rest ih =>
+    cases i with
+    | stop =>
+      exact ih (inv_stop hinv) hp (fun q hq => hinj q (by simpa [requests] using hq))
+    | req r' b =>
+      rcases List.mem_cons.1 hp with rfl | hp'
+      · obtain ⟨_, _, _, hname⟩ := step_shutdown hinv r' b hs
+        have hr : r' = r := hinj r' (by simp [requests]) (by rw [← hname, hreq])
+        subst hr
+        obtain ⟨y, hy, h_ack⟩ := step_shutdown_ack hinv r' b hs
+        have hy' : y ∈ (step H app o r' b).1.log := (step_log_prefix hinv r' b).subset hy
+        exact ⟨y, (run_log_prefix (inv_step hinv r' b) rest).subset hy', h_ack⟩
+      · exact ih (inv_step hinv r' b) hp' (fun q hq => hinj q (by simp [requests, hq]))
+
 end NCP2

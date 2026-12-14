@@ -8,7 +8,7 @@ with the owner's theorems: if every response that the client accepts is one that
 each verdict "executed" and "not executed" is true in the owner's history, then and at every later
 time.
 -/
-import NCP2.Client
+import NCP2.Openings
 import NCP2.ClientModel
 
 namespace NCP2
@@ -273,6 +273,84 @@ theorem client_truthful (app : App) (s : Nat) (events : List ClientEvent)
     · exact declined_is_final inv_init inputs more hp ho hreq hlog y hy hyr
     · have hnotin := shutdown_is_final inv_init inputs more hp hc hreq
         (fun q hq hqh => hinj x hx q hq hqh)
+      exact absurd (List.mem_map.2 ⟨y, hy, hyr⟩) hnotin
+
+/-- Property 7 across restarts: every verdict "executed" and "not executed" of a client that
+follows section 7.6 is true across any list of restarted owner runs whose `open` inputs never share
+a nonce, if every response that the client accepts came from one of those runs and `H` has no
+collision among the frames and requests involved. -/
+theorem client_truthful_across_restarts (s : Nat) (events : List ClientEvent)
+    (runs : List (App × List Input))
+    (hrecv : ∀ p ∈ received events, ∃ k : Fin runs.length, p ∈ responses H runs[k].1 {} runs[k].2)
+    (hnonce : ∀ (i j : Fin runs.length), i ≠ j →
+      ∀ r₁ b₁ r₂ b₂, Input.req r₁ b₁ ∈ runs[i].2 → Input.req r₂ b₂ ∈ runs[j].2 →
+        r₁.op = .openSession → r₂.op = .openSession → b₁.nonce ≠ b₂.nonce)
+    (hinj_f : ∀ (i j : Fin runs.length),
+      ∀ f ∈ frames (run H runs[i].1 {} runs[i].2).log,
+      ∀ g ∈ frames (run H runs[j].1 {} runs[j].2).log, H f = H g → f = g)
+    (hinj_r : ∀ x ∈ (clientRun H { session := s } events).verdicts,
+      ∀ k : Fin runs.length, ∀ q ∈ requests runs[k].2, H (.req q) = H (.req x.1) → q = x.1) :
+    ∀ x ∈ (clientRun H { session := s } events).verdicts,
+      (x.2.1 = .ran →
+        ∃ k : Fin runs.length, ∃ y ∈ (run H runs[k].1 {} runs[k].2).log,
+          y.request = x.1 ∧ Executed y ∧
+          (∀ z ∈ (run H runs[k].1 {} runs[k].2).log, z.request = x.1 → z = y) ∧
+          (x.1.seq > 0 → ∀ j : Fin runs.length, j ≠ k →
+            x.1 ∉ (run H runs[j].1 {} runs[j].2).log.map (·.request))) ∧
+      (x.2.1 = .notRun →
+        ∀ k : Fin runs.length, ∀ y ∈ (run H runs[k].1 {} runs[k].2).log,
+          y.request = x.1 → ¬ Executed y) := by
+  intro x hx
+  have hev := verdict_evidence (H := H) { session := s } events (fun y hy => by simp at hy)
+  have hlog : ∀ k : Fin runs.length,
+      ∀ q ∈ (run H runs[k].1 {} runs[k].2).log.map (·.request),
+        H (.req q) = H (.req x.1) → q = x.1 := by
+    intro k q hq hqh
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hq
+    rcases run_log_sub (H := H) (app := runs[k].1) (o := {}) runs[k].2 y hy with h | h
+    · simp at h
+    · exact hinj_r x hx k _ h hqh
+  constructor
+  · intro hran
+    obtain ⟨p, _, hreq, hv, hsrc⟩ := hev x hx (by rw [hran]; decide)
+    rcases hsrc with hsrc | hsrc
+    · simp at hsrc
+    obtain ⟨k, hp⟩ := hrecv p hsrc
+    rw [hran] at hv
+    have hk : Keepable p := by
+      rcases verdictOf_ran hv with ho | ⟨ho, hc⟩
+      · exact responses_keepable inv_init runs[k].2 hp (Or.inl ho)
+      · simp [Keepable, ho, hc]
+    obtain ⟨y, hy, hyr, hyp, huniq⟩ :=
+      kept_is_final inv_init runs[k].2 [] hp hk hreq (by simpa using hlog k)
+    simp only [List.append_nil] at hy huniq
+    have hexec : Executed y := by
+      rcases verdictOf_ran hv with ho | ⟨ho, _⟩ <;> simp [Executed, hyp, ho]
+    refine ⟨k, y, hy, hyr, hexec, huniq, fun hpos j hjk hmem => ?_⟩
+    have hseq0 := openings_disjoint_apps runs[k].2 runs[j].2 (hnonce k j hjk.symm)
+      (hinj_f k j) x.1 (List.mem_map.2 ⟨y, hy, hyr⟩) hmem
+    omega
+  · intro hnot j y hy hyr
+    obtain ⟨p, _, hreq, hv, hsrc⟩ := hev x hx (by rw [hnot]; decide)
+    rcases hsrc with hsrc | hsrc
+    · simp at hsrc
+    obtain ⟨k, hp⟩ := hrecv p hsrc
+    rw [hnot] at hv
+    by_cases hjk : j = k
+    · subst hjk
+      rcases verdictOf_notRun hv with ho | ⟨_, hc⟩
+      · exact declined_is_final inv_init runs[j].2 [] hp ho hreq (by simpa using hlog j) y
+          (by simpa using hy) hyr
+      · have hnotin := shutdown_is_final inv_init runs[j].2 [] hp hc hreq
+          (by simpa using fun q hq => hinj_r x hx j q hq)
+        simp only [List.append_nil] at hnotin
+        exact absurd (List.mem_map.2 ⟨y, hy, hyr⟩) hnotin
+    · have hnotin : x.1 ∉ (run H runs[j].1 {} runs[j].2).log.map (·.request) := by
+        rcases verdictOf_notRun hv with ho | ⟨_, hc⟩
+        · exact declined_across_restarts runs[k].2 runs[j].2 hp ho hreq (hnonce k j (Ne.symm hjk))
+            (hinj_f k j) (fun q hq => hinj_r x hx k q hq)
+        · exact shutdown_across_restarts runs[k].2 runs[j].2 hp hc hreq (hnonce k j (Ne.symm hjk))
+            (hinj_f k j) (fun q hq => hinj_r x hx k q hq)
       exact absurd (List.mem_map.2 ⟨y, hy, hyr⟩) hnotin
 
 end NCP2

@@ -127,6 +127,14 @@ theorem declinedIsFinal : DeclinedIsFinal := by
 theorem shutdownIsFinal : ShutdownIsFinal := fun _ _ inputs more _ _ hp hs hreq hinj =>
   shutdown_is_final inv_init inputs more hp hs hreq hinj
 
+theorem shutdownIsFinalAcrossRestarts : ShutdownIsFinalAcrossRestarts :=
+  fun _ _ _ in₁ in₂ _ _ hp hs hreq hnonce hinj_f hinj_r =>
+    shutdown_across_restarts in₁ in₂ hp hs hreq hnonce hinj_f hinj_r
+
+theorem declinedIsFinalAcrossRestarts : DeclinedIsFinalAcrossRestarts :=
+  fun _ _ _ in₁ in₂ _ _ hp hd hreq hnonce hinj_f hinj_r =>
+    declined_across_restarts in₁ in₂ hp hd hreq hnonce hinj_f hinj_r
+
 theorem rejectionMeansNotAdmitted : RejectionMeansNotAdmitted :=
   fun _ _ inputs r b hrej hcode => step_rejected_not_logged (inv_run inputs) r b hrej hcode
 
@@ -194,6 +202,10 @@ theorem rejectedOnlyForOpen : RejectedOnlyForOpen := fun _ s events => rejected_
 theorem clientTruthful : ClientTruthful := fun _ app s events inputs more hrecv hinj =>
   client_truthful app s events inputs more hrecv hinj
 
+theorem clientTruthfulAcrossRestarts : ClientTruthfulAcrossRestarts :=
+  fun _ s events runs hrecv hnonce hinj_f hinj_r =>
+    client_truthful_across_restarts s events runs hrecv hnonce hinj_f hinj_r
+
 end NCP2.Audit
 
 #print axioms NCP2.Audit.atMostOnce
@@ -207,6 +219,8 @@ end NCP2.Audit
 #print axioms NCP2.Audit.okIsOwnExecution
 #print axioms NCP2.Audit.declinedIsFinal
 #print axioms NCP2.Audit.shutdownIsFinal
+#print axioms NCP2.Audit.shutdownIsFinalAcrossRestarts
+#print axioms NCP2.Audit.declinedIsFinalAcrossRestarts
 #print axioms NCP2.Audit.rejectionMeansNotAdmitted
 #print axioms NCP2.Audit.staleMayHaveExecuted
 #print axioms NCP2.Audit.nothingAfterStop
@@ -215,3 +229,4 @@ end NCP2.Audit
 #print axioms NCP2.Audit.unknownIsLast
 #print axioms NCP2.Audit.rejectedOnlyForOpen
 #print axioms NCP2.Audit.clientTruthful
+#print axioms NCP2.Audit.clientTruthfulAcrossRestarts
