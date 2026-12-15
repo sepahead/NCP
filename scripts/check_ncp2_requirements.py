@@ -102,7 +102,7 @@ def main() -> int:
         "zenoh-python": test_names(zenoh / "python" / "tests", r"def (test_[a-z0-9_]+)"),
         "zenoh-rust": test_names(zenoh / "rust" / "tests", r"#\[test\]\s*\n\s*fn ([a-z0-9_]+)"),
     }
-    models = {name: (ROOT / "model" / f"{name}.py").read_text(encoding="utf-8") for name in ("simulate", "lockstep")}
+    models = {name: (ROOT / "model" / f"{name}.py").read_text(encoding="utf-8") for name in ("simulate", "lockstep", "rounds")}
     claims = set(re.findall(r"^def ([A-Z][A-Za-z0-9]*) : Prop", (ROOT / "formal" / "Statements.lean").read_text(
         encoding="utf-8"), re.MULTILINE))
     gate = (ROOT / "scripts" / "check_ncp2.sh").read_text(encoding="utf-8")

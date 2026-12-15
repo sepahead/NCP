@@ -42,6 +42,7 @@ PROTOCOLS = {
     "3": ("PROTOCOL-3.md", 20261118),
     "4": ("PROTOCOL-4.md", 20261120),
     "5": ("PROTOCOL-5.md", 20261121),
+    "6": ("PROTOCOL-6.md", 20261214),
 }
 # Protocol 4: the Rust arms that it times next to iceoryx2, over shared memory.
 SHM_ARMS = {
@@ -100,7 +101,7 @@ def build(work: Path, ncp1: Path, probe: bool = False, protocol: str = "1") -> d
         cargo_build(HERE / "harness" / "rust-shm" / "Cargo.toml", work / "shm-target")
         binaries["shm"] = work / "shm-target" / "release" / "ncp-comparison-shm"
     if probe:
-        crate = "ncp2-rust7" if protocol in ("3", "4", "5") else "ncp2-rust"
+        crate = "ncp2-rust7" if protocol in ("3", "4", "5", "6") else "ncp2-rust"
         cargo_build(ROOT / "benchmarks" / "nest-campaign" / "harness" / crate / "Cargo.toml", work / "probe-target")
         binaries["clock_probe"] = work / "probe-target" / "release" / "clock-probe"
     return binaries
@@ -115,7 +116,7 @@ def configurations(python: str, binaries: dict[str, Path], protocol: str = "1") 
     rust_owner = [str(binaries["echo_owner"])]
     rust_client = [str(binaries["bench_client"])]
     # Protocol 3 runs revision 7 of the SDKs, whose Python client interface changed.
-    py_client = py + [str(harness / ("ncp2_client7.py" if protocol in ("3", "4", "5") else "ncp2_client.py"))]
+    py_client = py + [str(harness / ("ncp2_client7.py" if protocol in ("3", "4", "5", "6") else "ncp2_client.py"))]
     bench = str(binaries["harness"])
     v1_python = py + [str(HERE / "harness" / "ncp1" / "python" / "client.py"), "sdk"]
     v1_py_owner = py + [str(HERE / "harness" / "ncp1" / "python" / "owner.py")]
@@ -208,7 +209,7 @@ def configurations(python: str, binaries: dict[str, Path], protocol: str = "1") 
             add(f"zmq-python-{kind}", n, py + [str(harness / "zmq_echo.py"), "client", kind] + args, family="other")
         add("http-python-tcp", n, py + [str(harness / "http_echo.py"), "client"] + args, family="other")
         add("zenoh-python-tcp", n, py + [str(harness / "zenoh_echo.py"), "client"] + args, family="other")
-    if protocol in ("2", "3", "4", "5"):
+    if protocol in ("2", "3", "4", "5", "6"):
         sealed = {"BENCH_SHA256": "1"}
         for n in SPIKES:
             args = ["{calls}", "{warmup}", str(n)]
@@ -426,7 +427,7 @@ def main() -> None:
     protocol_file, order_seed = PROTOCOLS[args.protocol]
     # Protocols 2 and 3 control the conditions of each run; a smoke run is not a result. Protocol 3,
     # fixed after 3 November 2026, may run on battery (conditions.py).
-    gate = args.protocol in ("2", "3", "4", "5") and not args.smoke
+    gate = args.protocol in ("2", "3", "4", "5", "6") and not args.smoke
     require_ac = args.protocol == "2"
     args.results.mkdir(parents=True, exist_ok=True)
     work = args.results / ".work"

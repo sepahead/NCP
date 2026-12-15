@@ -32,6 +32,7 @@ cmp python/ncp/vectors.json "$work/package-vectors.json"
 echo "== Python SDK, Python $("$python" -c 'import sys; print(sys.version.split()[0])')"
 "$python" -I python/tests/test_ncp.py
 "$python" -I python/tests/test_rounds.py
+"$python" -I python/tests/test_topologies.py
 "$python" -I python/tests/test_conformance.py
 
 echo "== Modular composition: 40 closed-loop runs with optional modules and faults"
@@ -63,6 +64,15 @@ echo "== Exhaustive model check of the SDK client and owner, up to $faults fault
 echo "== Exhaustive check of the lockstep profile, up to 1 fault, with its mutation test"
 "$python" -I model/lockstep.py --faults 1
 "$python" -I model/lockstep.py --faults 1 --self-test
+
+echo "== Exhaustive check of the rounds profile, up to $faults faults, with its mutation test"
+"$python" -I model/rounds.py --faults "$faults"
+"$python" -I model/rounds.py --faults "$faults" --self-test
+
+echo "== Exhaustive model check of the compiled Rust SDK (core, lockstep, rounds) with self-test"
+rust_faults=$((faults + 1))
+"$examples/rust_model_check" --self-test
+"$examples/rust_model_check" "$rust_faults"
 
 echo "== The Rust owner against the Python owner, $traces traces"
 "$python" -I model/conformance.py --traces "$traces" --owner "$examples/model_owner"
@@ -101,6 +111,8 @@ if [ "${NCP2_SKIP_LEAN:-0}" != "1" ]; then
     "$python" -I model/conformance.py --traces "$traces" --oracle "$oracle" --owner "$examples/model_owner"
     echo "== The traces detect each known defect of an owner"
     "$python" -I model/conformance.py --traces "$traces" --self-test --oracle "$oracle"
+    echo "== Lean client and transcript oracle against both Python and Rust SDKs"
+    (cd formal && "$python" -I test_oracle.py)
     echo "== The claims break under each defect of the owner and client models"
     (cd formal && "$python" -I mutants.py --check README.md)
 fi

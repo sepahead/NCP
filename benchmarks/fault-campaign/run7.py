@@ -27,7 +27,7 @@ sys.path.insert(0, str(HERE / "harness"))
 from zenoh_fault7 import NETWORK  # noqa: E402
 
 # Protocol: its file and the seed of the order of each block. Protocol 9 repeats protocol 7.
-PROTOCOLS = {"7": ("PROTOCOL-7.md", 20261119), "9": ("PROTOCOL-9.md", 20261121)}
+PROTOCOLS = {"7": ("PROTOCOL-7.md", 20261119), "9": ("PROTOCOL-9.md", 20261121), "11": ("PROTOCOL-11.md", 20261214)}
 PROTOCOL, SEED = PROTOCOLS["7"]
 BLOCKS = 3
 OWNERS = ("python", "rust")

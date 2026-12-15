@@ -62,7 +62,7 @@ The owner keeps the number of the last round that closed (0 at the start), the s
    | `requests` | An array (specification, section 5) of dtype `u8` and shape `[n, 32]`, where n is the length of `agents`. Row i is the identity of the request of `agents[i]`, as 32 bytes. |
    | `missing` | The names of the members that rule 4 excluded when round K closed, in member order. |
 
-6. Every response of round K carries the same record.
+6. Every `ok` response of round K carries the same record. If a member's encoded response exceeds its negotiated session bound, the core exchange answers that member with `ended` and `result_too_large` (`executed` = yes) while round K still applied its request; the other members whose responses fit receive `ok` with the record.
 7. When the session of a member ends, the member is no longer bound. A new session can bind it, unless the member is excluded.
 8. If the application fails to apply round K, the owner responds `ended` with `owner_failure` to every request of round K, and rule 1 declines every later request of the round operation.
 9. **Restart.** The owner keeps the state of these rules across sessions, in memory. An owner that restarts starts again: round 0 is the last closed round, no member is excluded or bound, and the history identity is new. A client that sees another history identity in a report knows that the rounds started again.
@@ -78,14 +78,14 @@ The owner MUST be able to accept requests of other sessions while requests of th
 ## 7. Properties and limits
 
 - **Order.** The inputs of round K are its requests in member order. If the application applies them deterministically, the result of round K does not depend on the order in which the requests arrived.
-- **Agreement.** Every agent of round K receives the same record. Identities are SHA-256 digests of exact frames, so the record names exactly the requests that the round applied. With the transcripts of the sessions (specification, section 10), anyone who can verify them can check that the agents received the same record and that each listed request is the one that its agent sent: anyone for frames with digests, and only a holder of the key for authenticated frames (specification, section 13.2).
+- **Agreement.** Every `ok` response of round K carries the same record (a member whose response exceeds its own negotiated session bound receives `ended` with `result_too_large`, and a lost transport frame can prevent delivery). Identities are SHA-256 digests of exact frames, so the record names exactly the requests that the round applied. With the transcripts of the sessions (specification, section 10), anyone who can verify them can check that the agents received the same record and that each listed request is the one that its agent sent: anyone for frames with digests, and only a holder of the key for authenticated frames (specification, section 13.2).
 - **Liveness.** A member that sends nothing delays the other members once, by at most the deadline. From the next round on, no round waits for it.
-- **Timing.** Whether a late request still enters a round depends on time. The records say which requests each round applied, so a run can be replayed from its records, but two runs with different timing can apply different requests.
+- **Timing.** Whether a late request still enters a round depends on wall-clock time. The records say which requests each round applied, so a run can be replayed from its records, but two runs with different timing can apply different requests or exclude different members.
 - **New sessions, no rejoining.** A member whose session ends can continue in a new session, if it sends its next request before the round closes without it. An excluded member cannot take part again while the owner runs.
-- **Size.** The record grows with the number of members: 32 bytes and the name for each applied request. The session bound (specification, section 7.1) must hold it.
+- **Size.** The record grows linearly per response with the number of members (32 bytes plus the member name per applied request), giving quadratic total identity bandwidth (`32 * n^2` bytes per round across `n` members). Every member's negotiated session bound (specification, section 7.1) must hold both its application result and the round record.
 - **No recovery yet.** A member whose response was lost learns from a new session the last round that closed, not whether its request was applied, and it does not get its result. The rounds stop for ever after a failed step. Members bind by the first claim, under one key. These are the design work of a later revision, before a consumer depends on the profile.
 - **Time limits.** A request waits in the owner until its round closes. A client's time limit for a request of the round operation MUST exceed the deadline and the time of a step; otherwise it ends a session whose request is still in the round.
-- **Evidence.** The Python SDK tests this profile (`python/tests/test_rounds.py`). It is neither model checked nor proved.
+- **Evidence.** The Python SDK tests this profile (`python/tests/test_rounds.py`), and `model/rounds.py` exhaustively model-checks its state machine and invariants. It is not yet proved in Lean or exercised by an external consumer.
 
 ## 8. Example
 

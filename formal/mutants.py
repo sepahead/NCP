@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Measure the strength of the NCP 2 claims by mutating the owner model.
+"""Measure proof sensitivity to isolated core and profile model changes.
 
-Each mutant changes one rule of the owner model (NCP2/Model.lean) or of the client model
-(NCP2/ClientModel.lean) in a temporary copy of formal/. Both files hold only definitions. The
-mutated model must still compile, so that a failure comes from a proof and not from a broken edit,
-and the build of Audit.lean, which proves every claim of Statements.lean, must then fail.
+Each mutation edits a definitions-only module in a separate temporary copy. It must compile
+without warnings. The build of Audit.lean must then fail in a proof.
 
 A failed build does not say which claims lost their proofs: once a module fails, Lake does not
 build the modules that import it. The script therefore replaces each failing proof with `sorry` and
@@ -12,10 +10,8 @@ builds again, until the build succeeds, and then reads the axioms of every claim
 proof now uses `sorryAx` is a claim whose proof the mutant broke, and the claim that the mutant
 targets must be among them.
 
-The last mutant declines every call. Every other claim must still prove for it, with the standard
-axioms only, and exactly the two claims that need an executed call must lose their proofs: the
-progress claim, and the example in which `seq_stale` answers a request that executed. So the
-safety claims alone allow an owner that executes nothing, and the progress claim rules it out.
+The all-declines control must break exactly NEEDS_EXECUTION. Even a failed proof need not
+mean that the statement is false. A shared lemma may have failed.
 
 `--table` prints, after the run, a Markdown table of which claims each defect breaks.
 `--check README.md` also requires that table to appear in the README between the markers
@@ -29,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 FORMAL = Path(__file__).resolve().parent
@@ -37,7 +34,7 @@ FORMAL = Path(__file__).resolve().parent
 MUTANTS = (
     ("skips_ack_check", "Model",
      "      if keptId ≠ some ack then (o, reject H r .ackMismatch)",
-     "      if False then (o, reject H r .ackMismatch)",
+     "      if keptId.isSome ≠ (some ack).isSome then (o, reject H r .ackMismatch)",
      "Acknowledged"),
     ("accepts_gaps", "Model",
      "  else if r.seq > o.high + 1 then (o, reject H r .seqGap)",
@@ -66,7 +63,7 @@ MUTANTS = (
      "NothingAfterStop"),
     ("constant_nonce", "Model",
      "        let p := reply H r .ok none (.opened bd b.nonce)",
-     "        let p := reply H r .ok none (.opened bd 0)",
+     "        let _ := b.nonce\n        let p := reply H r .ok none (.opened bd 0)",
      "OpeningsDisjoint"),
     ("declines_every_call", "Model",
      "    else if b.valid = false then\n",
@@ -77,13 +74,154 @@ MUTANTS = (
      "          if True then",
      "RejectedOnlyForOpen"),
     ("timeout_continues", "ClientModel",
-     "    | some r => { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, none)] }",
-     "    | some r => { c with pending := none, ended := false, verdicts := c.verdicts ++ [(r, .unknown, none)] }",
+     "        { c with sends := c.sends + 1 }\n      else { c with pending := none, ended := true,",
+     "        { c with sends := c.sends + 1 }\n      else { c with pending := none, ended := false,",
      "UnknownIsLast"),
     ("rejected_call_not_run", "ClientModel",
      "            { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, some p)] }",
      "            { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .notRun, some p)] }",
      "ClientTruthfulAcrossRestarts"),
+    ("stopped_opens", "Model",
+     "if o.stopped then (o, reject H r .refused)",
+     "if False then (o, reject H r .refused)",
+     "StoppedBeforeOpen"),
+    ("stale_erases_log", "Model",
+     "(o, reject H r .seqStale)",
+     "({ o with log := [] }, reject H r .seqStale)",
+     "HistoryPrefix"),
+    ("wrong_call_value", "Model",
+     "reply H r .ok none (.result v)",
+     "reply H r .ok none (.result (v + 1))",
+     "ClosedLoopProgress"),
+    ("wrong_rejection_id", "Model",
+     "| .refused => (o, reject H r .refused)",
+     "| .refused => (o, { reject H r .refused with request := 0 })",
+     "RejectedOpenEvidence"),
+    ("overwrites_pending", "ClientModel",
+     "if c.ended ∨ c.pending.isSome then c",
+     "if c.ended then c",
+     "ClientGuards"),
+    ("ignores_request_id", "ClientModel",
+     "p.seq = r.seq ∧ p.request = H (.req r)",
+     "p.seq = r.seq",
+     "ClientGuards"),
+    ("malformed_open_ok", "ClientModel",
+     "| .opened _ _ => true",
+     "| .opened _ _ | .empty => true",
+     "ClientReplies"),
+    ("changes_client_body", "ClientModel",
+     "[(r, .ran, some p)]",
+     "[(r, .ran, some { p with body := .empty })]",
+     "ClientReceipts"),
+    ("decline_keeps_old_ack", "ClientModel",
+     "| .declined => { c with pending := none, seq := r.seq, ack := some (H (.resp p)),",
+     "| .declined => { c with pending := none, seq := r.seq, ack := c.ack,",
+     "ClosedLoopProgress"),
+    ("close_continues", "ClientModel",
+     "ended := decide (r.op = .close)",
+     "ended := false",
+     "ClosedLoopProgress"),
+    ("failure_as_ran", "ClientModel",
+     "| .ended, some .resultTooLarge => .ran",
+     "| .ended, some .resultTooLarge | .ended, some .ownerFailure => .ran",
+     "TerminalCalls"),
+    ("oversize_as_unknown", "ClientModel",
+     "| .ended, some .resultTooLarge => .ran",
+     "| .ended, some .resultTooLarge => .unknown",
+     "TerminalCalls"),
+    ("scan_skips_ack", "Transcript",
+     "r.ack = some (H (.resp y.response)) ∧ ",
+     "",
+     "TranscriptCommitment"),
+    ("scan_skips_request", "Transcript",
+     " ∧ p.request = H (.req r)",
+     "",
+     "TranscriptSound"),
+    ("scan_splices_sessions", "Transcript",
+     "r.session = y.request.session ∧ ",
+     "",
+     "TranscriptSound"),
+    ("scan_after_end", "Transcript",
+     "¬ Ends y ∧ ",
+     "",
+     "TranscriptSound"),
+    ("scan_bad_open", "Transcript",
+     "r.seq = 0 ∧ admittedBody bd x",
+     "r.seq = 0",
+     "TranscriptSound"),
+    ("scan_bad_outcome", "Transcript",
+     "¬ Ends y ∧ admittedBody bd x",
+     "¬ Ends y",
+     "TranscriptSound"),
+    ("scan_loses_declines", "Transcript",
+     "¬ Ends y ∧ admittedBody bd x",
+     "¬ Ends y ∧ p.outcome ≠ .declined ∧ admittedBody bd x",
+     "TranscriptComplete"),
+    ("failure_not_started", "Model",
+     "def Executed (x : Exchange) : Prop := x.response.outcome ≠ .declined",
+     "def Executed (x : Exchange) : Prop := x.response.outcome ≠ .declined ∧ "
+     "x.response.code ≠ some .ownerFailure",
+     "ExecutionOutcomes"),
+    ("notice_skips_kept", "ClientModel",
+     "n.kept.isSome ∧ n.kept = r.ack",
+     "n.kept.isSome",
+     "NamelessReplaySafe"),
+    ("notice_skips_session", "ClientModel",
+     "n.session = some r.session",
+     "n.session.isSome",
+     "NamelessReplaySafe"),
+    ("notice_on_lossy", "ClientModel",
+     "if c.binding.lossy then c -- nameless on Zenoh",
+     "if False then c -- nameless on Zenoh",
+     "NamelessReplaySafe"),
+    ("retry_changes_frame", "ClientModel",
+     "{ c with sends := c.sends + 1 }",
+     "{ c with sends := c.sends + 1, pending := some { r with body := r.body + 1 } }",
+     "RetryIdentical"),
+    ("retry_off_by_one", "ClientModel",
+     "c.sends ≤ c.binding.retries",
+     "c.sends < c.binding.retries",
+     "RetryIdentical"),
+    ("open_takes_holder", "Lockstep",
+     "live := o :: w.live, nextNonce",
+     "holder := some o.nonce, live := o :: w.live, nextNonce",
+     "LockstepOpenReadOnly"),
+    ("judge_ignores_history", "Lockstep",
+     "taken.history = known.history ∧ ",
+     "",
+     "LockstepJudgeTruthful"),
+    ("restore_reuses_history", "Lockstep",
+     "keepHistory && p.count == w.starts.length",
+     "keepHistory",
+     "LockstepJudgeTruthful"),
+    ("take_ignores_term", "Lockstep",
+     "term = w.term ∧ room",
+     "(let _ := term; True) ∧ room",
+     "LockstepTermMonotonic"),
+    ("step_ignores_holder", "Lockstep",
+     "w.holder = some o.nonce ∧ room",
+     "room",
+     "LockstepStepGuard"),
+    ("rounds_ignore_exclusion", "Rounds",
+     "q.agent ∈ s.active ∧ compatible",
+     "compatible",
+     "RoundsExclusionPermanent"),
+    ("rounds_arrival_order", "Rounds",
+     "s.active.filter fun m => (s.slots m).isSome",
+     "s.arrivals",
+     "RoundsDeterministicOrder"),
+    ("rounds_after_failure", "Rounds",
+     "!s.expired ∧ !s.failed ∧",
+     "!s.expired ∧",
+     "RoundsFailureFinal"),
+    ("rounds_skip_barrier", "Rounds",
+     "s.waiting.isEmpty &&",
+     "true &&",
+     "RoundsBarrier"),
+    ("rounds_drop_ids", "Rounds",
+     "(inputs s).map Prod.snd, missing s",
+     "[], missing s",
+     "RoundsRecordAgreement"),
 )
 # Column headings of the published table, in the order of MUTANTS.
 LABELS = {
@@ -99,17 +237,61 @@ LABELS = {
     "rejected_call_continues": "client goes on after rejection",
     "timeout_continues": "client goes on after time limit",
     "rejected_call_not_run": "client trusts rejected call",
+    "stopped_opens": "opens after stop",
+    "stale_erases_log": "stale clears log",
+    "wrong_call_value": "wrong value",
+    "wrong_rejection_id": "wrong rejection ID",
+    "overwrites_pending": "overwrites pending",
+    "ignores_request_id": "ignores request ID",
+    "malformed_open_ok": "empty open accepted",
+    "changes_client_body": "client drops body",
+    "decline_keeps_old_ack": "old ack after decline",
+    "close_continues": "continues after close",
+    "failure_as_ran": "failure means ran",
+    "oversize_as_unknown": "oversize unknown",
+    "scan_skips_ack": "scan skips ack",
+    "scan_skips_request": "scan skips request ID",
+    "scan_splices_sessions": "scan mixes sessions",
+    "scan_after_end": "scan after end",
+    "scan_bad_open": "scan accepts failed open",
+    "scan_bad_outcome": "scan accepts rejection",
+    "scan_loses_declines": "scan drops decline",
+    "failure_not_started": "failure excluded",
+    "notice_skips_kept": "trusts wrong kept",
+    "notice_skips_session": "trusts wrong session",
+    "notice_on_lossy": "trusts lossy notice",
+    "retry_changes_frame": "retry changes body",
+    "retry_off_by_one": "retry off by one",
+    "open_takes_holder": "open takes holder",
+    "judge_ignores_history": "judge skips history",
+    "restore_reuses_history": "restore reuses history",
+    "take_ignores_term": "take skips term",
+    "step_ignores_holder": "step skips holder",
+    "rounds_ignore_exclusion": "excluded member enters",
+    "rounds_arrival_order": "arrival order",
+    "rounds_after_failure": "reserve after failure",
+    "rounds_skip_barrier": "skips reservations",
+    "rounds_drop_ids": "drops identities",
 }
 TABLE_BEGIN = "<!-- mutant-table:begin -->"
 TABLE_END = "<!-- mutant-table:end -->"
-EXECUTES_NOTHING = "declines_every_call"
-# The claims that need an executed call: for an owner that executes nothing, exactly these fail.
-NEEDS_EXECUTION = {"FaultFreeProgress", "StaleMayHaveExecuted"}
+DECLINES_ALL = "declines_every_call"
+# Calls that should succeed or end, and the explicit stale example, require more than admission.
+NEEDS_EXECUTION = {"FaultFreeProgress", "ClosedLoopProgress", "TerminalCalls", "StaleMayHaveExecuted"}
+EXTRA_TARGETS = {
+    "changes_client_body": {"ClientTruthful", "ClientTruthfulAcrossRestarts"},
+    "wrong_call_value": {"FaultFreeProgress"},
+    "scan_skips_ack": {"TranscriptSound"},
+    "decline_keeps_old_ack": {"ClientReplies"},
+    "close_continues": {"ClientReplies"},
+    "failure_as_ran": {"ClientReplies", "ExecutionOutcomes"},
+    "stopped_opens": {"NothingAfterStop"},
+}
 STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 ERROR_LINE = re.compile(r"error: ([A-Za-z0-9_./]+\.lean):(\d+):\d+")
 DECLARATION = re.compile(r"^(?:private )?theorem ([A-Za-z0-9_.']+)")
-CLAIM = re.compile(r"^def ([A-Z][A-Za-z0-9]*) : Prop", re.MULTILINE)
+CLAIM = re.compile(r"^def ([A-Z][A-Za-z]*) : Prop :=$", re.MULTILINE)
 AXIOMS = re.compile(
     r"^'NCP2\.Audit\.([A-Za-z0-9_]+)' (?:depends on axioms: \[(.*)\]|does not depend on any axioms)",
     re.MULTILINE)
@@ -172,8 +354,11 @@ def claim_axioms(work: Path) -> dict[str, set[str]] | None:
     audit = run(["lake", "env", "lean", "Audit.lean"], work)
     if audit.returncode != 0:
         return None
+    reports = AXIOMS.findall(audit.stdout)
+    if len(reports) != len({name for name, _ in reports}):
+        return None
     return {name: {axiom.strip() for axiom in (axioms or "").split(",") if axiom.strip()}
-            for name, axioms in AXIOMS.findall(audit.stdout)}
+            for name, axioms in reports}
 
 
 def table(claims: list[str], lost_by_mutant: dict[str, list[str]]) -> str:
@@ -185,6 +370,59 @@ def table(claims: list[str], lost_by_mutant: dict[str, list[str]]) -> str:
         marks = ["x" if claim in lost_by_mutant[name] else "" for name in names]
         lines.append(f"| `{claim}` | " + " | ".join(marks) + " |")
     return "\n".join(lines) + "\n"
+
+
+def experiment(temporary: str, claims: list[str], mutant: tuple[str, ...]) -> list[str] | None:
+    name, module, old, new, target = mutant
+    model = (FORMAL / "NCP2" / f"{module}.lean").read_text(encoding="utf-8")
+    if model.count(old) != 1:
+        print(f"mutant {name:28} anchor not found exactly once", file=sys.stderr)
+        return None
+    work = Path(temporary) / name
+    shutil.copytree(FORMAL, work, ignore=shutil.ignore_patterns("mutants.py", "__pycache__"))
+    (work / "NCP2" / f"{module}.lean").write_text(model.replace(old, new, 1), encoding="utf-8")
+    compiled = run(["lake", "build", "--wfail", f"NCP2.{module}"], work)
+    if compiled.returncode != 0:
+        print(f"mutant {name:28} model build failed\n{compiled.stdout}{compiled.stderr}", file=sys.stderr)
+        return None
+    audit = run(["lake", "build", "Audit"], work)
+    if audit.returncode == 0:
+        print(f"mutant {name:28} SURVIVED: every claim still proves", file=sys.stderr)
+        return None
+    if not broken_declarations(work, audit.stdout + audit.stderr):
+        print(f"mutant {name:28} failed without a proof error", file=sys.stderr)
+        return None
+    # Lake stops at the first failing module, so the failing proofs appear a layer at a time.
+    broken: list[tuple[str, str]] = []
+    while audit.returncode != 0:
+        fresh = [item for item in broken_declarations(work, audit.stdout + audit.stderr)
+                 if item not in broken]
+        if not fresh or not all(stub(work, path, theorem) for path, theorem in fresh):
+            break
+        broken += fresh
+        audit = run(["lake", "build", "Audit"], work)
+    names = ", ".join(f"{path}:{theorem}" for path, theorem in broken)
+    if audit.returncode != 0:
+        print(f"mutant {name:28} could not replace every failing proof ({names})",
+              file=sys.stderr)
+        return None
+    axioms = claim_axioms(work)
+    if axioms is None or set(axioms) != {claim[0].lower() + claim[1:] for claim in claims}:
+        print(f"mutant {name:28} proofs still fail after the broken ones were replaced",
+              file=sys.stderr)
+        return None
+    lost = [claim for claim in claims if "sorryAx" in axioms[claim[0].lower() + claim[1:]]]
+    kept = [claim for claim in claims if claim not in lost]
+    nonstandard = [claim for claim in kept
+                   if not axioms[claim[0].lower() + claim[1:]] <= STANDARD_AXIOMS]
+    required = {target} | EXTRA_TARGETS.get(name, set())
+    if not required.issubset(lost):
+        print(f"mutant {name:28} missed {sorted(required.difference(lost))} ({names})", file=sys.stderr)
+        return None
+    if nonstandard or (name == DECLINES_ALL and set(lost) != NEEDS_EXECUTION):
+        print(f"mutant {name:28} unexpected losses or axioms: {lost}, {nonstandard}", file=sys.stderr)
+        return None
+    return lost
 
 
 def main() -> int:
@@ -201,67 +439,16 @@ def main() -> int:
     lost_by_mutant: dict[str, list[str]] = {}
     failures = 0
     with tempfile.TemporaryDirectory(prefix="ncp2-mutants-") as temporary:
-        for name, module, old, new, target in MUTANTS:
-            model = (FORMAL / "NCP2" / f"{module}.lean").read_text(encoding="utf-8")
-            if model.count(old) != 1:
-                print(f"mutant {name:28} anchor not found exactly once", file=sys.stderr)
-                return 2
-            work = Path(temporary) / name
-            shutil.copytree(FORMAL, work, ignore=shutil.ignore_patterns("mutants.py", "__pycache__"))
-            (work / "NCP2" / f"{module}.lean").write_text(model.replace(old, new, 1), encoding="utf-8")
-            if run(["lake", "build", f"NCP2.{module}"], work).returncode != 0:
-                print(f"mutant {name:28} broke the model itself (not a valid mutant)", file=sys.stderr)
-                failures += 1
-                continue
-            audit = run(["lake", "build", "Audit"], work)
-            if audit.returncode == 0:
-                print(f"mutant {name:28} SURVIVED: every claim still proves", file=sys.stderr)
-                failures += 1
-                continue
-            if not broken_declarations(work, audit.stdout + audit.stderr):
-                print(f"mutant {name:28} failed without a proof error", file=sys.stderr)
-                failures += 1
-                continue
-            # Lake stops at the first failing module, so the failing proofs appear a layer at a time.
-            broken: list[tuple[str, str]] = []
-            while audit.returncode != 0:
-                fresh = [item for item in broken_declarations(work, audit.stdout + audit.stderr)
-                         if item not in broken]
-                if not fresh or not all(stub(work, path, theorem) for path, theorem in fresh):
-                    break
-                broken += fresh
-                audit = run(["lake", "build", "Audit"], work)
-            names = ", ".join(f"{path}:{theorem}" for path, theorem in broken)
-            if audit.returncode != 0:
-                print(f"mutant {name:28} could not replace every failing proof ({names})",
-                      file=sys.stderr)
-                failures += 1
-                continue
-            axioms = claim_axioms(work)
-            if axioms is None or any(claim[0].lower() + claim[1:] not in axioms for claim in claims):
-                print(f"mutant {name:28} proofs still fail after the broken ones were replaced",
-                      file=sys.stderr)
-                failures += 1
-                continue
-            lost = [claim for claim in claims if "sorryAx" in axioms[claim[0].lower() + claim[1:]]]
-            lost_by_mutant[name] = lost
-            kept = [claim for claim in claims if claim not in lost]
-            nonstandard = [claim for claim in kept
-                           if not axioms[claim[0].lower() + claim[1:]] <= STANDARD_AXIOMS]
-            if target not in lost:
-                print(f"mutant {name:28} did not break the proof of {target} ({names})",
-                      file=sys.stderr)
-                failures += 1
-            elif name == EXECUTES_NOTHING and (set(lost) != NEEDS_EXECUTION or nonstandard):
-                print(f"mutant {name:28} broke more than the claims that need execution: "
-                      f"{', '.join(lost)}", file=sys.stderr)
-                failures += 1
-            elif name == EXECUTES_NOTHING:
-                print(f"mutant {name:28} caught: only {' and '.join(lost)} lose their proofs; "
-                      f"the other {len(kept)} claims still prove ({names})")
-            else:
-                print(f"mutant {name:28} caught: {target} and {len(lost) - 1} other claims lose "
-                      f"their proofs ({names})")
+        # Distinct directories isolate the Lake builds. Report results in declaration order.
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            jobs = [pool.submit(experiment, temporary, claims, mutant) for mutant in MUTANTS]
+            for (name, _, _, _, target), job in zip(MUTANTS, jobs):
+                lost = job.result()
+                if lost is None:
+                    failures += 1
+                    continue
+                lost_by_mutant[name] = lost
+                print(f"mutant {name:28} caught: {target} ({len(lost)} proofs affected)", flush=True)
     if failures:
         print(f"{failures} mutant(s) were not caught", file=sys.stderr)
         return 1

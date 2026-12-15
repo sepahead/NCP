@@ -121,11 +121,18 @@ def frame_of(event: Req, ack: str | None) -> bytes:
     if event.op == "open":
         body: dict = {"application": "model", "contract": CONTRACT.identity, "bound": F.HANDSHAKE_BOUND}
         if event.verdict == "body_invalid":
-            del body["bound"]
+            if event.bad == 1:
+                body["run"] = None
+            elif event.bad == 2:
+                body["bound"] = 1.0
+            elif event.bad == 3:
+                body["features"] = None
+            else:
+                del body["bound"]
         elif event.verdict == "contract_mismatch":
             body["contract"] = OTHER_CONTRACT
         elif event.verdict == "bound_unacceptable":
-            body["bound"] = 1000
+            body["bound"] = (1000, -1, 0, F.MAX_BOUND + 1)[event.bad % 4]
         elif event.verdict == "refused":
             body["run"] = "refuse"
     else:
@@ -341,7 +348,8 @@ def generate(rng: random.Random, length: int, stops: bool) -> list[tuple]:
                 event = Req(rng.randint(1, 3), "step", "last")  # session_expired
             else:
                 verdict = "accept" if rng.random() < 0.75 else rng.choice(OPEN_VERDICTS[1:])
-                event = Req(0, "open", None, verdict=verdict)
+                bad = rng.randrange(4) if verdict in ("body_invalid", "bound_unacceptable") else 0
+                event = Req(0, "open", None, bad=bad, verdict=verdict)
                 opened = verdict == "accept"
                 seq = 1 if opened else 0
         else:

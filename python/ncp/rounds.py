@@ -317,7 +317,7 @@ class RoundRecord:
     missing: tuple[str, ...]
 
     @classmethod
-    def of(cls, result: Result, agent: str) -> RoundRecord:
+    def of(cls, result: Result, agent: str, *, expected_round: int | None = None) -> RoundRecord:
         """Read the record of a round response, and check that it lists the request that
         `result` answers as the request of `agent`. Raise ProtocolError otherwise."""
         record = result.body.get(RECORD) if type(result.body) is dict else None
@@ -326,10 +326,15 @@ class RoundRecord:
         number, agents, requests, missing = record["round"], record["agents"], record["requests"], record["missing"]
         if (
             type(number) is not int
+            or number < 1
+            or (expected_round is not None and number != expected_round)
             or type(agents) is not list
-            or not all(type(name) is str for name in agents)
+            or not all(type(name) is str and 1 <= len(name) <= MAX_NAME for name in agents)
+            or len(set(agents)) != len(agents)
             or type(missing) is not list
-            or not all(type(name) is str for name in missing)
+            or not all(type(name) is str and 1 <= len(name) <= MAX_NAME for name in missing)
+            or len(set(missing)) != len(missing)
+            or set(agents) & set(missing)
             or not isinstance(requests, F.Array)
             or requests.dtype != "u8"
             or tuple(requests.shape) != (len(agents), 32)

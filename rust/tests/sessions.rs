@@ -1278,8 +1278,16 @@ fn unknown_codes_are_handled_by_outcome() {
             self.inbox.pop_front().ok_or(ChannelError::Timeout)
         }
     }
-    let open =
-        json!({"bound": HANDSHAKE_BOUND, "nonce": "0".repeat(32), "features": {}, "later": [1]});
+    let c = contract();
+    let open = json!({
+        "bound": HANDSHAKE_BOUND,
+        "application": c.application(),
+        "contract": c.identity(),
+        "implementation": "ncp-test/2",
+        "nonce": "0".repeat(32),
+        "features": {},
+        "later": [1]
+    });
     let scripted = |replies: Vec<(&'static str, Option<&'static str>, Value)>| {
         Client::new(
             Scripted {
@@ -3269,4 +3277,154 @@ fn server_releases_session_slot_if_handler_panics() {
     assert_eq!(reply.message["body"], json!({"ok": 1}));
     second.close().expect("close");
     server.stop(Duration::from_secs(1));
+}
+
+#[test]
+fn boxed_and_borrowed_channels_enable_runtime_selection_and_heterogeneous_call_all() {
+    let (c1, mut o1) = ncp::channel_pair(8);
+    let (c2, mut o2) = ncp::channel_pair(8);
+    let dir = std::env::temp_dir().join(format!("ncp-mod-rs-{}", ncp::random_nonce()));
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let tap_path = dir.join("tapped.ncp");
+    let tap = Arc::new(ncp::Tap::create(&tap_path).expect("tap"));
+
+    let t1 = std::thread::spawn(move || {
+        let mut owner = Owner::new(
+            contract(),
+            Echo {
+                executed: Arc::default(),
+            },
+        )
+        .with_observer(quiet());
+        ncp::serve_channel(&mut owner, &mut o1, None).expect("serve 1")
+    });
+    let t2 = std::thread::spawn(move || {
+        let mut owner = Owner::new(
+            contract(),
+            Echo {
+                executed: Arc::default(),
+            },
+        )
+        .with_observer(quiet());
+        ncp::serve_channel(&mut owner, &mut o2, None).expect("serve 2")
+    });
+
+    // Borrowed `&mut C` works directly as a Channel.
+    let (mut c3, mut o3) = ncp::channel_pair(4);
+    let t3 = std::thread::spawn(move || {
+        let mut owner = Owner::new(
+            contract(),
+            Echo {
+                executed: Arc::default(),
+            },
+        )
+        .with_observer(quiet());
+        ncp::serve_channel(&mut owner, &mut o3, None).expect("serve 3")
+    });
+    {
+        let mut borrowed = Client::new(&mut c3, &contract());
+        borrowed.open().expect("open borrowed");
+        let r = borrowed
+            .call("echo", json!({"b": 3}), &[])
+            .expect("call borrowed");
+        assert_eq!(r.message["body"], json!({"b": 3}));
+        borrowed.close().expect("close borrowed");
+    }
+    assert_eq!(t3.join().expect("join 3"), "closed");
+
+    // Box<dyn Channel + Send> enables heterogeneous call_all across MemoryChannel + TappedChannel.
+    let ch1: Box<dyn ncp::Channel + Send> = Box::new(c1);
+    let ch2: Box<dyn ncp::Channel + Send> = Box::new(ncp::TappedChannel::new(c2, tap.clone()));
+    let mut clients = vec![Client::new(ch1, &contract()), Client::new(ch2, &contract())];
+    for cl in &mut clients {
+        cl.open().expect("open");
+    }
+    let replies = ncp::call_all(&mut clients, "echo", vec![json!({"n": 1}), json!({"n": 2})]);
+    assert_eq!(
+        replies[0].as_ref().expect("r0").message["body"],
+        json!({"n": 1})
+    );
+    assert_eq!(
+        replies[1].as_ref().expect("r1").message["body"],
+        json!({"n": 2})
+    );
+    for cl in &mut clients {
+        cl.close().expect("close");
+    }
+    assert_eq!(t1.join().expect("join 1"), "closed");
+    assert_eq!(t2.join().expect("join 2"), "closed");
+    tap.close().expect("tap close");
+    let report = ncp::transcript::verify(&tap_path, None).expect("verify");
+    assert!(report.ok(), "{:?}", report.problems);
+    assert_eq!(report.sessions.len(), 1);
+    assert!(report.sessions[0].complete);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn memory_channel_enforces_bound_local_false_closed_tap_and_lossy_deadline() {
+    use ncp::Channel;
+    let (mut c, mut o) = ncp::channel_pair(1);
+    assert!(!c.local());
+    let big = frame::encode(&json!({"a": "x".repeat(500)}), &[]).expect("encode");
+    c.send(&big).expect("send");
+    assert!(matches!(o.receive(64), Err(ncp::ChannelError::BadFrame(_))));
+    // Full queue wakes blocked sender on close without deadlock.
+    c.send(&big).expect("fill");
+    let sender = std::thread::spawn(move || c.send(&big));
+    std::thread::sleep(Duration::from_millis(20));
+    o.close();
+    assert!(sender.join().expect("join").is_err());
+
+    // Closed Tap fails closed cleanly before sending any bytes.
+    let dir = std::env::temp_dir().join(format!("ncp-tap-closed-{}", ncp::random_nonce()));
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let tap = Arc::new(ncp::Tap::create(dir.join("closed.ncp")).expect("tap"));
+    tap.close().expect("close tap");
+    let (c2, o2) = ncp::channel_pair(4);
+    let o2 = o2.with_timeout(Some(Duration::from_millis(20)));
+    let mut cl = Client::new(ncp::TappedChannel::new(c2, tap), &contract());
+    let err = cl.open().expect_err("closed tap must fail");
+    assert_eq!(err.code(), Some("local.closed"));
+    assert!(cl.ended());
+    let mut o2 = o2;
+    assert!(matches!(
+        o2.receive(HANDSHAKE_BOUND),
+        Err(ncp::ChannelError::Timeout)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // Lossy MemoryChannel enforces monotonic per-attempt deadline even under ignored frames.
+    let (c3, mut o3) = ncp::channel_pair(16);
+    let c3 = c3
+        .with_lossy(true)
+        .with_timeout(Some(Duration::from_millis(60)));
+    let junk = frame::encode(
+        &json!({
+            "ncp": ncp::PROTOCOL,
+            "session": "00000000-0000-4000-8000-000000000000",
+            "seq": 99,
+            "request": "0".repeat(64),
+            "outcome": "ok",
+            "body": {}
+        }),
+        &[],
+    )
+    .expect("junk");
+    let flood = std::thread::spawn(move || {
+        for _ in 0..10 {
+            if o3.send(&junk).is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    });
+    let mut cl3 = Client::new(c3, &contract()).with_retries(1);
+    let start = std::time::Instant::now();
+    let err3 = cl3.open().expect_err("must time out despite junk frames");
+    assert_eq!(err3.code(), Some("local.timeout"));
+    assert_eq!(err3.executed(), Executed::Unknown);
+    assert!(start.elapsed() < Duration::from_millis(500));
+    drop(cl3);
+    flood.join().expect("flood join");
 }

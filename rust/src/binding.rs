@@ -6,12 +6,12 @@ use crate::frame::{self, FrameError, HANDSHAKE_BOUND, HEADER_BYTES};
 use crate::messages::{bad_frame_response, shutdown_response};
 use crate::owner::{refuse, Handler, Owner, OwnerConfig};
 use crate::transcript::{Tap, RECEIVED, SENT};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -946,4 +946,348 @@ where
         address: local.to_string(),
         path: None,
     })
+}
+
+/// Wrap any [`Channel`] to record every sent and received frame on a [`Tap`] (section 10.2).
+///
+/// Outgoing frames (including retries) are recorded before transmission; incoming frames are
+/// recorded before returning them to the caller. Do not wrap a channel that already owns a `Tap`.
+pub struct TappedChannel<C> {
+    inner: C,
+    tap: Arc<Tap>,
+}
+
+impl<C: std::fmt::Debug> std::fmt::Debug for TappedChannel<C> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TappedChannel")
+            .field("inner", &self.inner)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<C> TappedChannel<C> {
+    /// Wrap `inner` so every transmitted and received frame is recorded on `tap`.
+    pub fn new(inner: C, tap: Arc<Tap>) -> TappedChannel<C> {
+        TappedChannel { inner, tap }
+    }
+
+    /// Borrow the underlying channel.
+    pub fn inner(&self) -> &C {
+        &self.inner
+    }
+
+    /// Mutably borrow the underlying channel.
+    pub fn inner_mut(&mut self) -> &mut C {
+        &mut self.inner
+    }
+
+    /// Consume the decorator and return the underlying channel.
+    pub fn into_inner(self) -> C {
+        self.inner
+    }
+
+    /// Borrow the attached transcript tap.
+    pub fn tap(&self) -> &Arc<Tap> {
+        &self.tap
+    }
+}
+
+impl<C: Channel> Channel for TappedChannel<C> {
+    fn lossy(&self) -> bool {
+        self.inner.lossy()
+    }
+
+    fn local(&self) -> bool {
+        self.inner.local()
+    }
+
+    fn send(&mut self, frame: &[u8]) -> io::Result<()> {
+        self.tap.record(SENT, frame)?;
+        self.inner.send(frame)
+    }
+
+    fn receive(&mut self, bound: usize) -> Result<Vec<u8>, ChannelError> {
+        let frame = self.inner.receive(bound)?;
+        self.tap
+            .record(RECEIVED, &frame)
+            .map_err(ChannelError::Closed)?;
+        Ok(frame)
+    }
+
+    fn close(&mut self) {
+        self.inner.close();
+    }
+}
+
+#[derive(Debug)]
+struct HalfQueueState {
+    items: VecDeque<Vec<u8>>,
+    closed: bool,
+}
+
+#[derive(Debug)]
+struct HalfQueue {
+    capacity: usize,
+    state: Mutex<HalfQueueState>,
+    cond: Condvar,
+}
+
+impl HalfQueue {
+    fn new(capacity: usize) -> Arc<HalfQueue> {
+        Arc::new(HalfQueue {
+            capacity,
+            state: Mutex::new(HalfQueueState {
+                items: VecDeque::with_capacity(capacity.min(64)),
+                closed: false,
+            }),
+            cond: Condvar::new(),
+        })
+    }
+
+    fn push(&self, frame: Vec<u8>) -> io::Result<()> {
+        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        while guard.items.len() >= self.capacity && !guard.closed {
+            guard = self.cond.wait(guard).unwrap_or_else(|e| e.into_inner());
+        }
+        if guard.closed {
+            return Err(io::Error::new(io::ErrorKind::BrokenPipe, "channel closed"));
+        }
+        guard.items.push_back(frame);
+        self.cond.notify_all();
+        Ok(())
+    }
+
+    fn pop(&self, deadline: Option<Instant>) -> Result<Vec<u8>, ChannelError> {
+        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        while guard.items.is_empty() && !guard.closed {
+            if let Some(limit) = deadline {
+                let now = Instant::now();
+                if now >= limit {
+                    return Err(ChannelError::Timeout);
+                }
+                let (next, wait) = self
+                    .cond
+                    .wait_timeout(guard, limit.saturating_duration_since(now))
+                    .unwrap_or_else(|e| e.into_inner());
+                guard = next;
+                if wait.timed_out() && guard.items.is_empty() && !guard.closed {
+                    return Err(ChannelError::Timeout);
+                }
+            } else {
+                guard = self.cond.wait(guard).unwrap_or_else(|e| e.into_inner());
+            }
+        }
+        if let Some(frame) = guard.items.pop_front() {
+            self.cond.notify_all();
+            return Ok(frame);
+        }
+        Err(ChannelError::Closed(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "channel closed",
+        )))
+    }
+
+    fn close(&self) {
+        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        guard.closed = true;
+        self.cond.notify_all();
+    }
+}
+
+/// Bounded in-process duplex [`Channel`] for testing and modular in-process embedding.
+///
+/// Always reports `local() == false` (section 3, rule 5 restricts turning off digest checks to
+/// pipes and Unix domain sockets) and checks every received frame's header against `bound`.
+#[derive(Debug)]
+pub struct MemoryChannel {
+    outbound: Arc<HalfQueue>,
+    inbound: Arc<HalfQueue>,
+    lossy: bool,
+    timeout: Option<Duration>,
+    attempt_deadline: Option<Instant>,
+}
+
+impl MemoryChannel {
+    /// Set the receive time limit. On a lossy channel, each `send` starts a monotonic per-attempt
+    /// deadline so ignored frames consume the remaining budget rather than resetting it.
+    pub fn with_timeout(mut self, timeout: Option<Duration>) -> MemoryChannel {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Mark the channel as lossy (enabling client retries on timeout and ignoring bad frames).
+    pub fn with_lossy(mut self, lossy: bool) -> MemoryChannel {
+        self.lossy = lossy;
+        self
+    }
+}
+
+impl Drop for MemoryChannel {
+    fn drop(&mut self) {
+        self.outbound.close();
+        self.inbound.close();
+    }
+}
+
+impl Channel for MemoryChannel {
+    fn lossy(&self) -> bool {
+        self.lossy
+    }
+
+    fn local(&self) -> bool {
+        false
+    }
+
+    fn send(&mut self, frame: &[u8]) -> io::Result<()> {
+        if self.lossy {
+            self.attempt_deadline = self.timeout.map(|d| Instant::now() + d);
+        }
+        self.outbound.push(frame.to_vec())
+    }
+
+    fn receive(&mut self, bound: usize) -> Result<Vec<u8>, ChannelError> {
+        let deadline = if self.lossy {
+            self.attempt_deadline
+                .or_else(|| self.timeout.map(|d| Instant::now() + d))
+        } else {
+            self.timeout.map(|d| Instant::now() + d)
+        };
+        let frame = self.inbound.pop(deadline)?;
+        let rest = frame::remaining_length(&frame, bound).map_err(ChannelError::BadFrame)?;
+        if frame.len() != HEADER_BYTES + rest {
+            return Err(ChannelError::BadFrame(FrameError(
+                "frame length does not match header".into(),
+            )));
+        }
+        Ok(frame)
+    }
+
+    fn close(&mut self) {
+        self.outbound.close();
+        self.inbound.close();
+    }
+}
+
+/// Create a connected pair of bounded in-process [`MemoryChannel`] ends `(client, owner)`.
+///
+/// # Panics
+///
+/// Panics if `capacity` is zero.
+pub fn channel_pair(capacity: usize) -> (MemoryChannel, MemoryChannel) {
+    assert!(capacity > 0, "channel capacity must be positive");
+    let c2o = HalfQueue::new(capacity);
+    let o2c = HalfQueue::new(capacity);
+    (
+        MemoryChannel {
+            outbound: c2o.clone(),
+            inbound: o2c.clone(),
+            lossy: false,
+            timeout: None,
+            attempt_deadline: None,
+        },
+        MemoryChannel {
+            outbound: o2c,
+            inbound: c2o,
+            lossy: false,
+            timeout: None,
+            attempt_deadline: None,
+        },
+    )
+}
+
+/// Serve one dedicated single-session [`Channel`] until it ends.
+///
+/// Works over any 1:1 channel (`MemoryChannel`, `TappedChannel`, `StreamChannel`, `Box<dyn Channel>`,
+/// or custom single-session adapters). Multiplexed request/reply bindings (such as Zenoh) should
+/// drive [`Owner::handle`] directly with their own session routing and reply handles.
+pub fn serve_channel<H: Handler, C: Channel>(
+    owner: &mut Owner<H>,
+    channel: &mut C,
+    stop: Option<&AtomicBool>,
+) -> io::Result<&'static str> {
+    let key = owner.key().cloned();
+    let lossy = channel.lossy();
+    let stopped = || stop.is_some_and(|s| s.load(Ordering::Acquire));
+    let result = (|| {
+        if !owner.check_digests() && !channel.local() {
+            return Err(io::Error::other(
+                "the digest comparison can be turned off only on a pipe pair or a Unix domain socket",
+            ));
+        }
+        let mut how = "lost";
+        loop {
+            if stopped() {
+                if lossy {
+                    owner.stop();
+                    how = "shutdown";
+                } else {
+                    let _ = channel.send(&shutdown_response(key.as_ref(), chain(owner)));
+                    return Ok("shutdown");
+                }
+            }
+            let frame_bytes = match channel.receive(owner.bound()) {
+                Ok(bytes) => bytes,
+                Err(ChannelError::Timeout) => {
+                    if stopped() && !lossy {
+                        let _ = channel.send(&shutdown_response(key.as_ref(), chain(owner)));
+                        return Ok("shutdown");
+                    }
+                    continue;
+                }
+                Err(ChannelError::BadFrame(_)) => {
+                    if lossy {
+                        continue;
+                    }
+                    let _ = channel.send(&bad_frame_response(key.as_ref(), chain(owner)));
+                    return Ok("bad_frame");
+                }
+                Err(ChannelError::Closed(error)) => {
+                    if stopped() && !lossy {
+                        let _ = channel.send(&shutdown_response(key.as_ref(), chain(owner)));
+                        return Ok("shutdown");
+                    }
+                    return match error.kind() {
+                        io::ErrorKind::UnexpectedEof
+                        | io::ErrorKind::BrokenPipe
+                        | io::ErrorKind::ConnectionReset => Ok(how),
+                        _ => Err(error),
+                    };
+                }
+            };
+            match owner.handle(frame_bytes) {
+                Ok(response) => {
+                    if owner.closed() {
+                        how = "closed";
+                        owner.finish(how);
+                    } else if owner.ended() {
+                        how = "ended";
+                        owner.finish(how);
+                    }
+                    if let Err(error) = channel.send(&response) {
+                        return if matches!(
+                            error.kind(),
+                            io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
+                        ) {
+                            Ok(how)
+                        } else {
+                            Err(error)
+                        };
+                    }
+                }
+                Err(FrameError(_)) => {
+                    if lossy {
+                        continue;
+                    }
+                    let _ = channel.send(&bad_frame_response(key.as_ref(), chain(owner)));
+                    return Ok("bad_frame");
+                }
+            }
+        }
+    })();
+    channel.close();
+    owner.finish(match &result {
+        Ok(how) => how,
+        Err(_) => "lost",
+    });
+    result
 }

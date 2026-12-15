@@ -47,12 +47,19 @@ DTYPES = {
 }
 _PADDING = tuple(b" " * ((8 - n) % 8) for n in range(8))
 _ZEROS = bytes(8)
+_SHA256 = hashlib.sha256
+_COMPARE_DIGEST = hmac.compare_digest
+_HEADER_PACK = HEADER.pack
+_HEADER_UNPACK = HEADER.unpack_from
 _SURROGATE_ESCAPE = re.compile(r"\\u[dD][89a-fA-F]")  # may also match after an escaped backslash
 # -0 where a JSON value can start: at the start, or after ":", ",", or "[" and JSON whitespace.
 # It can still match inside a string, rarely; the second parse in _parse then decides. It no
 # longer matches a hyphen inside an identifier, such as a UUID group that starts with 0.
 _NEGATIVE_ZERO = re.compile(r"(?:^|[:,\[])[ \t\n\r]*-0(?![.eE0-9])")
+_NEGATIVE_ZERO_PRE = frozenset(":,[ \t\n\r")
 _SURROGATE = re.compile("[\ud800-\udfff]")
+_ARRAY_SPEC_KEYS = frozenset({"dtype", "shape", "att"})
+_JSON_ENCODE_PLAIN = json.JSONEncoder(ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode
 
 
 class FrameError(ValueError):
@@ -154,11 +161,40 @@ def encode(message: dict[str, Any], *, key: bytes | None = None, limit: int | No
     of the frame (section 13.2). With `limit`, a frame longer than `limit` bytes raises TooLarge
     before the frame is built.
     """
-    if type(message) is not dict:
-        raise FrameError("the message is not a dict")
-    if "att" in message:
-        raise FrameError("the encoder sets att")
-    _check_tree(message)
+    return _encode_with_digest(message, key=key, limit=limit)[0]
+
+
+def _encode_with_digest(
+    message: dict[str, Any], *, key: bytes | None = None, limit: int | None = None, check_body_only: bool = False
+) -> tuple[bytes, bytes]:
+    """Encode one message and return `(frame_bytes, digest_bytes)`."""
+    if not check_body_only:
+        if type(message) is not dict:
+            raise FrameError("the message is not a dict")
+        if "att" in message:
+            raise FrameError("the encoder sets att")
+        has_special = _check_tree(message, 1)
+    else:
+        has_special = _check_value(message["body"], 2)
+    if not has_special:
+        try:
+            payload = _JSON_ENCODE_PLAIN(message).encode("utf-8")
+        except (TypeError, ValueError, UnicodeEncodeError, RecursionError) as error:
+            raise FrameError(f"cannot encode the message: {error}") from error
+        padding = _PADDING[(HEADER_BYTES + len(payload)) % 8]
+        json_len = len(payload) + len(padding)
+        if json_len > MAX_JSON:
+            raise TooLarge("the JSON region exceeds 1 MiB; carry bulk data in arrays", json_len, MAX_JSON, json=True)
+        size = OVERHEAD + json_len
+        if limit is not None and size > limit:
+            raise TooLarge(f"a frame of {size} bytes exceeds the limit of {limit}", size, limit)
+        body = _HEADER_PACK(MAGIC, json_len, 0) + payload + padding
+        if key is None:
+            raw_digest = _SHA256(body).digest()
+        else:
+            raw_digest = hmac.digest(check_key(key), body, "sha256")  # type: ignore[arg-type]
+        return body + raw_digest, raw_digest
+
     found: list[Array] = []
 
     def default(value: Any) -> Any:
@@ -195,9 +231,10 @@ def encode(message: dict[str, Any], *, key: bytes | None = None, limit: int | No
             raise
         raise FrameError(f"cannot encode the message: {error}") from error
     padding = _PADDING[(HEADER_BYTES + len(payload)) % 8]
-    if len(payload) + len(padding) > MAX_JSON:
+    json_len = len(payload) + len(padding)
+    if json_len > MAX_JSON:
         raise TooLarge(
-            "the JSON region exceeds 1 MiB; carry bulk data in arrays", len(payload) + len(padding), MAX_JSON, json=True
+            "the JSON region exceeds 1 MiB; carry bulk data in arrays", json_len, MAX_JSON, json=True
         )
     parts: list[Any] = [b"", payload, padding]
     attachment_bytes = 0
@@ -208,7 +245,7 @@ def encode(message: dict[str, Any], *, key: bytes | None = None, limit: int | No
             attachment_bytes += pad
         parts.append(item.data)
         attachment_bytes += len(item.data)
-    size = OVERHEAD + len(payload) + len(padding) + attachment_bytes
+    size = OVERHEAD + json_len + attachment_bytes
     if limit is not None and size > limit:
         raise TooLarge(f"a frame of {size} bytes exceeds the limit of {limit}", size, limit)
     if attachment_bytes > 0xFFFF_FFFF:
@@ -217,16 +254,19 @@ def encode(message: dict[str, Any], *, key: bytes | None = None, limit: int | No
             size,
             0xFFFF_FFFF,
         )
-    parts[0] = HEADER.pack(MAGIC, len(payload) + len(padding), attachment_bytes)
+    parts[0] = _HEADER_PACK(MAGIC, json_len, attachment_bytes)
     digest = _digest(check_key(key))
     for part in parts:
         digest.update(part)
-    parts.append(digest.digest())
-    return b"".join(parts)  # the only copy of the frame bytes
+    raw_digest = digest.digest()
+    parts.append(raw_digest)
+    return b"".join(parts), raw_digest  # the only copy of the frame bytes
 
 
 def identity(frame: bytes | bytearray | memoryview) -> str:
     """The identity of a frame: its digest field as 64 lowercase hexadecimal characters."""
+    if type(frame) is bytes:
+        return frame[-DIGEST_BYTES:].hex()
     return bytes(frame[-DIGEST_BYTES:]).hex()
 
 
@@ -259,35 +299,92 @@ def _reject_constant(name: str) -> Any:
     raise FrameError(f"json constant {name}")
 
 
-def _check_tree(message: dict[str, Any]) -> None:
+def _pairs_plain(items: list[tuple[str, Any]]) -> Any:
+    result = dict(items)
+    if len(result) != len(items):
+        raise FrameError("duplicate member name")
+    return result
+
+
+_JSON_DECODE_PLAIN = json.JSONDecoder(object_pairs_hook=_pairs_plain, parse_constant=_reject_constant).decode
+
+
+def _check_value(value: Any, depth: int) -> bool:
+    """Fast check of a single value (e.g. a message body at depth 2) before encoding."""
+    kind = type(value)
+    if kind is str or kind is float or kind is bool or value is None:
+        return False
+    if kind is int:
+        if not -MAX_INTEGER <= value <= MAX_INTEGER:
+            raise FrameError("integer magnitude")
+        return False
+    if kind is dict or kind is list:
+        return _check_tree(value, depth)
+    if isinstance(value, int):
+        if not -MAX_INTEGER <= value <= MAX_INTEGER:
+            raise FrameError("integer magnitude")
+        return True
+    if isinstance(value, (dict, list, tuple)):
+        _check_tree(value, depth)
+        return True
+    if depth + 2 > MAX_DEPTH and _is_array(value):
+        raise FrameError("nesting depth")
+    return True
+
+
+def _check_tree(message: Any, start_depth: int = 1) -> bool:
     """Check the rules of section 4 that json.dumps does not: member names are strings,
-    integers are within 2**53 - 1, and nesting is at most MAX_DEPTH levels."""
-    stack: list[tuple[Any, int]] = [(message, 1)]
+    integers are within 2**53 - 1, and nesting is at most MAX_DEPTH levels.
+    Returns True if any non-plain JSON value (such as Array, numpy value, or subclass) is present."""
+    has_special = False
+    stack: list[tuple[Any, int]] = [(message, start_depth)]
+    pop, append = stack.pop, stack.append
+    dict_t, list_t, str_t, int_t, float_t, bool_t = dict, list, str, int, float, bool
+    max_int, min_int, max_depth, array_key = MAX_INTEGER, -MAX_INTEGER, MAX_DEPTH, ARRAY_KEY
     while stack:
-        item, depth = stack.pop()
-        if depth > MAX_DEPTH:
+        item, depth = pop()
+        if depth > max_depth:
             raise FrameError("nesting depth")
-        if isinstance(item, dict):
+        if type(item) is dict_t:
             for key in item:
-                if type(key) is not str:
+                if type(key) is not str_t:
                     raise FrameError("member names must be strings")
-                if key == ARRAY_KEY:
+                if key == array_key:
+                    raise FrameError("the encoder sets ncp.array")
+            children = item.values()
+        elif isinstance(item, dict_t):
+            has_special = True
+            for key in item:
+                if type(key) is not str_t:
+                    raise FrameError("member names must be strings")
+                if key == array_key:
                     raise FrameError("the encoder sets ncp.array")
             children = item.values()
         else:
             children = item
+        next_depth = depth + 1
         for child in children:
             kind = type(child)
-            if kind is float or kind is str or kind is bool or child is None:
+            if kind is str_t or kind is float_t or kind is bool_t or child is None:
                 continue
-            if kind is int or isinstance(child, int):
-                if not -MAX_INTEGER <= child <= MAX_INTEGER:
+            if kind is int_t:
+                if not min_int <= child <= max_int:
                     raise FrameError("integer magnitude")
-            elif kind is dict or kind is list or kind is tuple or isinstance(child, (dict, list, tuple)):
-                stack.append((child, depth + 1))
-            elif depth + 3 > MAX_DEPTH and _is_array(child):
-                # {"ncp.array": {"shape": [...]}} nests three levels below its container.
-                raise FrameError("nesting depth")
+            elif kind is dict_t or kind is list_t:
+                append((child, next_depth))
+            elif isinstance(child, int_t):
+                has_special = True
+                if not min_int <= child <= max_int:
+                    raise FrameError("integer magnitude")
+            elif isinstance(child, (dict_t, list_t, tuple)):
+                has_special = True
+                append((child, next_depth))
+            else:
+                has_special = True
+                if depth + 3 > max_depth and _is_array(child):
+                    # {"ncp.array": {"shape": [...]}} nests three levels below its container.
+                    raise FrameError("nesting depth")
+    return has_special
 
 
 def _is_array(value: Any) -> bool:
@@ -306,6 +403,20 @@ def _integer(text: str) -> int:
     raise FrameError("integer magnitude")
 
 
+def _json_text_bytes(raw: bytes) -> str:
+    """The JSON text of a bytes JSON region, after the checks of section 3, rule 4."""
+    length = len(raw)
+    if length == 0 or raw[0] != 0x7B:
+        raise FrameError("the JSON region must start with {")
+    trimmed = raw.rstrip(b" ")
+    if length - len(trimmed) > 7 or not trimmed or trimmed[-1] != 0x7D:
+        raise FrameError("the JSON region must end with } and at most seven spaces")
+    try:
+        return trimmed.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise FrameError("json region is not UTF-8") from error
+
+
 def _json_text(region: memoryview) -> str:
     """The JSON text of a JSON region, after the checks of section 3, rule 4."""
     length = len(region)
@@ -322,18 +433,31 @@ def _json_text(region: memoryview) -> str:
         raise FrameError("json region is not UTF-8") from error
 
 
+def _has_negative_zero_candidate(text: str) -> bool:
+    pos = text.find("-0")
+    pre = _NEGATIVE_ZERO_PRE
+    while pos != -1:
+        if pos == 0 or text[pos - 1] in pre:
+            return _NEGATIVE_ZERO.search(text) is not None
+        pos = text.find("-0", pos + 2)
+    return False
+
+
 def _parse(text: str, pairs: Any) -> Any:
     """Parse JSON text with the rules of section 4, except nesting and number ranges, which the
     callers check on the result."""
-    if text.startswith("﻿"):
+    if text and text[0] == "\ufeff":
         raise FrameError("byte order mark")
     try:
-        value = json.loads(text, object_pairs_hook=pairs, parse_constant=_reject_constant)
+        if pairs is _pairs_plain:
+            value = _JSON_DECODE_PLAIN(text)
+        else:
+            value = json.loads(text, object_pairs_hook=pairs, parse_constant=_reject_constant)
     except FrameError:
         raise
     except (ValueError, RecursionError) as error:
         raise FrameError("json") from error
-    if "-0" in text and _NEGATIVE_ZERO.search(text):
+    if "-0" in text and _has_negative_zero_candidate(text):
         # -0 written as an integer decodes to 0. Parse again with a callback to tell it apart
         # from the same characters in a string; this is rare, so the usual path stays fast.
         try:
@@ -358,13 +482,7 @@ def loads(data: bytes | bytearray | memoryview | str) -> Any:
         except UnicodeDecodeError as error:
             raise FrameError("the document is not UTF-8") from error
 
-    def pairs(items: list[tuple[str, Any]]) -> Any:
-        result = dict(items)
-        if len(result) != len(items):
-            raise FrameError("duplicate member name")
-        return result
-
-    value = _parse(text, pairs)
+    value = _parse(text, _pairs_plain)
     _check_decoded(value)
     return value
 
@@ -380,76 +498,159 @@ def decode(
     domain socket with no other program between the two endpoints (spec section 3, rule 5), and
     never with a key.
     """
-    key = check_key(key)
-    if key is not None and not check_digest:
-        raise ValueError("an authenticated session always compares digests (section 13.2)")
-    view = memoryview(frame)
-    rest = remaining_length(view, bound)
-    if len(view) != HEADER_BYTES + rest:
-        raise FrameError("frame length")
-    _, json_length, attachment_length = HEADER.unpack_from(view)
-    end = HEADER_BYTES + json_length + attachment_length
-    if check_digest:
-        digest = _digest(key)
-        digest.update(view[:end])
-        computed = digest.digest()
-        if not hmac.compare_digest(computed, view[end:]):
-            raise FrameError("digest" if key is None else "authentication code")
+    if key is not None:
+        key = check_key(key)
+        if not check_digest:
+            raise ValueError("an authenticated session always compares digests (section 13.2)")
+    is_bytes = type(frame) is bytes
+    if is_bytes:
+        total_len = len(frame)
+        if total_len < HEADER_BYTES:
+            raise FrameError("short header")
+        magic, json_length, attachment_length = _HEADER_UNPACK(frame)
+        if magic != MAGIC:
+            raise FrameError("magic")
+        if json_length < 4 or (HEADER_BYTES + json_length) % 8:
+            raise FrameError("json region length")
+        if json_length > MAX_JSON:
+            raise FrameError("the JSON region exceeds 1 MiB")
+        expected_len = OVERHEAD + json_length + attachment_length
+        if expected_len > bound:
+            raise FrameError("frame exceeds the bound")
+        if total_len != expected_len:
+            raise FrameError("frame length")
+        end = HEADER_BYTES + json_length + attachment_length
+        if check_digest:
+            if key is None:
+                computed = _SHA256(frame[:end]).digest()
+            else:
+                computed = hmac.digest(key, frame[:end], "sha256")
+            if not _COMPARE_DIGEST(computed, frame[end:]):
+                raise FrameError("digest" if key is None else "authentication code")
+        else:
+            computed = frame[end:]
+        text = _json_text_bytes(frame[HEADER_BYTES : HEADER_BYTES + json_length])
     else:
-        computed = bytes(view[end:])
-    text = _json_text(view[HEADER_BYTES : HEADER_BYTES + json_length])
-    arrays_found: list[Array] = []
+        view = memoryview(frame)
+        rest = remaining_length(view, bound)
+        if len(view) != HEADER_BYTES + rest:
+            raise FrameError("frame length")
+        _, json_length, attachment_length = _HEADER_UNPACK(view)
+        end = HEADER_BYTES + json_length + attachment_length
+        if check_digest:
+            digest = _digest(key)
+            digest.update(view[:end])
+            computed = digest.digest()
+            if not _COMPARE_DIGEST(computed, view[end:]):
+                raise FrameError("digest" if key is None else "authentication code")
+        else:
+            computed = bytes(view[end:])
+        text = _json_text(view[HEADER_BYTES : HEADER_BYTES + json_length])
 
-    def pairs(items: list[tuple[str, Any]]) -> Any:
-        result = dict(items)
-        if len(result) != len(items):
-            raise FrameError("duplicate member name")
-        if ARRAY_KEY in result:
-            if len(result) != 1:
-                raise FrameError("array object with other members")
-            spec = result[ARRAY_KEY]
-            if type(spec) is not dict or spec.keys() != {"dtype", "shape", "att"}:
-                raise FrameError("array members")
-            placeholder = Array.__new__(Array)
-            placeholder.dtype, placeholder.shape, placeholder._index = spec["dtype"], spec["shape"], spec["att"]
-            arrays_found.append(placeholder)
-            return placeholder
-        return result
+    if '"ncp.array"' not in text and "\\u" not in text:
+        message = _parse(text, _pairs_plain)
+        if type(message) is not dict:
+            raise FrameError("json value is not an object")
+        _check_decoded(message)
+        if attachment_length == 0 and "att" not in message:
+            return Decoded(message, [], computed.hex(), frame)
+        arrays_found: list[Array] = []
+    else:
+        arrays_found = []
 
-    message = _parse(text, pairs)
-    if type(message) is not dict:
-        raise FrameError("json value is not an object")
-    _check_decoded(message)
-    arrays = _bind_arrays(message, arrays_found, view[HEADER_BYTES + json_length : end], attachment_length)
+        def pairs(items: list[tuple[str, Any]]) -> Any:
+            result = dict(items)
+            if len(result) != len(items):
+                raise FrameError("duplicate member name")
+            if ARRAY_KEY in result:
+                if len(result) != 1:
+                    raise FrameError("array object with other members")
+                spec = result[ARRAY_KEY]
+                if type(spec) is not dict or spec.keys() != _ARRAY_SPEC_KEYS:
+                    raise FrameError("array members")
+                placeholder = Array.__new__(Array)
+                placeholder.dtype, placeholder.shape, placeholder._index = spec["dtype"], spec["shape"], spec["att"]
+                arrays_found.append(placeholder)
+                return placeholder
+            return result
+
+        message = _parse(text, pairs)
+        if type(message) is not dict:
+            raise FrameError("json value is not an object")
+        _check_decoded(message)
+
+    region = memoryview(frame)[HEADER_BYTES + json_length : end]
+    arrays = _bind_arrays(message, arrays_found, region, attachment_length)
     return Decoded(message, arrays, computed.hex(), frame)
 
 
 def _check_decoded(message: Any) -> None:
     """The rules of section 4 that json.loads does not check: integer magnitude, finite numbers,
     and nesting depth, counting the three levels of each array reference."""
-    if type(message) not in (dict, list):
-        if type(message) is int and not -MAX_INTEGER <= message <= MAX_INTEGER:
+    kind = type(message)
+    if kind is not dict and kind is not list:
+        if kind is int and not -MAX_INTEGER <= message <= MAX_INTEGER:
             raise FrameError("integer magnitude")
-        if type(message) is float and not math.isfinite(message):
+        if kind is float and not math.isfinite(message):
             raise FrameError("number outside the binary64 range")
         return
     isfinite = math.isfinite
-    stack: list[tuple[Any, int]] = [(message, 1)]
-    while stack:
-        item, depth = stack.pop()
-        if depth > MAX_DEPTH:
+    dict_t, list_t, int_t, float_t, str_t, array_t = dict, list, int, float, str, Array
+    max_int, min_int, max_depth = MAX_INTEGER, -MAX_INTEGER, MAX_DEPTH
+    stack: list[tuple[Any, int]] | None = None
+    # Depth 1 inline (avoids allocating a stack list for flat JSON objects/bodies).
+    for child in message.values() if kind is dict_t else message:
+        ck = type(child)
+        if ck is str_t or child is None or ck is bool:
+            continue
+        if ck is int_t:
+            if not min_int <= child <= max_int:
+                raise FrameError("integer magnitude")
+        elif ck is float_t:
+            if not isfinite(child):
+                raise FrameError("number outside the binary64 range")
+        elif ck is dict_t or ck is list_t:
+            # Depth 2 inline for shallow bodies.
+            for gc in child.values() if ck is dict_t else child:
+                gk = type(gc)
+                if gk is str_t or gc is None or gk is bool:
+                    continue
+                if gk is int_t:
+                    if not min_int <= gc <= max_int:
+                        raise FrameError("integer magnitude")
+                elif gk is float_t:
+                    if not isfinite(gc):
+                        raise FrameError("number outside the binary64 range")
+                elif gk is dict_t or gk is list_t:
+                    if stack is None:
+                        stack = [(gc, 3)]
+                    else:
+                        stack.append((gc, 3))
+                elif gk is array_t and 5 > max_depth:
+                    raise FrameError("nesting depth")
+        elif ck is array_t and 4 > max_depth:
             raise FrameError("nesting depth")
-        for child in item.values() if type(item) is dict else item:
-            kind = type(child)
-            if kind is int:
-                if not -MAX_INTEGER <= child <= MAX_INTEGER:
+    if stack is None:
+        return
+    pop, append = stack.pop, stack.append
+    while stack:
+        item, depth = pop()
+        if depth > max_depth:
+            raise FrameError("nesting depth")
+        next_depth = depth + 1
+        for child in item.values() if type(item) is dict_t else item:
+            ck = type(child)
+            if ck is str_t or child is None or ck is bool:
+                continue
+            if ck is int_t:
+                if not min_int <= child <= max_int:
                     raise FrameError("integer magnitude")
-            elif kind is float:
+            elif ck is float_t:
                 if not isfinite(child):
                     raise FrameError("number outside the binary64 range")
-            elif kind is dict or kind is list:
-                stack.append((child, depth + 1))
-            elif kind is Array and depth + 3 > MAX_DEPTH:
+            elif ck is dict_t or ck is list_t:
+                append((child, next_depth))
+            elif ck is array_t and depth + 3 > max_depth:
                 raise FrameError("nesting depth")
 
 

@@ -229,6 +229,15 @@ class Contract:
     operations: frozenset[str]
     streams: frozenset[str]
     document: Mapping[str, Any] = field(repr=False, compare=False, hash=False)
+    _request_schemas: Mapping[str, Mapping[str, Any]] = field(
+        default_factory=dict, repr=False, compare=False, hash=False
+    )
+    _result_schemas: Mapping[str, Mapping[str, Any]] = field(
+        default_factory=dict, repr=False, compare=False, hash=False
+    )
+    _stream_schemas: Mapping[str, Mapping[str, Any]] = field(
+        default_factory=dict, repr=False, compare=False, hash=False
+    )
 
     @classmethod
     def from_bytes(cls, data: bytes) -> Contract:
@@ -258,6 +267,24 @@ class Contract:
             if not is_name(name):
                 raise ContractError(f"stream type name {name!r} is not allowed (section 11, rule 1)")
             _schemas(value, f"streams.{name}", {"body"})
+        frozen_doc = _freeze(document)
+        ops_doc = frozen_doc["operations"]
+        streams_doc = frozen_doc["streams"]
+        req_schemas = {
+            name: val["ncp.schema"]["request"]
+            for name, val in ops_doc.items()
+            if "ncp.schema" in val and "request" in val["ncp.schema"]
+        }
+        res_schemas = {
+            name: val["ncp.schema"]["result"]
+            for name, val in ops_doc.items()
+            if "ncp.schema" in val and "result" in val["ncp.schema"]
+        }
+        stream_schemas = {
+            name: val["ncp.schema"]["body"]
+            for name, val in streams_doc.items()
+            if "ncp.schema" in val and "body" in val["ncp.schema"]
+        }
         return cls(
             data,
             hashlib.sha256(data).hexdigest(),
@@ -265,7 +292,10 @@ class Contract:
             document["version"],
             frozenset(operations),
             frozenset(streams),
-            _freeze(document),
+            frozen_doc,
+            req_schemas,
+            res_schemas,
+            stream_schemas,
         )
 
     @classmethod
@@ -287,18 +317,17 @@ class Contract:
 
     def check_request(self, op: str, body: Any) -> str | None:
         """None if the body matches the operation's request schema, otherwise the mismatch."""
-        schema = self.schema(op, "request")
+        schema = self._request_schemas.get(op)
         return None if schema is None else check(schema, body)
 
     def check_result(self, op: str, body: Any) -> str | None:
         """None if the result matches the operation's result schema, otherwise the mismatch."""
-        schema = self.schema(op, "result")
+        schema = self._result_schemas.get(op)
         return None if schema is None else check(schema, body)
 
     def check_stream(self, name: str, body: Any) -> str | None:
         """None if the body matches the stream type's body schema, otherwise the mismatch."""
-        value = self.document["streams"].get(name)
-        schema = None if value is None else value.get("ncp.schema", {}).get("body")
+        schema = self._stream_schemas.get(name)
         return None if schema is None else check(schema, body)
 
 

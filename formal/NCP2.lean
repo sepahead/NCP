@@ -6,3 +6,7 @@ import NCP2.Openings
 import NCP2.Progress
 import NCP2.ClientModel
 import NCP2.ClientProofs
+import NCP2.Transcript
+import NCP2.TranscriptProofs
+import NCP2.LockstepProofs
+import NCP2.RoundsProofs

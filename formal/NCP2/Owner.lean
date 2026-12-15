@@ -22,14 +22,15 @@ last exchange is the kept one, `high` is its sequence number, `ended` says wheth
 session, and every admitted request belongs to the session and to protocol 2 and got a keepable
 response. -/
 def Inv (o : Owner) : Prop :=
-  (o.session = none ∧ o.log = [] ∧ o.kept = none) ∨
+  (o.session = none ∧ o.log = [] ∧ o.kept = none ∧ o.ended = false) ∨
   (∃ s y, o.session = some s ∧ Chain H o.log y ∧ o.kept = some y ∧ o.high = y.request.seq ∧
     o.ended = decide (Ends y) ∧
     ∀ x ∈ o.log, x.request.session = s ∧ x.request.protocol = 2 ∧ Keepable x.response)
 
 variable {H app}
 
-theorem inv_init : Inv H ({} : Owner) := Or.inl ⟨rfl, rfl, rfl⟩
+theorem inv_init : Inv H ({} : Owner) :=
+  Or.inl ⟨rfl, rfl, rfl, rfl⟩
 
 theorem Chain.last_seq {xs : List Exchange} {y : Exchange} (hc : Chain H xs y) :
     y.request.seq + 1 = xs.length := by
@@ -80,7 +81,7 @@ theorem inv_checkThenAdmit {o : Owner} {s : Nat} {y : Exchange} {r : Request} {b
     (hs : o.session = some s) (hc : Chain H o.log y)
     (hh : o.high = y.request.seq) (he : o.ended = decide (Ends y))
     (hl : ∀ x ∈ o.log, x.request.session = s ∧ x.request.protocol = 2 ∧ Keepable x.response)
-    (hne : r.seq ≠ o.high) (hsess : r.session = s) (hprot : r.protocol = 2) (hinv : Inv H o) :
+    (hsess : r.session = s) (hprot : r.protocol = 2) (hinv : Inv H o) :
     Inv H (checkThenAdmit H app o (some (H (.resp y.response))) r b).1 := by
   unfold checkThenAdmit
   split
@@ -151,8 +152,7 @@ theorem inv_step {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior) :
       rw [hk] at hk'; cases hk'
       split
       · split <;> exact hinv
-      · rename_i hne
-        exact inv_checkThenAdmit hs hc hh he hl hne hsess hprot hinv
+      · exact inv_checkThenAdmit hs hc hh he hl hsess hprot hinv
     · rename_i hk'; rw [hk] at hk'; cases hk'
 
 theorem inv_apply {o : Owner} (hinv : Inv H o) (i : Input) : Inv H (apply H app o i) := by
@@ -220,7 +220,7 @@ theorem step_rejected {o : Owner} {r : Request} {b : Behavior}
 /-- Rule 7.3.5: the kept request, sent again, gets the kept response again and changes nothing. -/
 theorem step_retransmit {o : Owner} {k : Exchange} (hinv : Inv H o) (hk : o.kept = some k)
     (b : Behavior) : step H app o k.request b = (o, k.response) := by
-  rcases hinv with ⟨_, _, hn⟩ | ⟨s, y, hs, hc, hk', hh, _, hl⟩
+  rcases hinv with ⟨_, _, hn, _⟩ | ⟨s, y, hs, hc, hk', hh, _, hl⟩
   · rw [hn] at hk; cases hk
   rw [hk] at hk'; cases hk'
   have ⟨hsess, hprot, _⟩ := hl k hc.last_mem

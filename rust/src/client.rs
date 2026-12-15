@@ -156,6 +156,42 @@ pub trait Channel {
     fn close(&mut self) {}
 }
 
+impl<C: Channel + ?Sized> Channel for Box<C> {
+    fn lossy(&self) -> bool {
+        (**self).lossy()
+    }
+    fn local(&self) -> bool {
+        (**self).local()
+    }
+    fn send(&mut self, frame: &[u8]) -> io::Result<()> {
+        (**self).send(frame)
+    }
+    fn receive(&mut self, bound: usize) -> Result<Vec<u8>, ChannelError> {
+        (**self).receive(bound)
+    }
+    fn close(&mut self) {
+        (**self).close();
+    }
+}
+
+impl<C: Channel + ?Sized> Channel for &mut C {
+    fn lossy(&self) -> bool {
+        (**self).lossy()
+    }
+    fn local(&self) -> bool {
+        (**self).local()
+    }
+    fn send(&mut self, frame: &[u8]) -> io::Result<()> {
+        (**self).send(frame)
+    }
+    fn receive(&mut self, bound: usize) -> Result<Vec<u8>, ChannelError> {
+        (**self).receive(bound)
+    }
+    fn close(&mut self) {
+        (**self).close();
+    }
+}
+
 /// The request that waits for its response: its frame is kept for copies (rule 7.6.1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pending {
@@ -318,6 +354,58 @@ fn without_pending(state: &ClientState) -> ClientState {
     }
 }
 
+fn valid_open_response(
+    state: &ClientState,
+    pending: &Pending,
+    body: &Value,
+    bound: Option<usize>,
+) -> bool {
+    let Some(obj) = body.as_object() else {
+        return false;
+    };
+    if !bound.is_some_and(|b| (HANDSHAKE_BOUND..=state.requested_bound).contains(&b))
+        || obj.get("application").and_then(Value::as_str) != Some(state.application.as_str())
+        || obj.get("contract").and_then(Value::as_str) != Some(state.contract.as_str())
+        || !obj
+            .get("implementation")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.is_empty())
+        || !is_nonce(&body["nonce"])
+    {
+        return false;
+    }
+    let Some(features_val) = obj.get("features") else {
+        return true;
+    };
+    let Some(features) = features_val.as_object() else {
+        return false;
+    };
+    if features.is_empty() {
+        return true;
+    }
+    if pending.frame.len() < 12 {
+        return false;
+    }
+    let json_len = u32::from_be_bytes([
+        pending.frame[4],
+        pending.frame[5],
+        pending.frame[6],
+        pending.frame[7],
+    ]) as usize;
+    let Some(json_slice) = pending.frame.get(12..12 + json_len) else {
+        return false;
+    };
+    let Ok(sent) = serde_json::from_slice::<Value>(json_slice) else {
+        return false;
+    };
+    let Some(requested) = sent["body"].get("features").and_then(Value::as_object) else {
+        return false;
+    };
+    features
+        .iter()
+        .all(|(name, params)| requested.contains_key(name) && params.is_object())
+}
+
 fn end(state: &ClientState, mut error: Error) -> (ClientState, Option<Result<Decoded, Error>>) {
     if let Error::Ended { request, .. } = &mut error {
         *request = state.pending.as_ref().map(|p| p.identity.clone());
@@ -417,11 +505,7 @@ pub fn receive(
         if pending.op == "open" {
             let body = &message["body"];
             let bound = body["bound"].as_u64().and_then(|b| usize::try_from(b).ok());
-            let valid = bound
-                .is_some_and(|b| (HANDSHAKE_BOUND..=state.requested_bound).contains(&b))
-                && is_nonce(&body["nonce"])
-                && body.get("features").is_none_or(Value::is_object);
-            if !valid {
+            if !valid_open_response(state, pending, body, bound) {
                 return end(
                     state,
                     Error::ended(
@@ -497,10 +581,10 @@ pub fn time_out(
     let Some(pending) = &state.pending else {
         return (state.clone(), None);
     };
-    if lossy && pending.sends <= retries {
+    if lossy && pending.sends <= retries && pending.sends < u32::MAX {
         let mut next = state.clone();
         if let Some(p) = next.pending.as_mut() {
-            p.sends += 1;
+            p.sends = p.sends.saturating_add(1);
         }
         return (next, Some(TimeoutAction::Resend(pending.frame.clone())));
     }

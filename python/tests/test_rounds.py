@@ -258,6 +258,44 @@ class RoundsTests(unittest.TestCase):
             ncp.RoundRecord.of(forged, "a")  # a request that the round did not apply
         with self.assertRaises(ncp.ProtocolError):
             ncp.RoundRecord.of(ncp.Result({"value": 1}, "0" * 64, [], "0" * 64), "a")
+        with self.assertRaises(ncp.ProtocolError):
+            ncp.RoundRecord.of(results["a"], "a", expected_round=2)
+        bad_overlap = dict(results["a"].body)
+        bad_overlap["ncp.round_record"] = {**results["a"].body["ncp.round_record"], "missing": ["a"]}
+        with self.assertRaises(ncp.ProtocolError):
+            ncp.RoundRecord.of(
+                ncp.Result(bad_overlap, results["a"].identity, results["a"].arrays, results["a"].request), "a"
+            )
+
+    def test_mixed_bounds_applies_round_and_reports_result_too_large_for_small_session(self) -> None:
+        # Profile section 5.6: if one member's encoded response exceeds its negotiated bound,
+        # the core ends that session with result_too_large (executed = YES) while the round ran
+        # and other members whose responses fit receive ok with the same record.
+        big_payload = "x" * 66_000
+        world = World()
+        rounds = ncp.Rounds(
+            CONTRACT,
+            "act",
+            ["a", "b"],
+            lambda number, inputs: (
+                world(number, inputs) and {agent: {"blob": big_payload} for agent, _ in inputs}
+            ),
+            deadline=5.0,
+        )
+        small = ncp.Client(
+            Direct(rounds.owner()), CONTRACT, bound=ncp.HANDSHAKE_BOUND, features={"ncp.rounds": {"rev": [3]}}
+        )
+        large = ncp.Client(
+            Direct(rounds.owner()), CONTRACT, bound=ncp.DEFAULT_BOUND, features={"ncp.rounds": {"rev": [3]}}
+        )
+        small.open()
+        large.open()
+        results = both_act(small, large, 1)
+        self.assertIsInstance(results["a"], ncp.Ended)
+        self.assertEqual((results["a"].code, results["a"].executed), ("result_too_large", ncp.Executed.YES))
+        record = ncp.RoundRecord.of(results["b"], "b", expected_round=1)
+        self.assertEqual(record.agents, ("a", "b"))
+        self.assertEqual(world.rounds, [(1, ["a", "b"])])
 
     def test_rounds_over_a_unix_domain_socket(self) -> None:
         world = World()

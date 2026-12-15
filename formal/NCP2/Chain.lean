@@ -1,5 +1,5 @@
 /-
-The accepted history of a session is a hash chain (spec 7.7, properties 2, 3, and 6).
+The accepted history of a session is a hash chain (spec 7.7, properties 2, 3, and 8).
 -/
 import NCP2.Model
 
@@ -11,10 +11,10 @@ variable (H : Frame → Id)
 def frames (xs : List Exchange) : List Frame :=
   xs.flatMap fun x => [.req x.request, .resp x.response]
 
-/-- `Chain H xs y`: `xs` is the accepted history of a session, `open` first, and `y` is its last
-exchange. Each later request carries the next sequence number and acknowledges the identity of the
+/-- `Chain H xs y`: `xs` starts with `open` and `y` is its last exchange. Each later request carries the next sequence number and acknowledges the identity of the
 response before it; each response names the identity of its request; and nothing follows an
-exchange that ends the session. -/
+exchange that ends the session. The relation alone does not check sessions, protocol
+versions, outcomes or response bodies. See `TranscriptSound` for those checks. -/
 inductive Chain : List Exchange → Exchange → Prop
   | start (x : Exchange)
       (hop : x.request.op = .openSession) (h_ack : x.request.ack = none)
@@ -49,7 +49,7 @@ theorem Chain.getLast {xs : List Exchange} {y : Exchange} (hc : Chain H xs y) :
   cases hc <;> simp
 
 /-- Properties 1 and 2: the sequence numbers of the accepted requests are 0, 1, 2, ..., so each
-sequence number, and hence each request, is executed at most once and without gaps. -/
+sequence number, and hence each request, is admitted at most once and without gaps. -/
 theorem Chain.seqs {xs : List Exchange} {y : Exchange} (hc : Chain H xs y) :
     xs.map (·.request.seq) = List.range xs.length := by
   induction hc with
@@ -67,7 +67,7 @@ private theorem exchange_eq {x y : Exchange} (hq : x.request = y.request)
     (hp : x.response = y.response) : x = y := by
   cases x; cases y; simp_all
 
-/-- Property 6: the identity of the last response commits to the whole accepted history. If `H`
+/-- Property 8: the identity of the last response commits to the whole accepted history. If `H`
 has no collision among the frames of two histories, equal identities of their last responses
 imply equal histories. -/
 theorem Chain.unique {xs ys : List Exchange} {x y : Exchange}
@@ -131,7 +131,7 @@ theorem Chain.ack_index {xs : List Exchange} {y : Exchange} (hc : Chain H xs y) 
       have e2 : (xs ++ [x])[i] = y := by rw [List.getElem_append_left (by omega)]; exact hlast
       rw [e1, e2, h_ack]
 
-/-- Property 7, by position: no exchange before the last ends the session. -/
+/-- Rule 7.3.8, by position: no exchange before the last ends the session. -/
 theorem Chain.live_index {xs : List Exchange} {y : Exchange} (hc : Chain H xs y) :
     ∀ (i : Nat) (h : i + 1 < xs.length), ¬ Ends xs[i] := by
   induction hc with

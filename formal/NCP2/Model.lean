@@ -25,7 +25,7 @@ inductive Outcome where
   | ended
   deriving DecidableEq, Repr, Hashable
 
-/-- The codes of section 7.5 that an owner sends in reply to a decoded request. -/
+/-- The codes that an owner sends in reply to a decoded request. -/
 inductive Code where
   | wrongProtocol | notOpen | alreadyOpen | wrongSession | seqStale | seqGap | seqConflict
   | ackMissing | ackMismatch | unknownOp | bodyInvalid | conflict | contractMismatch
@@ -51,6 +51,7 @@ inductive Body where
   | result (value : Nat)
   | opened (bound nonce : Nat)
   | tooLarge (size bound : Nat)
+  | jsonLimit (size limit : Nat)
   deriving DecidableEq, Repr, Hashable
 
 /-- A response to a request (spec 6.2). `request` is the identity of the request it answers. -/
@@ -77,17 +78,20 @@ inductive OpenVerdict where
   | refused
   deriving DecidableEq, Repr
 
-/-- What the application does when the owner executes a call (rule 7.3.12). -/
+/-- Abstract processing after ruling out a decline (rule 7.3.12). -/
 inductive AppResult where
   | result (value : Nat)
   | error
   | tooLarge (size : Nat)
+  | checkFailure
+  | invalidResult
+  | jsonTooLarge (size : Nat)
   deriving DecidableEq, Repr
 
 /-- What the application and the owner do at one step: the application's verdict on the body of
 a call and, if the owner executes the call, its result (rule 7.3.12); and the nonce that the
 owner chooses if the step opens a session (section 7.1, rule 5). These are inputs of each step,
-so the model covers every behavior of the application, also one that depends on its own state.
+so they can depend on application state. The model has no independent state for the application.
 An application that declines a call chooses `conflict` if the owner's current state does not
 permit it, and `body_invalid` otherwise. -/
 structure Behavior where
@@ -128,10 +132,21 @@ def Ends (x : Exchange) : Prop := x.request.op = .close ∨ x.response.outcome =
 
 instance (x : Exchange) : Decidable (Ends x) := by unfold Ends; infer_instance
 
-/-- Whether an admitted exchange executed: every admitted exchange except a declined one. -/
+/-- Conservative admission classification. This includes validation failures.
+It cannot establish that the application handler ran. See Invoked. -/
 def Executed (x : Exchange) : Prop := x.response.outcome ≠ .declined
 
 instance (x : Exchange) : Decidable (Executed x) := by unfold Executed; infer_instance
+
+/-- Positive execution evidence for the client. A large result has no delivered value. -/
+def Returned (x : Exchange) : Prop :=
+  x.response.outcome = .ok ∨
+    (x.response.outcome = .ended ∧ x.response.code = some .resultTooLarge)
+
+/-- Handler entry for a call reaching rule 7.3.12, given the behavior of that turn.
+Here valid means no decline. Validation itself can still fail. -/
+def Invoked (app : App) (name : Nat) (b : Behavior) : Prop :=
+  app.known name = true ∧ b.valid = true ∧ b.result ≠ .checkFailure
 
 /-- One input of the owner: a decoded request with the application's behavior, or the owner's
 own decision to stop (rule 7.3.10). -/
@@ -157,7 +172,9 @@ def answer (bound : Nat) (r : Request) (b : Behavior) : Response :=
       reply H r .declined (some (if b.conflict then .conflict else .bodyInvalid)) .detail
     else match b.result with
       | .result v => reply H r .ok none (.result v)
-      | .error => reply H r .ended (some .ownerFailure) .empty
+      | .error | .checkFailure => reply H r .ended (some .ownerFailure) .empty
+      | .invalidResult => reply H r .ended (some .ownerFailure) .detail
+      | .jsonTooLarge size => reply H r .ended (some .resultTooLarge) (.jsonLimit size 1048576)
       | .tooLarge size => reply H r .ended (some .resultTooLarge) (.tooLarge size bound)
   | _ => reply H r .ok none .empty
 
@@ -187,7 +204,7 @@ def openStep (o : Owner) (r : Request) (b : Behavior) : Owner × Response :=
 /-- Rules 7.3.6 to 7.3.13, with the identity of the kept response, if any. -/
 def checkThenAdmit (o : Owner) (keptId : Option Id) (r : Request) (b : Behavior) :
     Owner × Response :=
-  if r.seq < o.high then (o, reject H r .seqStale)
+  if r.seq ≤ o.high then (o, reject H r .seqStale)
   else if r.seq > o.high + 1 then (o, reject H r .seqGap)
   else if o.ended then (o, reject H r .sessionEnded)
   else match r.ack with
@@ -236,5 +253,13 @@ def requests : List Input → List Request
   | .stop :: rest => requests rest
 
 end Step
+
+/-- A4 concerns the nonce supplied at an actual opening, excluding rejected or replayed inputs. -/
+def OpeningNonce (H : Frame → Id) (app : App) (o : Owner) (inputs : List Input) (n : Nat) : Prop :=
+  ∃ pre r b post, inputs = pre ++ .req r b :: post ∧ r.op = .openSession ∧ b.nonce = n ∧
+    (run H app o pre).log = [] ∧ (step H app (run H app o pre) r b).1.log ≠ []
+
+def Separate (H : Frame → Id) (a b : App) (xs ys : List Input) : Prop :=
+  ∀ n, OpeningNonce H a {} xs n → ¬ OpeningNonce H b {} ys n
 
 end NCP2

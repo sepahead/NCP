@@ -33,6 +33,7 @@ STALL_VIEW = {
     "PROTOCOL-5.md": "ended:timeout:unknown",
     "PROTOCOL-6.md": "ended:local.timeout:unknown",
     "PROTOCOL-8.md": "ended:local.timeout:unknown",
+    "PROTOCOL-10.md": "ended:local.timeout:unknown",
 }
 
 HYPOTHESES = {

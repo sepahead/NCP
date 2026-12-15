@@ -187,6 +187,14 @@
     },
     {
       "section": "7.1",
+      "text": "1. If `ack` is not `null`, or the body is not an object with the members above and their types (including optional `run` and `features`, which MUST have their declared types when present, and `bound`, which MUST be an integer), it rejects with `body_invalid`.",
+      "covered_by": [
+        "vectors:scenarios:open rules",
+        "test:python:test_open_checks"
+      ]
+    },
+    {
+      "section": "7.1",
       "text": "The owner MUST choose each nonce from at least 128 bits of a cryptographically secure random generator. Two openings MUST NOT share a nonce, also across restarts of the owner. An owner therefore MUST NOT restore the state of an opening (section 7.2), for example from a snapshot: after a restart, it holds no session. The identity of the `open` response is the root of the session's hash chain, so different nonces make the chains of two openings disjoint (section 7.7, property 1).",
       "covered_by": [
         "test:python:test_each_opening_has_its_own_nonce",
@@ -223,14 +231,14 @@
     },
     {
       "section": "7.1",
-      "text": "A client MUST check that `bound` is from 65,536 to the bound that it requested, that `nonce` has the form above, and that `features`, if present, is an object. Otherwise the session ends, and the `open` request is possibly executed. An owner of an earlier revision, which sends no nonce, therefore opens no session with a client of this revision.",
+      "text": "A client MUST check that `bound` is from 65,536 to the bound that it requested, that `application` and `contract` match the contract that it requested, that `implementation` is a non-empty string, that `nonce` has the form above, and that `features`, if present, is an object whose every key was requested in `open` and whose every value is an object. Otherwise the session ends, and the `open` request is possibly executed. An owner of an earlier revision, which sends no nonce, therefore opens no session with a client of this revision.",
       "covered_by": [
         "vectors:clients:open responses that break section 7.1"
       ]
     },
     {
       "section": "7.1",
-      "text": "8. An opening is not at most once: a delayed copy of `open` can open the session again after the owner lost it (rule 7.6.4), and on the byte-stream binding a copy of `open` on another connection opens a session there. What an owner does when it accepts `open` must therefore be safe to repeat. A profile MUST NOT let the acceptance of `open` change state that outlives the session, and an application SHOULD NOT. Such a change belongs in a request other than `open`, for example a feature operation (section 15, rule 3): an owner admits that request at most once, and only in the opening whose `open` response the request acknowledges (section 7.7, property 1).",
+      "text": "8. An opening is not at most once: a delayed copy of `open` can open the session again after the owner lost it (rule 7.6.4), and on the byte-stream binding a copy of `open` on another connection opens a session there. What an owner does when it accepts `open` must therefore be safe to repeat. A profile MUST NOT let the acceptance of `open` change state that outlives the session, and an application MUST NOT trigger irreversible external effects on `open`. Such a change belongs in a request other than `open`, for example a feature operation (section 15, rule 3): an owner admits that request at most once, and only in the opening whose `open` response the request acknowledges (section 7.7, property 1).",
       "covered_by": [
         "model:lockstep:S5",
         "test:python:test_an_open_only_reports_the_clock",
@@ -265,6 +273,7 @@
       "text": "3. If the owner does not hold the session:",
       "covered_by": [
         "vectors:scenarios:open rules",
+        "lean:StoppedBeforeOpen",
         "test:python:test_without_a_session",
         "test:python:test_session_expired_leaves_the_request_possibly_executed",
         "model:conformance",
@@ -314,6 +323,7 @@
       "text": "8. If `ended` is true, reject with `session_ended`. Stop.",
       "covered_by": [
         "lean:NothingAfterEnd",
+        "lean:HistoryPrefix",
         "vectors:scenarios:owner failure ends the session",
         "model:conformance",
         "model:simulate:P7"
@@ -324,6 +334,7 @@
       "text": "9. If `ack` is `null`, reject with `ack_missing`. If `ack` differs from the identity of `kept`, reject with `ack_mismatch`. Stop.",
       "covered_by": [
         "lean:Acknowledged",
+        "lean:Commitment",
         "test:python:test_sequence_and_ack_rules",
         "model:conformance",
         "model:simulate:P3"
@@ -348,6 +359,7 @@
       "text": "11. Admit the request: release `kept`, and set `high` to `seq`.",
       "covered_by": [
         "lean:AtMostOnce",
+        "lean:HistoryFromInputs",
         "lean:InOrder",
         "model:simulate:P1"
       ]
@@ -363,6 +375,10 @@
         "test:python:test_result_too_large",
         "test:python:test_close_and_ping",
         "lean:FaultFreeProgress",
+        "lean:ClosedLoopProgress",
+        "lean:ExecutionOutcomes",
+        "lean:OkIsOwnExecution",
+        "lean:TerminalCalls",
         "lean:DeclinedIsFinal",
         "lean:DeclinedIsFinalAcrossRestarts",
         "model:conformance",
@@ -400,6 +416,7 @@
       "section": "7.6.1",
       "text": "1. The client sends one request at a time. It keeps the frame bytes of the request until it accepts a response.",
       "covered_by": [
+        "lean:ClientGuards",
         "vectors:clients:one request at a time",
         "test:python:test_the_machine_is_pure"
       ]
@@ -408,7 +425,9 @@
       "section": "7.6.2",
       "text": "2. A response belongs to the request if `ncp` is 2 and `session`, `seq`, and `request` match the request.",
       "covered_by": [
+        "lean:NamelessReplaySafe",
         "vectors:clients:a frame that does not belong to the request, on a byte stream",
+        "lean:ClientReceipts",
         "vectors:clients:a frame that does not belong to the request, on a lossy binding",
         "vectors:clients:a nameless response bound to the chain of the request",
         "vectors:clients:a nameless response that is not bound to the chain: possibly executed",
@@ -421,6 +440,7 @@
       "covered_by": [
         "vectors:clients:ok and declined both advance",
         "lean:FaultFreeProgress",
+        "lean:ClientReplies",
         "test:python:test_a_declined_request_advances_the_session"
       ]
     },
@@ -430,6 +450,7 @@
       "covered_by": [
         "vectors:clients:a rejection of a request other than open ends the session, possibly executed",
         "vectors:clients:a rejected open leaves no session; the same open can follow",
+        "lean:RejectedOpenEvidence",
         "lean:RejectedOnlyForOpen",
         "lean:ClientTruthfulAcrossRestarts",
         "test:python:test_a_rejected_call_ends_the_session_possibly_executed",
@@ -451,6 +472,7 @@
       "section": "7.6.6",
       "text": "6. On a binding that can lose frames (section 9.2), the client MAY send the same request frame again after a time limit. The owner sends the kept response again (rule 7.3.5).",
       "covered_by": [
+        "lean:RetryIdentical",
         "vectors:clients:time limits",
         "test:python:test_lossy_channel_retries_without_reexecution",
         "model:simulate:P1"
@@ -646,6 +668,9 @@
       "section": "10.3",
       "text": "A verifier MUST check, and report each failure:",
       "covered_by": [
+        "lean:TranscriptSound",
+        "lean:TranscriptComplete",
+        "lean:TranscriptCommitment",
         "vectors:transcripts",
         "test:python:test_changed_truncated_and_torn_transcripts",
         "test:rust:transcripts_detect_tampering"
@@ -920,6 +945,7 @@
         "section": "3.3",
         "text": "3. **`open` reads.** Accepting an `open` MUST NOT change the clock or the holder (specification, rule 7.1.8). The clock in an `open` response is a report, not a final value: a step of the holder can run after it.",
         "covered_by": [
+          "lean:LockstepOpenReadOnly",
           "model:lockstep:S5",
           "test:python:test_a_copy_of_an_old_open_takes_nothing",
           "test:rust:a_copy_of_an_old_open_takes_nothing",
@@ -992,6 +1018,7 @@
         "section": "5.2",
         "text": "2. **Take, check.** The owner declines a take with `body_invalid` (specification, section 7.3, rule 12) if its body is not as rule 4.1 says. It declines it with `conflict` and the reason `ncp.lockstep.term` if `term` is not the owner's term, and the body of the response MUST then have the member `ncp.lockstep` with the value `{\"term\": E}`, the owner's term. An owner whose term is 9,007,199,254,740,991 declines every take that names it with `conflict` and the reason `ncp.lockstep.limit`: no take can raise that term. Nothing changes.",
         "covered_by": [
+          "lean:LockstepTermMonotonic",
           "test:python:test_a_delayed_take_of_an_abandoned_opening_is_declined",
           "test:rust:a_delayed_take_of_an_abandoned_opening_is_declined",
           "test:python:test_no_take_raises_the_largest_term",
@@ -1006,6 +1033,7 @@
         "section": "5.3",
         "text": "3. **Take, execution.** Otherwise the take counts as executed: the opening of the request's session becomes the holder, and the owner raises its term by 1. The body of the `ok` response is `{\"tick\": T, \"state\": S, \"request\": R, \"term\": E, \"history\": H}`: the clock after the take. This clock is final for every other opening: rule 5.4 declines each of their steps until one of them takes the ticks. The owner MUST identify the holder by its opening, for example by its nonce, and MUST NOT identify it by the session identifier.",
         "covered_by": [
+          "lean:LockstepFence",
           "test:python:test_a_take_fences_the_steps_of_earlier_openings",
           "test:rust:a_take_fences_the_steps_of_earlier_openings",
           "test:python:test_a_recovery_with_the_same_session_identifier_fences_the_old_opening",
@@ -1018,6 +1046,7 @@
         "section": "5.4",
         "text": "4. **Step, check.** The owner declines a request of a lockstep operation with `body_invalid` if the body has no `ncp.tick` member as rule 4.2 defines it. It declines it with `conflict` and a reason, in this order: `ncp.lockstep.holder` if the opening of the request's session is not the holder, and the body of the response MUST then have the member `ncp.lockstep` with the value `{\"term\": E}`; `ncp.lockstep.limit` if the owner's tick is 9,007,199,254,740,991; `ncp.lockstep.tick` if `tick` is not the owner's tick plus 1, and the body MUST then have the member `ncp.lockstep` with the value `{\"next\": N}`, where N is the owner's tick plus 1; and `ncp.lockstep.state` if `state` is not the owner's state digest. The request never executes.",
         "covered_by": [
+          "lean:LockstepStepGuard",
           "test:python:test_a_take_fences_the_steps_of_earlier_openings",
           "test:rust:a_take_fences_the_steps_of_earlier_openings",
           "test:python:test_no_step_follows_the_largest_tick",
@@ -1052,6 +1081,7 @@
         "section": "5.7",
         "text": "7. **Start and restart.** An owner that starts draws a history identity from at least 128 bits of a cryptographically secure random generator, as for a nonce (specification, rule 7.1.5). An owner that restarts holds no session (specification, rule 7.1.5), and no opening is the holder. It MAY restore its clock. It MUST then restore T, S, and R from one saved clock that belongs to the application state that it restored. It MAY restore E with them; otherwise its term is 0. It MUST draw a new history identity, unless no step started after that clock was saved; only then MAY it restore H with it. An owner that restores no clock starts at its initial tick, with S the application's digest of its initial state, R `null`, and a new history identity. An application can save the clock with the state that a step produces: T is `tick` of the step, S its digest of the new state, R the identity of the request, and H the history identity. To restore H, it must know that no later step started, for example because it records the start of each step before it executes it.",
         "covered_by": [
+          "lean:LockstepTermReuse",
           "test:python:test_a_restart_to_the_same_tick_with_another_state_gives_no_verdict",
           "test:rust:a_restart_to_the_same_tick_with_another_state_gives_no_verdict",
           "model:lockstep:S1",
@@ -1136,6 +1166,7 @@
         "section": "6.5",
         "text": "5. **Recovery.** If a step is possibly executed (specification, section 7.7, property 7), the client opens a new session with the feature and a new session identifier (specification, rule 7.1.1), and sends a take there (rule 6.1). It MUST send that take after the step became possibly executed. The client reaches its verdict from the body of the `ok` response to that take, and from no other response:",
         "covered_by": [
+          "lean:LockstepJudgeTruthful",
           "test:python:test_a_recovery_reads_its_verdict_from_the_take",
           "test:rust:a_recovery_reads_its_verdict_from_the_take",
           "test:python:test_the_verdict_of_a_recovery",
@@ -1216,6 +1247,7 @@
         "section": "5.1",
         "text": "1. The owner declines a request of the round operation (specification, section 7.3, rule 12) for the first of these checks that holds, with its code, its reason, and its facts in the member `ncp.rounds`:",
         "covered_by": [
+          "model:rounds:R4",
           "test:python:test_invalid_round_requests_are_declined_and_change_nothing",
           "test:python:test_a_member_without_a_request_at_the_deadline_is_excluded_and_does_not_delay_later_rounds",
           "test:python:test_a_failed_step_ends_the_sessions_of_its_round_and_stops_the_rounds",
@@ -1249,6 +1281,9 @@
         "section": "5.3",
         "text": "3. A round closes when it has a request of every member that is not excluded, or when the deadline has passed since it opened, whichever comes first. A request that the owner accepted belongs to its round: the owner MUST NOT close a round between accepting a request and adding it.",
         "covered_by": [
+          "lean:RoundsBarrier",
+          "lean:RoundsReachable",
+          "model:rounds:R6",
           "test:python:test_a_request_that_the_owner_accepted_before_the_deadline_is_in_the_round",
           "test:python:test_a_member_without_a_request_at_the_deadline_is_excluded_and_does_not_delay_later_rounds"
         ]
@@ -1257,6 +1292,8 @@
         "section": "5.4",
         "text": "4. When round K closes, every member that is not excluded and has no request in round K is excluded from every later round.",
         "covered_by": [
+          "lean:RoundsExclusionPermanent",
+          "model:rounds:R3",
           "test:python:test_a_member_without_a_request_at_the_deadline_is_excluded_and_does_not_delay_later_rounds"
         ]
       },
@@ -1264,28 +1301,38 @@
         "section": "5.5",
         "text": "5. The owner then applies the requests of round K once, in member order, and responds to each of them with `ok`. The body of each response is an object: the application's result for that member, with the member `ncp.round_record`:",
         "covered_by": [
+          "lean:RoundsDeterministicOrder",
+          "model:rounds:R1",
+          "model:rounds:R2",
           "test:python:test_a_round_applies_the_requests_in_member_order_whatever_their_arrival"
         ]
       },
       {
         "section": "5.6",
-        "text": "6. Every response of round K carries the same record.",
+        "text": "6. Every `ok` response of round K carries the same record. If a member's encoded response exceeds its negotiated session bound, the core exchange answers that member with `ended` and `result_too_large` (`executed` = yes) while round K still applied its request; the other members whose responses fit receive `ok` with the record.",
         "covered_by": [
+          "lean:RoundsRecordAgreement",
+          "model:rounds:R2",
           "test:python:test_a_round_applies_the_requests_in_member_order_whatever_their_arrival",
-          "test:python:test_rounds_follow_each_other_in_lockstep"
+          "test:python:test_rounds_follow_each_other_in_lockstep",
+          "test:python:test_mixed_bounds_applies_round_and_reports_result_too_large_for_small_session"
         ]
       },
       {
         "section": "5.7",
         "text": "7. When the session of a member ends, the member is no longer bound. A new session can bind it, unless the member is excluded.",
         "covered_by": [
-          "test:python:test_a_member_whose_session_ended_may_take_a_new_session"
+          "model:rounds:R5",
+          "test:python:test_a_member_whose_session_ended_may_take_a_new_session",
+          "test:zenoh-python:test_close_releases_rounds_member_immediately_while_retaining_close_reply"
         ]
       },
       {
         "section": "5.8",
         "text": "8. If the application fails to apply round K, the owner responds `ended` with `owner_failure` to every request of round K, and rule 1 declines every later request of the round operation.",
         "covered_by": [
+          "lean:RoundsFailureFinal",
+          "model:rounds:R7",
           "test:python:test_a_failed_step_ends_the_sessions_of_its_round_and_stops_the_rounds"
         ]
       },
@@ -1293,6 +1340,7 @@
         "section": "5.9",
         "text": "9. **Restart.** The owner keeps the state of these rules across sessions, in memory. An owner that restarts starts again: round 0 is the last closed round, no member is excluded or bound, and the history identity is new. A client that sees another history identity in a report knows that the rounds started again.",
         "covered_by": [
+          "model:rounds:R8",
           "test:python:test_the_open_response_reports_the_revision_the_closed_round_and_the_history"
         ]
       },

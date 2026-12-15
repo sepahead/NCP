@@ -227,7 +227,8 @@ theorem seqStale_after_execution (H : Frame → Id) :
     let o := run H app {} [.req r0 ⟨true, .result 0, 0, false⟩, .req r1 ⟨true, .result 1, 0, false⟩,
                            .req r2 ⟨true, .result 2, 0, false⟩]
     (step H app o r1 ⟨true, .result 1, 0, false⟩).2.code = some .seqStale ∧
-      ∃ x ∈ o.log, x.request = r1 ∧ Executed x := by
+      (∃ name, r1.op = .call name) ∧
+      ∃ x ∈ o.log, x.request = r1 ∧ Executed x ∧ x.response.outcome = .ok := by
   simp [run, apply, step, openStep, checkThenAdmit, admit, answer, reply, reject, Ends, Executed]
 
 /-- A step adds to the history only the request that it handles. -/
@@ -485,5 +486,58 @@ theorem responses_shutdown_ack {o : Owner} (hinv : Inv H o) (inputs : List Input
         have hy' : y ∈ (step H app o r' b).1.log := (step_log_prefix hinv r' b).subset hy
         exact ⟨y, (run_log_prefix (inv_step hinv r' b) rest).subset hy', h_ack⟩
       · exact ih (inv_step hinv r' b) hp' (fun q hq => hinj q (by simp [requests, hq]))
+
+/-- A sent response has a specific producing step. The prefix stops before that step. -/
+theorem response_step {o : Owner} (inputs : List Input) {p : Response}
+    (hp : p ∈ responses H app o inputs) :
+    ∃ pre r b post, inputs = pre ++ .req r b :: post ∧
+      (step H app (run H app o pre) r b).2 = p := by
+  induction inputs generalizing o with
+  | nil => cases hp
+  | cons i rest ih =>
+    have later (h : p ∈ responses H app (apply H app o i) rest) :
+        ∃ pre r b post, i :: rest = pre ++ .req r b :: post ∧
+          (step H app (run H app o pre) r b).2 = p := by
+      obtain ⟨pre, r, b, post, rfl, he⟩ := ih h
+      exact ⟨i :: pre, r, b, post, rfl, he⟩
+    cases i with
+    | stop => exact later hp
+    | req r b =>
+      rcases List.mem_cons.1 hp with rfl | h
+      · exact ⟨[], r, b, rest, rfl, rfl⟩
+      · exact later h
+
+theorem step_rejection_names {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior)
+    (h : (step H app o r b).2.outcome = .rejected) :
+    (step H app o r b).2.request = H (.req r) := by
+  have kept (k : Exchange) (hk : o.kept = some k) : k.response.outcome ≠ .rejected := by
+    rcases hinv with ⟨_, _, he, _⟩ | ⟨_, y, _, hc, he, _, _, hl⟩
+    · simp [he] at hk
+    rw [he] at hk
+    cases hk
+    exact (hl _ hc.last_mem).2.2.1
+  revert h
+  unfold step
+  repeat' first | split | unfold openStep | unfold checkThenAdmit
+  all_goals first
+    | (intro; rfl)
+    | (intro hr; exact absurd hr (kept _ (by assumption)))
+    | (intro hr; exact absurd hr (answer_keepable _ _ _).1)
+
+/-- An owner with a session and the end flag keeps its history even through further stops. -/
+theorem ended_run {o : Owner} {s : Nat} (hs : o.session = some s)
+    (he : o.ended = true) (inputs : List Input) : (run H app o inputs).log = o.log := by
+  induction inputs generalizing o with
+  | nil => rfl
+  | cons i rest ih =>
+    cases i with
+    | stop => exact ih (o := { o with stopped := true }) hs he
+    | req r b =>
+      have same : (step H app o r b).1 = o := by
+        simp only [step, hs, checkThenAdmit, he, ↓reduceIte]
+        repeat' split
+        all_goals rfl
+      simp only [run, apply, same]
+      exact ih hs he
 
 end NCP2

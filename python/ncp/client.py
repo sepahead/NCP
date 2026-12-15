@@ -9,9 +9,10 @@ over a channel; tests, the model check, and other drivers use the same functions
 
 from __future__ import annotations
 
+import time
 import uuid
 from dataclasses import dataclass, field, fields, replace
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 from . import events as E
 from . import frame as F
@@ -32,6 +33,7 @@ from .messages import (
 from .owner import Declined
 
 __all__ = [
+    "Channel",
     "ClientState",
     "Client",
     "Ended",
@@ -150,6 +152,7 @@ def request(
     key: bytes | None = None,
     run: str | None = None,
     features: dict[str, Any] | None = None,
+    _known_ops: frozenset[str] | None = None,
 ) -> tuple[ClientState, bytes]:
     """The frame of the next request and the state that waits for its response.
 
@@ -176,18 +179,20 @@ def request(
     else:
         if not state.opened:
             raise UsageError("call before open")
-        if not is_name(op):
+        if not ((_known_ops is not None and type(op) is str and op in _known_ops) or is_name(op)):
             raise UsageError(f"{op!r} is not an operation name")
         seq, ack = state.seq + 1, state.ack
     try:
-        frame = F.encode(
-            {"ncp": PROTOCOL, "session": state.session, "seq": seq, "op": op, "ack": ack, "body": body}, key=key
+        frame, raw_digest = F._encode_with_digest(
+            {"ncp": PROTOCOL, "session": state.session, "seq": seq, "op": op, "ack": ack, "body": body},
+            key=key,
+            check_body_only=True,
         )
     except FrameError as error:
         raise UsageError(f"the request cannot be sent: {error}") from error
     if len(frame) > state.bound:
         raise UsageError(f"a request of {len(frame)} bytes exceeds the session bound {state.bound}")
-    pending = Pending(seq, op, frame, F.identity(frame))
+    pending = Pending(seq, op, frame, raw_digest.hex())
     return (
         ClientState(
             state.session,
@@ -221,6 +226,34 @@ def _bound(state: ClientState, body: Any) -> bool:
     )
 
 
+def _valid_open_response(state: ClientState, pending: Pending, body: Any) -> bool:
+    """Whether an `ok` response to `open` satisfies section 7.1, rule 5."""
+    if (
+        type(body) is not dict
+        or type(body.get("bound")) is not int
+        or not F.HANDSHAKE_BOUND <= body["bound"] <= state.requested_bound
+        or body.get("application") != state.application
+        or body.get("contract") != state.contract
+        or type(body.get("implementation")) is not str
+        or not body["implementation"]
+        or not is_nonce(body.get("nonce"))
+    ):
+        return False
+    features = body.get("features", {})
+    if type(features) is not dict:
+        return False
+    if not features:
+        return True
+    try:
+        sent = F.decode(pending.frame, F.HANDSHAKE_BOUND, check_digest=False).message
+    except FrameError:
+        return False
+    requested = sent["body"].get("features") if type(sent.get("body")) is dict else None
+    if type(requested) is not dict:
+        return False
+    return all(name in requested and type(params) is dict for name, params in features.items())
+
+
 def _end(state: ClientState, code: str, verdict: Executed, body: Any = None, text: str = "") -> tuple[
     ClientState, Ended
 ]:
@@ -247,7 +280,7 @@ def receive(
     try:
         decoded = F.decode(frame, state.bound, check_digest=check_digest, key=key)
         message = decoded.message
-        check_response(message)
+        check_response(message, known_session=state.session, known_request=pending.identity)
     except FrameError as error:
         if lossy:
             return state, None
@@ -270,13 +303,7 @@ def receive(
     outcome, code, body = message["outcome"], message["code"], message["body"]
     if outcome == "ok":
         if pending.op == "open":
-            if (
-                type(body) is not dict
-                or type(body.get("bound")) is not int
-                or not F.HANDSHAKE_BOUND <= body["bound"] <= state.requested_bound
-                or not is_nonce(body.get("nonce"))
-                or type(body.get("features", {})) is not dict
-            ):
+            if not _valid_open_response(state, pending, body):
                 return _end(state, "local.protocol", Executed.UNKNOWN, body, "the open response breaks section 7.1")
             new = replace(state, pending=None, opened=True, bound=body["bound"], seq=0, ack=decoded.identity)
         else:
@@ -335,6 +362,29 @@ def closed(state: ClientState, text: str = "") -> tuple[ClientState, Ended | Non
 
 
 assert LOCAL_CODES == {"local.timeout", "local.closed", "local.protocol", "local.bad_frame"}
+
+
+@runtime_checkable
+class Channel(Protocol):
+    """Minimal frame-transport contract for a client or dedicated single-session owner.
+
+    Implementations carry complete NCP 2 frames:
+    - `lossy`: True if the transport may lose, reorder, or duplicate frames (enabling retries).
+    - `local`: True ONLY for a local pipe pair or Unix domain socket (section 3, rule 5).
+    - `send(frame)`: transmit one complete frame (raise OSError/EOFError on transport failure).
+    - `receive(bound, timeout=None)`: return one frame whose header fits `bound`, or raise
+      FrameError (bad header/bound), TimeoutError (deadline elapsed), or EOFError/OSError (closed).
+    - `close()`: release the transport and wake any blocked peer.
+    """
+
+    lossy: bool
+    local: bool
+
+    def send(self, frame: bytes) -> None: ...
+
+    def receive(self, bound: int, timeout: float | None = None) -> bytes: ...
+
+    def close(self) -> None: ...
 
 
 class Client:
@@ -484,7 +534,15 @@ class Client:
         self.observer.event(E.Event(kind, "client", self.state.session, event_seq, op, name, code))
 
     def _start(self, op: str, body: Any) -> Pending:
-        self.state, frame = request(self.state, op, body, key=self.key, run=self.run, features=self.features)
+        self.state, frame = request(
+            self.state,
+            op,
+            body,
+            key=self.key,
+            run=self.run,
+            features=self.features,
+            _known_ops=self.contract.operations,
+        )
         pending = self.state.pending
         assert pending is not None
         self._send(frame)
@@ -504,14 +562,24 @@ class Client:
 
     def _finish(self, pending: Pending) -> Result:
         lossy = bool(getattr(self.channel, "lossy", False))
+        timeout = self.timeout
+        deadline = None if timeout is None else time.monotonic() + timeout
         while True:
             try:
-                frame = self.channel.receive(self.state.bound, self.timeout)
+                if deadline is None:
+                    frame = self.channel.receive(self.state.bound, None)
+                else:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0.0:
+                        raise TimeoutError("attempt deadline elapsed")
+                    frame = self.channel.receive(self.state.bound, remaining)
             except TimeoutError:
                 self.state, action = time_out(self.state, lossy=lossy, retries=self.retries)
                 if isinstance(action, bytes):
                     self._event("resent", pending.op, seq=pending.seq)
                     self._send(action)
+                    if timeout is not None:
+                        deadline = time.monotonic() + timeout
                     continue
                 verdict: Result | CallError | None = action
             except FrameError as error:  # a bad header on a byte stream

@@ -751,10 +751,10 @@ fn open<H: Handler + ?Sized>(
     };
     let empty = Value::Object(Map::new());
     let features = body.get("features").unwrap_or(&empty);
-    let bound = body["bound"].as_u64();
+    let bound_is_int = body["bound"].is_i64() || body["bound"].is_u64();
     if !body["application"].is_string()
         || !is_identity(&body["contract"])
-        || bound.is_none()
+        || !bound_is_int
         || !run_ok
         || !valid_features(features)
     {
@@ -767,7 +767,7 @@ fn open<H: Handler + ?Sized>(
     else {
         return reject("contract_mismatch", "");
     };
-    let Some(bound) = bound.and_then(|b| usize::try_from(b).ok()) else {
+    let Some(bound) = body["bound"].as_u64().and_then(|b| usize::try_from(b).ok()) else {
         return reject("bound_unacceptable", "");
     };
     if !(HANDSHAKE_BOUND..=MAX_BOUND).contains(&bound) {

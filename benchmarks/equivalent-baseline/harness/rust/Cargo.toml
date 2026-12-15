@@ -1,0 +1,17 @@
+# Rust layered DIY equivalent-semantics baseline & NCP 2 transcript benchmark.
+[package]
+name = "ncp-equivalent-baseline"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+sepahead-ncp-core = { path = "../../../../rust", version = "2.0.0-rc.7" }
+serde_json = "1.0.157"
+sha2 = "0.11.1"
+getrandom = "0.4"
+
+[profile.release]
+codegen-units = 1
+
+[workspace]

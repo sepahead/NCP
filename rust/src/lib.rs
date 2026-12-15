@@ -10,6 +10,7 @@
 //! - [`binding`]: pipes, Unix domain sockets, TCP, child processes, and servers.
 //! - [`stream`], [`transcript`]: streams and transcripts.
 //! - [`lockstep`]: the lockstep profile.
+//! - [`rounds`]: the rounds profile.
 
 pub mod binding;
 pub mod client;
@@ -19,12 +20,14 @@ pub mod frame;
 pub mod lockstep;
 pub mod messages;
 pub mod owner;
+pub mod rounds;
 pub mod stream;
 pub mod transcript;
 
 pub use binding::{
-    connect_tcp, listen_tcp, serve, serve_stdio, serve_tcp, serve_with, spawn, tcp_channel,
-    ChildChannel, Limits, ServeOptions, Server, StreamChannel,
+    channel_pair, connect_tcp, listen_tcp, serve, serve_channel, serve_stdio, serve_tcp,
+    serve_with, spawn, tcp_channel, ChildChannel, Limits, MemoryChannel, ServeOptions, Server,
+    StreamChannel, TappedChannel,
 };
 #[cfg(unix)]
 pub use binding::{connect_unix, serve_unix, spawn_unix, unix_channel};
@@ -41,6 +44,7 @@ pub use owner::{
     conflict, declined, declined_with, AppError, Decline, DeclineCode, Handler, Invalid, OpenInfo,
     Owner, OwnerState, Refused, Reply, Request, IMPLEMENTATION,
 };
+pub use rounds::{RoundRecord, Rounds};
 pub use stream::{Delivery, Publisher, Subscriber};
 pub use transcript::Tap;
 

@@ -1004,3 +1004,93 @@ fn closed_zenoh_session_ends_client_with_unknown_verdict() {
     }
     assert!(client.ended());
 }
+
+#[test]
+fn close_invokes_handler_close_immediately_while_retaining_close_reply() {
+    struct CloseTracker {
+        closed: Arc<Mutex<Vec<String>>>,
+    }
+    impl Handler for CloseTracker {
+        fn validate(&mut self, _: &Request<'_>) -> Result<(), ncp::Invalid> {
+            Ok(())
+        }
+        fn execute(&mut self, request: &Request<'_>) -> Result<Reply, AppError> {
+            Ok(Reply {
+                body: request.body.clone(),
+                arrays: Vec::new(),
+            })
+        }
+        fn close(&mut self, reason: &str) {
+            self.closed.lock().unwrap().push(reason.to_owned());
+        }
+    }
+
+    let endpoint = format!("tcp/127.0.0.1:{}", free_port());
+    let server_session = zenoh::open(plain(&[&endpoint], &[])).wait().unwrap();
+    let client_session = zenoh::open(plain(&[], &[&endpoint])).wait().unwrap();
+    assert!(wait_for_peer(&client_session, Duration::from_secs(3)));
+    let closed = Arc::new(Mutex::new(Vec::new()));
+    let closed_for_factory = closed.clone();
+    let contract = Contract::from_bytes(CONTRACT.to_vec()).unwrap();
+    let contract_for_factory = contract.clone();
+    let service_name = "test/close-immediate";
+    let server = Server::declare(
+        &server_session,
+        service_name,
+        move || {
+            Owner::new(
+                contract_for_factory.clone(),
+                CloseTracker {
+                    closed: closed_for_factory.clone(),
+                },
+            )
+        },
+        ServeOptions {
+            expire_after: Duration::from_secs(600),
+            ..ServeOptions::default()
+        },
+    )
+    .unwrap();
+    let channel = ZenohChannel::new(&client_session, service_name)
+        .unwrap()
+        .with_timeout(Duration::from_secs(2));
+    let mut client = Client::new(channel, &contract);
+    client.open().unwrap();
+    client.call("echo", json!({"k": 1}), &[]).unwrap();
+    assert!(closed.lock().unwrap().is_empty());
+    let close_req = {
+        let s = client.state();
+        frame::encode(
+            &json!({"ncp": 2, "session": s.session, "seq": s.seq + 1, "op": "close", "ack": s.ack, "body": {}}),
+            &[],
+        )
+        .unwrap()
+    };
+    client.close().unwrap();
+    // Handler::close("closed") must have run immediately without waiting for expire_after.
+    assert_eq!(*closed.lock().unwrap(), vec!["closed".to_owned()]);
+    // A retransmitted close query still gets the kept ok response, and close() is not called twice.
+    let replies = client_session
+        .get(ncp_zenoh::exchange_key(service_name).unwrap())
+        .payload(close_req)
+        .timeout(Duration::from_secs(2))
+        .wait()
+        .unwrap();
+    let replayed = replies
+        .recv()
+        .unwrap()
+        .into_result()
+        .unwrap()
+        .payload()
+        .to_bytes()
+        .into_owned();
+    let msg = frame::decode(replayed, ncp::MAX_BOUND).unwrap().message;
+    assert_eq!(
+        (msg["outcome"].clone(), msg["seq"].clone()),
+        (json!("ok"), json!(2))
+    );
+    assert_eq!(*closed.lock().unwrap(), vec!["closed".to_owned()]);
+    server.stop(Duration::from_millis(50));
+    client_session.close().wait().unwrap();
+    server_session.close().wait().unwrap();
+}

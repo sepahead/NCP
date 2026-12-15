@@ -492,6 +492,22 @@ def scenarios() -> list[dict]:
                     "expect": ["rejected", "contract_mismatch"],
                 },
                 {"seq": 0, "op": "open", "ack": "none", "open": {"bound": 1000}, "expect": ["rejected", "bound_unacceptable"]},
+                {"seq": 0, "op": "open", "ack": "none", "open": {"bound": -1}, "expect": ["rejected", "bound_unacceptable"]},
+                {
+                    "seq": 0,
+                    "op": "open",
+                    "ack": "none",
+                    "open": {"contract": "0" * 64, "bound": -1},
+                    "expect": ["rejected", "contract_mismatch"],
+                },
+                {"seq": 0, "op": "open", "ack": "none", "open": {"bound": 1.0}, "expect": ["rejected", "body_invalid"]},
+                {
+                    "seq": 0,
+                    "op": "open",
+                    "ack": "none",
+                    "open": {"contract": "0" * 64, "bound": 1.0},
+                    "expect": ["rejected", "body_invalid"],
+                },
                 {
                     "seq": 0,
                     "op": "open",
@@ -500,6 +516,20 @@ def scenarios() -> list[dict]:
                     "expect": ["rejected", "bound_unacceptable"],
                 },
                 {"seq": 0, "op": "open", "ack": "none", "open": {"omit": "bound"}, "expect": ["rejected", "body_invalid"]},
+                {
+                    "seq": 0,
+                    "op": "open",
+                    "ack": "none",
+                    "open": {"bound": F.HANDSHAKE_BOUND, "run": None},
+                    "expect": ["rejected", "body_invalid"],
+                },
+                {
+                    "seq": 0,
+                    "op": "open",
+                    "ack": "none",
+                    "open": {"bound": F.HANDSHAKE_BOUND, "features": None},
+                    "expect": ["rejected", "body_invalid"],
+                },
                 {
                     "seq": 0,
                     "op": "open",
@@ -530,7 +560,7 @@ def scenarios() -> list[dict]:
                     "open_bound": F.HANDSHAKE_BOUND,
                     "open_features": {},
                 },
-                {"repeat": 11, "expect": ["ok", None]},
+                {"repeat": 17, "expect": ["ok", None]},
                 {
                     "seq": 1,
                     "op": "step",
@@ -630,7 +660,15 @@ def scenarios() -> list[dict]:
 # A verdict: {"kind": "ok" | "declined" | "rejected" | "ended" | "ignored" | "resend",
 # "code", "executed"} and, after it, the state {"seq", "opened", "ended"}.
 def clients() -> list[dict]:
-    open_ok = {"outcome": "ok", "code": None, "body": {"bound": F.HANDSHAKE_BOUND, "nonce": NONCE, "features": {}}}
+    open_body = {
+        "bound": F.HANDSHAKE_BOUND,
+        "application": "conformance",
+        "contract": CONTRACT_ID,
+        "implementation": "ncp-test/2",
+        "nonce": NONCE,
+        "features": {},
+    }
+    open_ok = {"outcome": "ok", "code": None, "body": open_body}
 
     def state(seq: int, opened: bool = True, ended: bool = False) -> dict:
         return {"seq": seq, "opened": opened, "ended": ended}
@@ -856,7 +894,16 @@ def clients() -> list[dict]:
         {
             "name": "open responses that break section 7.1",
             "lossy": False,
-            "cases": [["nonce"], ["no_nonce"], ["bound"], ["features"]],
+            "cases": [
+                ["nonce"],
+                ["no_nonce"],
+                ["bound"],
+                ["features"],
+                ["wrong_application"],
+                ["wrong_contract"],
+                ["no_implementation"],
+                ["unrequested_feature"],
+            ],
             "steps": [
                 {"do": "open", "expect": "sent"},
                 {"reply": {"outcome": "ok", "code": None, "body": "$code"}, "to": "own",
@@ -864,11 +911,15 @@ def clients() -> list[dict]:
                  "state": state(0, opened=False, ended=True)},
             ],
             "bodies": {
-                "nonce": {"bound": F.HANDSHAKE_BOUND, "nonce": "XYZ", "features": {}},
+                "nonce": {**open_body, "nonce": "XYZ"},
                 # an owner of an earlier revision, without a nonce
-                "no_nonce": {"bound": F.HANDSHAKE_BOUND, "features": {}},
-                "bound": {"bound": F.MAX_BOUND, "nonce": NONCE, "features": {}},
-                "features": {"bound": F.HANDSHAKE_BOUND, "nonce": NONCE, "features": []},
+                "no_nonce": {k: v for k, v in open_body.items() if k != "nonce"},
+                "bound": {**open_body, "bound": F.MAX_BOUND},
+                "features": {**open_body, "features": []},
+                "wrong_application": {**open_body, "application": "other"},
+                "wrong_contract": {**open_body, "contract": "0" * 64},
+                "no_implementation": {**open_body, "implementation": ""},
+                "unrequested_feature": {**open_body, "features": {"ncp.lockstep": {"rev": 5}}},
             },
         },
         {
@@ -1103,6 +1154,52 @@ def transcripts() -> list[dict]:
     ]
     partial_owner = {"role": "owner", "requests": 2, "declined": 0, "complete": False, "problems": False}
     partial_client = {**partial_owner, "role": "client"}
+    # Multiple openings of one open request (rule 7.1.8), same-nonce conflict, post-close client
+    # continuation, and an unanswered gap request masked by later exchanges.
+    open_req_frame = rec[0].frame
+    open_resp_1 = rec[1].frame
+    open_resp_msg = message_of(rec[1])
+    nonce_2 = "b" * 32
+    open_resp_2 = F.encode({**open_resp_msg, "body": {**open_resp_msg["body"], "nonce": nonce_2}})
+    open_resp_same_nonce_other = F.encode(
+        {**open_resp_msg, "body": {**open_resp_msg["body"], "implementation": "ncp-other/2"}}
+    )
+    two_openings_owner = [
+        T.Record(T.RECEIVED, 1000, open_req_frame),
+        T.Record(T.SENT, 2000, open_resp_1),
+        T.Record(T.RECEIVED, 3000, open_req_frame),
+        T.Record(T.SENT, 4000, open_resp_2),
+    ]
+    unprompted_second_opening = [
+        T.Record(T.RECEIVED, 1000, open_req_frame),
+        T.Record(T.SENT, 2000, open_resp_1),
+        T.Record(T.SENT, 3000, open_resp_2),
+    ]
+    same_nonce_open_conflict = [
+        T.Record(T.RECEIVED, 1000, open_req_frame),
+        T.Record(T.SENT, 2000, open_resp_1),
+        T.Record(T.RECEIVED, 3000, open_req_frame),
+        T.Record(T.SENT, 4000, open_resp_same_nonce_other),
+    ]
+    post_close_req = F.encode(
+        {"ncp": 2, "session": SESSION, "seq": 5, "op": "ncp.ping", "ack": F.identity(rec[-1].frame), "body": {}}
+    )
+    post_close_resp = F.encode(
+        {
+            "ncp": 2,
+            "session": SESSION,
+            "seq": 5,
+            "request": F.identity(post_close_req),
+            "outcome": "rejected",
+            "code": "session_ended",
+            "body": {},
+        }
+    )
+    client_after_close = rec + [
+        T.Record(T.SENT, rec[-1].time_ns + 1000, post_close_req),
+        T.Record(T.RECEIVED, rec[-1].time_ns + 2000, post_close_resp),
+    ]
+    owner_unanswered_gap = flipped[:2] + [T.Record(T.RECEIVED, flipped[1].time_ns, gap_request)] + flipped[2:]
 
     def expect(ok: bool, *, closed: bool = True, truncated: bool = False, chain_ok: bool | None = True,
                problems: bool | None = None, sessions: list[dict] | None = None, version: int = 2) -> dict:
@@ -1120,9 +1217,9 @@ def transcripts() -> list[dict]:
         ("with the key", keyed, KEY, expect(True)),
         ("keyed, read without the key", keyed, None, expect(False, chain_ok=None)),
         ("the declined exchange removed, chain not recomputed", rewrite(rec[:declined_at - 1] + rec[declined_at + 1 :]),
-         None, expect(False, chain_ok=False, sessions=[{**session, "requests": 4, "declined": 0, "problems": True}])),
+         None, expect(False, chain_ok=False, sessions=[{**session, "requests": 4, "declined": 0, "complete": False, "problems": True}])),
         ("the declined exchange removed, chain recomputed", resealed(rec[:declined_at - 1] + rec[declined_at + 1 :]),
-         None, expect(False, sessions=[{**session, "requests": 4, "declined": 0, "problems": True}])),
+         None, expect(False, sessions=[{**session, "requests": 4, "declined": 0, "complete": False, "problems": True}])),
         ("the last exchange and the end record removed", rewrite(rec[:-2], end=None), None,
          expect(False, closed=False, sessions=[{**session, "requests": 4, "complete": False, "problems": False}])),
         ("every direction flipped", rewrite(flipped), None,
@@ -1131,7 +1228,7 @@ def transcripts() -> list[dict]:
         ("every direction flipped, chain recomputed", resealed(flipped), None,
          expect(True, sessions=[{**session, "role": "owner", "problems": False}])),
         ("one response's direction flipped, chain recomputed", resealed(one_flipped), None,
-         expect(False, sessions=[{**session, "problems": True}])),
+         expect(False, sessions=[{**session, "complete": False, "problems": True}])),
         ("a time changed", rewrite(late_time), None, expect(False, chain_ok=False)),
         ("the last record torn", original[: header_end + 10] , None,
          expect(False, closed=False, truncated=True, sessions=[])),
@@ -1141,11 +1238,11 @@ def transcripts() -> list[dict]:
         ("version 1, verified with a key", bytes(v1), KEY, expect(False, closed=False, chain_ok=None, version=1)),
         ("without a key, verified with a key", original, KEY, expect(False)),
         ("two different ok responses to one request, chain recomputed", resealed(two_answers), None,
-         expect(False, sessions=[{**session, "problems": True}])),
+         expect(False, sessions=[{**session, "complete": False, "problems": True}])),
         ("an owner rejects a request with a gap, chain recomputed", resealed(owner_with(gap_answer("rejected", "seq_gap"))),
          None, expect(True, sessions=[{**owner_session, "problems": False}])),
         ("an owner admits a request with a gap, chain recomputed", resealed(owner_with(gap_answer("ok", None))),
-         None, expect(False, sessions=[{**owner_session, "requests": 6, "problems": True}])),
+         None, expect(False, sessions=[{**owner_session, "requests": 6, "complete": False, "problems": True}])),
         ("a received record shorter than a digest, chain recomputed", resealed(short), None, expect(False)),
         # Section 10.1: a verifier ignores members of the header that it does not know.
         ("a header with members that the verifier does not know, chain recomputed", resealed(rec, later_header),
@@ -1168,6 +1265,21 @@ def transcripts() -> list[dict]:
          None, expect(True, sessions=[{"role": "owner", "requests": 0, "declined": 0, "complete": False, "problems": False}])),
         ("the end record's time is earlier than the record before it, chain recomputed",
          resealed(rec, end_time=rec[-1].time_ns - 1), None, expect(False)),
+        ("two legitimate openings of one open request with distinct nonces, chain recomputed",
+         resealed(two_openings_owner), None,
+         expect(True, sessions=[{"role": "owner", "requests": 2, "declined": 0, "complete": False, "problems": False}])),
+        ("an owner emits two openings for a single open request, chain recomputed",
+         resealed(unprompted_second_opening), None,
+         expect(False, sessions=[{"role": "owner", "requests": 1, "declined": 0, "complete": False, "problems": True}])),
+        ("two different open responses with the same nonce, chain recomputed",
+         resealed(same_nonce_open_conflict), None,
+         expect(False, sessions=[{"role": "owner", "requests": 1, "declined": 0, "complete": False, "problems": True}])),
+        ("a client sends a request after close, chain recomputed",
+         resealed(client_after_close), None,
+         expect(False, sessions=[{**session, "complete": False, "problems": True}])),
+        ("an owner leaves an out-of-order request unanswered before closing, chain recomputed",
+         resealed(owner_unanswered_gap), None,
+         expect(False, sessions=[{**owner_session, "complete": False, "problems": True}])),
     ]
     out = []
     for name, data, key, expected in cases:

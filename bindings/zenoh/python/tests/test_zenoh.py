@@ -510,6 +510,75 @@ class Holding(Direct):
         super().send(frame)
 
 
+class RoundsAndTimeoutRoutingTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.servers: list = []
+
+    def tearDown(self) -> None:
+        for server in self.servers:
+            server.stop(0.0)
+
+    def test_close_releases_rounds_member_immediately_while_retaining_close_reply(self) -> None:
+        contract = ncp.Contract.from_bytes(
+            b'{"ncp_contract":1,"application":"world","version":"1","operations":{"act":{}},"streams":{}}'
+        )
+        rounds = ncp.Rounds(
+            contract,
+            "act",
+            ["a"],
+            lambda number, inputs: {agent: {"round": number} for agent, _ in inputs},
+            deadline=5.0,
+        )
+        server = ncp_zenoh.Server(None, "test/rounds", rounds.owner, expire_after_s=600.0, observer=QUIET)
+        self.servers.append(server)
+        ch1 = Direct(server)
+        c1 = ncp.Client(
+            ch1, contract, features={ncp.rounds.FEATURE: ncp.rounds.PARAMETERS}, timeout=0.5, retries=1, observer=QUIET
+        )
+        c1.open()
+        r1 = c1.call("act", {"ncp.round": {"agent": "a", "round": 1}})
+        self.assertEqual(ncp.RoundRecord.of(r1, "a", expected_round=1).agents, ("a",))
+        # Capture close frame to confirm retransmission still returns the kept reply after finish().
+        orig_send = ch1.send
+        sent_frames: list[bytes] = []
+
+        def record_send(frame: bytes) -> None:
+            sent_frames.append(frame)
+            orig_send(frame)
+
+        ch1.send = record_send  # type: ignore[method-assign]
+        c1.close()
+        # A new session for member "a" must bind immediately without waiting for expire_after_s.
+        c2 = ncp.Client(
+            Direct(server), contract, features={ncp.rounds.FEATURE: ncp.rounds.PARAMETERS}, timeout=0.5, retries=1, observer=QUIET
+        )
+        c2.open()
+        r2 = c2.call("act", {"ncp.round": {"agent": "a", "round": 2}})
+        self.assertEqual(ncp.RoundRecord.of(r2, "a", expected_round=2).agents, ("a",))
+        c2.close()
+        # Retransmitting session 1's close frame still yields the kept ok response.
+        replies: queue.SimpleQueue = queue.SimpleQueue()
+        server._on_query(FakeQuery(sent_frames[-1], replies))
+        replayed = F.decode(replies.get(timeout=2.0), F.MAX_BOUND).message
+        self.assertEqual((replayed["outcome"], replayed["seq"]), ("ok", 2))
+
+    def test_query_timeout_scales_with_channel_timeout(self) -> None:
+        seen_timeouts: list[float] = []
+
+        class FakeSession:
+            def get(self, key, callback, *, payload, timeout):
+                seen_timeouts.append(timeout)
+
+            def is_closed(self) -> bool:
+                return False
+
+        ch_short = ncp_zenoh.ZenohChannel(FakeSession(), "svc", timeout=1.0)
+        ch_short.send(b"frame")
+        ch_long = ncp_zenoh.ZenohChannel(FakeSession(), "svc", timeout=30.0)
+        ch_long.send(b"frame")
+        self.assertEqual(seen_timeouts, [ncp_zenoh.QUERY_TIMEOUT_S, 30.0])
+
+
 class LockstepRoutingTests(unittest.TestCase):
     """The lockstep profile behind the routing of the Python server, which keeps one owner for each
     session identifier (profile revision 4; finding R1 of the review of revision 5)."""

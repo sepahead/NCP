@@ -64,9 +64,19 @@ _IDENTITY = re.compile(r"[0-9a-f]{64}\Z")
 _NONCE = re.compile(r"[0-9a-f]{32}\Z")
 _CODE = re.compile(r"[a-z_]{1,64}\Z")
 _STREAM = re.compile(r"[A-Za-z0-9_./-]{1,256}\Z")
+_SESSION_MATCH = _SESSION.match
+_NAME_MATCH = _NAME.match
+_IDENTITY_MATCH = _IDENTITY.match
+_NONCE_MATCH = _NONCE.match
+_CODE_MATCH = _CODE.match
+_STREAM_MATCH = _STREAM.match
 _REQUEST_MEMBERS = frozenset({"ncp", "session", "seq", "op", "ack", "body"})
+_REQUEST_MEMBERS_ATT = frozenset({"ncp", "session", "seq", "op", "ack", "body", "att"})
 _RESPONSE_MEMBERS = frozenset({"ncp", "session", "seq", "request", "outcome", "code", "body"})
+_RESPONSE_MEMBERS_ATT = frozenset({"ncp", "session", "seq", "request", "outcome", "code", "body", "att"})
 _STREAM_MEMBERS = frozenset({"ncp", "stream", "seq", "prev", "contract", "body"})
+_STREAM_MEMBERS_ATT = frozenset({"ncp", "stream", "seq", "prev", "contract", "body", "att"})
+_OUTCOMES_SET = frozenset(OUTCOMES)
 
 
 class CallError(Exception):
@@ -100,16 +110,16 @@ def executed(code: str) -> Executed:
 
 
 def is_identity(value: Any) -> bool:
-    return type(value) is str and _IDENTITY.match(value) is not None
+    return type(value) is str and len(value) == 64 and _IDENTITY_MATCH(value) is not None
 
 
 def is_session(value: Any) -> bool:
-    return type(value) is str and _SESSION.match(value) is not None
+    return type(value) is str and len(value) == 36 and _SESSION_MATCH(value) is not None
 
 
 def is_name(value: Any) -> bool:
     """An operation name, feature name, or stream type name (spec section 6)."""
-    return type(value) is str and _NAME.match(value) is not None
+    return type(value) is str and _NAME_MATCH(value) is not None
 
 
 def reason_of(body: Any) -> str | None:
@@ -120,7 +130,7 @@ def reason_of(body: Any) -> str | None:
 
 
 def is_nonce(value: Any) -> bool:
-    return type(value) is str and _NONCE.match(value) is not None
+    return type(value) is str and len(value) == 32 and _NONCE_MATCH(value) is not None
 
 
 def feature_of(op: str) -> str | None:
@@ -132,11 +142,11 @@ def feature_of(op: str) -> str | None:
 
 
 def is_code(value: Any) -> bool:
-    return type(value) is str and _CODE.match(value) is not None
+    return type(value) is str and _CODE_MATCH(value) is not None
 
 
 def is_stream(value: Any) -> bool:
-    return type(value) is str and _STREAM.match(value) is not None
+    return type(value) is str and _STREAM_MATCH(value) is not None
 
 
 def _counter(value: Any) -> bool:
@@ -150,46 +160,95 @@ def foreign(message: dict[str, Any]) -> bool:
     number. It is not a bad frame, whatever its other members: the owner rejects it with
     `wrong_protocol` (rule 7.3.2)."""
     ncp = message.get("ncp")
-    return _counter(ncp) and ncp != PROTOCOL and is_session(message.get("session")) and _counter(message.get("seq"))
+    return type(ncp) is int and ncp >= 0 and ncp != PROTOCOL and is_session(message.get("session")) and _counter(message.get("seq"))
 
 
-def check_request(message: dict[str, Any]) -> None:
+def check_request(
+    message: dict[str, Any],
+    *,
+    known_session: str | None = None,
+    known_ack: str | None = None,
+    known_ops: frozenset[str] | None = None,
+) -> None:
     """Raise FrameError unless the message has the request form of section 6.1."""
-    if message.keys() - {"att"} != _REQUEST_MEMBERS:
+    keys = message.keys()
+    n = len(keys)
+    if not ((n == 6 and keys == _REQUEST_MEMBERS) or (n == 7 and keys == _REQUEST_MEMBERS_ATT)):
         raise FrameError("request members")
+    ncp_v = message["ncp"]
+    seq = message["seq"]
+    session = message["session"]
+    op = message["op"]
     ack = message["ack"]
     if not (
-        _counter(message["ncp"])
-        and is_session(message["session"])
-        and _counter(message["seq"])
-        and is_name(message["op"])
-        and (ack is None or is_identity(ack))
+        type(ncp_v) is int
+        and ncp_v >= 0
+        and type(seq) is int
+        and seq >= 0
+        and (
+            (known_session is not None and session == known_session)
+            or (type(session) is str and len(session) == 36 and _SESSION_MATCH(session) is not None)
+        )
+        and (
+            (known_ops is not None and type(op) is str and op in known_ops)
+            or (type(op) is str and _NAME_MATCH(op) is not None)
+        )
+        and (
+            ack is None
+            or (known_ack is not None and ack == known_ack)
+            or (type(ack) is str and len(ack) == 64 and _IDENTITY_MATCH(ack) is not None)
+        )
     ):
         raise FrameError("request member types")
 
 
-def check_response(message: dict[str, Any]) -> None:
+def check_response(
+    message: dict[str, Any],
+    *,
+    known_session: str | None = None,
+    known_request: str | None = None,
+) -> None:
     """Raise FrameError unless the message has the response form of section 6.2."""
-    if message.keys() - {"att"} != _RESPONSE_MEMBERS:
+    keys = message.keys()
+    n = len(keys)
+    if not ((n == 7 and keys == _RESPONSE_MEMBERS) or (n == 8 and keys == _RESPONSE_MEMBERS_ATT)):
         raise FrameError("response members")
-    outcome, code = message["outcome"], message["code"]
-    if not _counter(message["ncp"]) or outcome not in OUTCOMES:
+    ncp_v = message["ncp"]
+    outcome = message["outcome"]
+    if type(ncp_v) is not int or ncp_v < 0 or type(outcome) is not str or outcome not in _OUTCOMES_SET:
         raise FrameError("response member types")
-    names = is_session(message["session"]) and _counter(message["seq"]) and is_identity(message["request"])
+    code = message["code"]
+    session = message["session"]
+    seq = message["seq"]
+    req = message["request"]
+    names = (
+        type(seq) is int
+        and seq >= 0
+        and (
+            (known_session is not None and session == known_session)
+            or (type(session) is str and len(session) == 36 and _SESSION_MATCH(session) is not None)
+        )
+        and (
+            (known_request is not None and req == known_request)
+            or (type(req) is str and len(req) == 64 and _IDENTITY_MATCH(req) is not None)
+        )
+    )
     if outcome == "ok":
         valid = code is None and names
     elif outcome == "ended":
-        nameless = message["session"] is None and message["seq"] is None and message["request"] is None
-        valid = is_code(code) and type(message["body"]) is dict and (names or nameless)
+        nameless = session is None and seq is None and req is None
+        valid = (type(code) is str and _CODE_MATCH(code) is not None) and type(message["body"]) is dict and (names or nameless)
     else:
-        valid = is_code(code) and type(message["body"]) is dict and names
+        valid = (type(code) is str and _CODE_MATCH(code) is not None) and type(message["body"]) is dict and names
     if not valid:
         raise FrameError("response member types")
 
 
 def check_stream_message(message: dict[str, Any]) -> None:
     """Raise FrameError unless the message has the stream form of section 6.3."""
-    if message.keys() - {"att"} != _STREAM_MEMBERS:
+    keys = message.keys()
+    n = len(keys)
+    if not ((n == 6 and keys == _STREAM_MEMBERS) or (n == 7 and keys == _STREAM_MEMBERS_ATT)):
         raise FrameError("stream message members")
     seq, prev = message["seq"], message["prev"]
     if not (

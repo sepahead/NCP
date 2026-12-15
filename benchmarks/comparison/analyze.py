@@ -769,7 +769,7 @@ def main() -> None:
     protocol = schedule.get("protocol", "PROTOCOL.md")
     # Protocols 3 and 5 run the arms of protocol 2 with revision 7 of the SDKs, without and with the speed
     # changes, and are analysed in the same way.
-    two = protocol in ("PROTOCOL-2.md", "PROTOCOL-3.md", "PROTOCOL-5.md")
+    two = protocol in ("PROTOCOL-2.md", "PROTOCOL-3.md", "PROTOCOL-5.md", "PROTOCOL-6.md")
     final = final_rows(rows)
     stats = statistics_by_config(final, schedule["blocks"])
     result = (hypotheses_2 if two else hypotheses)(stats, schedule["blocks"])
@@ -812,8 +812,12 @@ def main() -> None:
     (args.results / "summary.md").write_text(summary(stats, result, parts, context, integrity))
     global SOURCE
     code = f"commit {schedule['commit'][:7]}" if "commit" in schedule else context["started"][:10]
-    number = {"PROTOCOL.md": 1, "PROTOCOL-2.md": 2, "PROTOCOL-3.md": 3, "PROTOCOL-5.md": 5}[protocol]
-    revision = {3: "revision 7", 5: "revision 7 with the speed changes"}.get(number, "before revision 3")
+    number = {"PROTOCOL.md": 1, "PROTOCOL-2.md": 2, "PROTOCOL-3.md": 3, "PROTOCOL-5.md": 5, "PROTOCOL-6.md": 6}[protocol]
+    revision = {
+        3: "revision 7",
+        5: "revision 7 with the speed changes",
+        6: "revision 7 with December hardening and Python optimizations",
+    }.get(number, "before revision 3")
     SOURCE = (
         f"Comparison benchmark, protocol {number}, {context['started'][:10]}, one laptop. NCP 2 SDKs of "
         f"{code}, {revision}. Values: {args.results.name}/summary.md."

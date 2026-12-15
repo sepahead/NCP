@@ -10,7 +10,7 @@ The [design record](../docs/design/NCP-2-DESIGN.md) gives the reasons for each d
 NCP couples independently owned programs, each in its own process.
 It defines one frame format and two interaction patterns:
 
-- **Exchange.** A client sends one request at a time to an owner. The owner admits each request at most once, keeps its answer, and gives every copy of the request the same answer. Use exchanges for simulation steps and for any operation that must not run twice.
+- **Exchange.** A client sends one request at a time to an owner. Within an opening, the owner admits requests in sequence order, admits each positive-sequence request at most once across openings under section 7.7, keeps the latest admitted response, and returns that kept response to copies of the latest request while the opening holds it. After any failure, the client reports a truthful execution verdict: executed, not executed, or possibly executed. `open` is repeatable (rule 7.1.8), and a logical application retry in a new opening is a new request. Use exchanges for simulation steps and stateful operations where duplicate execution of one request or false failure verdicts matter.
 - **Stream.** A publisher sends a sequence of messages to zero or more subscribers. Subscribers detect loss, reordering, and changed messages. Use streams for live sensor data and for monitors and recorders.
 
 NCP defines the bindings that carry frames (section 9), a transcript format (section 10), the identity and the checked shapes of application contracts (section 11), and authenticated frames (section 13.2).
@@ -172,7 +172,7 @@ A stream message is an object with exactly these members (`att` is optional):
 
 3. Until the owner sends the `open` response, both sides use the bound 65,536.
 4. The owner checks the request in this order:
-   1. If `ack` is not `null`, or the body is not an object with the members above and their types, it rejects with `body_invalid`.
+   1. If `ack` is not `null`, or the body is not an object with the members above and their types (including optional `run` and `features`, which MUST have their declared types when present, and `bound`, which MUST be an integer), it rejects with `body_invalid`.
    2. If the application and the contract do not name one contract of the owner, it rejects with `contract_mismatch`. An owner MAY accept several contracts of its application, for example two versions during an upgrade.
    3. If `bound` is outside the range, it rejects with `bound_unacceptable`.
    4. The owner MAY refuse the session for a reason of its own, such as a limit on open sessions, with the code `refused`.
@@ -193,10 +193,10 @@ A stream message is an object with exactly these members (`att` is optional):
    An owner enables only features that it knows and that the request lists. A client MUST NOT use a feature that the response does not list.
    The `open` response MUST fit the bound 65,536 (rule 7.1.3). If the parameters of the features that the owner would enable do not fit, the owner refuses the session with `refused`.
    A client MUST ignore members of this body that it does not know. Later versions can add members.
-   A client MUST check that `bound` is from 65,536 to the bound that it requested, that `nonce` has the form above, and that `features`, if present, is an object. Otherwise the session ends, and the `open` request is possibly executed. An owner of an earlier revision, which sends no nonce, therefore opens no session with a client of this revision.
+   A client MUST check that `bound` is from 65,536 to the bound that it requested, that `application` and `contract` match the contract that it requested, that `implementation` is a non-empty string, that `nonce` has the form above, and that `features`, if present, is an object whose every key was requested in `open` and whose every value is an object. Otherwise the session ends, and the `open` request is possibly executed. An owner of an earlier revision, which sends no nonce, therefore opens no session with a client of this revision.
 6. After the `open` response, both sides use the session bound for all frames of the session.
 7. A client that sends `open` again after a time limit sends the same frame, so that every copy names the same session.
-8. An opening is not at most once: a delayed copy of `open` can open the session again after the owner lost it (rule 7.6.4), and on the byte-stream binding a copy of `open` on another connection opens a session there. What an owner does when it accepts `open` must therefore be safe to repeat. A profile MUST NOT let the acceptance of `open` change state that outlives the session, and an application SHOULD NOT. Such a change belongs in a request other than `open`, for example a feature operation (section 15, rule 3): an owner admits that request at most once, and only in the opening whose `open` response the request acknowledges (section 7.7, property 1).
+8. An opening is not at most once: a delayed copy of `open` can open the session again after the owner lost it (rule 7.6.4), and on the byte-stream binding a copy of `open` on another connection opens a session there. What an owner does when it accepts `open` must therefore be safe to repeat. A profile MUST NOT let the acceptance of `open` change state that outlives the session, and an application MUST NOT trigger irreversible external effects on `open`. Such a change belongs in a request other than `open`, for example a feature operation (section 15, rule 3): an owner admits that request at most once, and only in the opening whose `open` response the request acknowledges (section 7.7, property 1).
 
 ### 7.2 Owner state
 
@@ -298,7 +298,7 @@ These properties hold under four assumptions:
 
 Under these assumptions, for every network that loses, repeats, delays, or reorders frames, and with crashes and restarts of the owner and the client and with the expiry of sessions:
 
-1. **At most once.** An owner admits each request at most once. No request with `seq` greater than 0 is admitted by two openings. So no request is executed twice, also across restarts of the owner and the expiry of sessions.
+1. **At most once.** Within one opening, an owner admits each request at most once. No request with `seq` greater than 0 is admitted by two openings. So no positive-sequence wire request is executed twice, also across restarts of the owner and the expiry of sessions. Here "executed" means the owner began executing the admitted request; durable completion and logical deduplication of a fresh request sent in a new opening remain application responsibilities.
 2. **In order.** An owner admits the requests of a session in sequence order, without gaps.
 3. **Acknowledged.** An owner admits request `n + 1` only after the client acknowledged response `n` by its identity.
 4. **ok is true.** A response that the client accepts as `ok` is the response to its own request, from one execution.
@@ -403,9 +403,10 @@ A verifier MUST check, and report each failure:
 
 - the digest of every frame, and the chain value of every record;
 - for each exchange session, the direction of every frame: a client sends requests and receives responses, and an owner receives requests and sends responses;
-- in a client's transcript, that the client sends its requests in order: each `seq` one more than that of the last request that the owner admitted, with `ack` naming the response to it (property 7.7.8);
-- in an owner's transcript, that the owner admits no request out of that order: its response to such a request is `rejected`, or `ended` with `session_expired` or `shutdown`. A received request out of order is not a failure by itself, because the client sent it;
-- that two responses to one request are the same bytes, unless one of them is `rejected`, or `ended` with `session_expired` or `shutdown`: an owner sends a kept response again byte for byte (section 7.3, rule 5);
+- in a client's transcript, that the client sends its requests in order: each `seq` one more than that of the last request that the owner admitted, with `ack` naming the response to it (property 7.7.8), and that the client sends no new positive-sequence request after receiving `ok` to `close`, an `ended` response, or `rejected` to a request with `seq` greater than 0 (section 7.4 and rule 7.6.4);
+- in an owner's transcript, that the owner admits no request out of that order or after the opening ended: its response to such a request is `rejected`, or `ended` with `session_expired` or `shutdown`. A received request out of order is not a failure by itself, because the client sent it;
+- that two responses to one request are the same bytes, unless one of them is `rejected`, or `ended` with `session_expired` or `shutdown`, or both are `ok` responses to an `open` request (`seq` 0) with distinct valid nonces representing separate openings (rule 7.1.8): within an opening, an owner sends a kept response again byte for byte (section 7.3, rule 5);
+- that every recorded request receives a response (no unanswered request is masked by a later request);
 - that the times do not decrease;
 - the streams of section 8, with any contract;
 - frames that are not NCP messages.
@@ -413,7 +414,7 @@ A verifier MUST check, and report each failure:
 A verifier that is given a key MUST report a failure for a transcript that is not authenticated with that key: a transcript of version 1, or one whose `chain` is not `hmac-sha256`.
 
 A verifier reports a record that ends before its length as a truncated transcript and verifies every record before it.
-A session is **complete** if the transcript has its `open` request, a response to every request, and the `ok` response to `close`.
+A session is **complete** if the transcript has its `open` request, a response to every recorded request, the `ok` response to `close`, and no session protocol problems.
 A complete, verified transcript is internally consistent. It shows which frames the recorder sent and received, and in which order, as far as the file can be trusted. Without a key, anyone can write a transcript that verifies. A transcript with `hmac-sha256` verifies only with the key (section 13.2).
 
 A verifier SHOULD accept transcripts of version 1, whose files start with `4E 43 50 54 00 00 00 01`, have no header, and have records without chain values.

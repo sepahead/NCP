@@ -218,6 +218,53 @@ def _features(value: Any) -> bool:
     )
 
 
+_NOTE_OK = Note("admitted", "ok", executed=True)
+_NOTE_ADMITTED_OK = Note("admitted", "ok")
+_NOTE_REPEATED = Note("repeated")
+
+
+def _encode_reply(
+    session: str,
+    seq: int,
+    request_id: str,
+    key: bytes | None,
+    outcome: str,
+    code: str | None,
+    body: Any,
+    limit: int | None = None,
+) -> tuple[bytes, bytes]:
+    message = {
+        "ncp": PROTOCOL,
+        "session": session,
+        "seq": seq,
+        "request": request_id,
+        "outcome": outcome,
+        "code": code,
+        "body": body,
+    }
+    return F._encode_with_digest(message, key=key, limit=limit, check_body_only=True)
+
+
+def _reject(
+    state: OwnerState,
+    session: str,
+    seq: int,
+    request_id: str,
+    key: bytes | None,
+    code: str,
+    text: str = "",
+    reason: str | None = None,
+) -> tuple[OwnerState, bytes, Note]:
+    body: dict[str, Any] = {"detail": detail(text)} if text else {}
+    if reason is not None:
+        body[REASON] = reason  # after "detail" in the order of the names
+    return (
+        state,
+        _encode_reply(session, seq, request_id, key, "rejected", code, body)[0],
+        Note("rejected", "rejected", code, text or None),
+    )
+
+
 def step(
     config: OwnerConfig, state: OwnerState, decoded: F.Decoded, handler: Any
 ) -> tuple[OwnerState, bytes, Note]:
@@ -227,75 +274,78 @@ def step(
     Otherwise return the new state, the response frame, and a note of what happened.
     """
     request = decoded.message
-    if not foreign(request):  # a request of another protocol version gets wrong_protocol below
-        check_request(request)
+    kept = state.kept
+    if request.get("ncp") == PROTOCOL or not foreign(request):
+        check_request(
+            request,
+            known_session=state.session,
+            known_ack=None if kept is None else kept.identity,
+            known_ops=None if state.contract is None else state.contract.operations,
+        )
     request_id = decoded.identity
     session, seq, op = request["session"], request["seq"], request.get("op")
     key = config.key
 
-    def reply(outcome: str, code: str | None, body: Any, limit: int | None = None) -> bytes:
-        message = {
-            "ncp": PROTOCOL,
-            "session": session,
-            "seq": seq,
-            "request": request_id,
-            "outcome": outcome,
-            "code": code,
-            "body": body,
-        }
-        return F.encode(message, key=key, limit=limit)
-
-    def reject(code: str, text: str = "", reason: str | None = None) -> tuple[OwnerState, bytes, Note]:
-        body: dict[str, Any] = {"detail": detail(text)} if text else {}
-        if reason is not None:
-            body[REASON] = reason  # after "detail" in the order of the names
-        return state, reply("rejected", code, body), Note("rejected", "rejected", code, text or None)
-
     if request["ncp"] != PROTOCOL:
-        return reject("wrong_protocol")
+        return _reject(state, session, seq, request_id, key, "wrong_protocol")
     if state.session is None:
         if seq == 0 and op == "open":
+            def reply(outcome: str, code: str | None, body: Any, limit: int | None = None) -> bytes:
+                return _encode_reply(session, seq, request_id, key, outcome, code, body, limit)[0]
+
+            def reject(code: str, text: str = "", reason: str | None = None) -> tuple[OwnerState, bytes, Note]:
+                return _reject(state, session, seq, request_id, key, code, text, reason)
+
             return _open(config, state, request, request_id, reply, reject, handler)
         if seq == 0:
-            return reject("not_open")
-        return state, reply("ended", "session_expired", {}), Note("expired", "ended", "session_expired")
+            return _reject(state, session, seq, request_id, key, "not_open")
+        return (
+            state,
+            _encode_reply(session, seq, request_id, key, "ended", "session_expired", {})[0],
+            Note("expired", "ended", "session_expired"),
+        )
     if session != state.session:
-        return reject("wrong_session")
-    kept = state.kept
+        return _reject(state, session, seq, request_id, key, "wrong_session")
     if kept is not None and seq == state.high:
         if request_id == kept.request:
-            return state, kept.response, Note("repeated")
-        return reject("seq_conflict")
+            return state, kept.response, _NOTE_REPEATED
+        return _reject(state, session, seq, request_id, key, "seq_conflict")
     if seq <= state.high:
-        return reject("seq_stale")
+        return _reject(state, session, seq, request_id, key, "seq_stale")
     if seq > state.high + 1:
-        return reject("seq_gap")
+        return _reject(state, session, seq, request_id, key, "seq_gap")
     if state.ended:
-        return reject("session_ended")
+        return _reject(state, session, seq, request_id, key, "session_ended")
     ack = request["ack"]
     if ack is None:
-        return reject("ack_missing")
+        return _reject(state, session, seq, request_id, key, "ack_missing")
     if kept is None or ack != kept.identity:
-        return reject("ack_mismatch")
+        return _reject(state, session, seq, request_id, key, "ack_mismatch")
     if op == "open":
-        return reject("already_open")
+        return _reject(state, session, seq, request_id, key, "already_open")
     if state.stopping:
-        return state, reply("ended", "shutdown", {}), Note("shutdown", "ended", "shutdown")
+        return (
+            state,
+            _encode_reply(session, seq, request_id, key, "ended", "shutdown", {})[0],
+            Note("shutdown", "ended", "shutdown"),
+        )
     # Rule 11: the request is admitted. Every response from here on is kept.
     note: Note
     ends = False
     if op == "close":
-        response, note, ends = reply("ok", None, {}), Note("admitted", "ok"), True
+        response, raw_digest = _encode_reply(session, seq, request_id, key, "ok", None, {})
+        note, ends = _NOTE_ADMITTED_OK, True
     elif op == "ncp.ping":
-        response, note = reply("ok", None, {}), Note("admitted", "ok")
+        response, raw_digest = _encode_reply(session, seq, request_id, key, "ok", None, {})
+        note = _NOTE_ADMITTED_OK
     else:
-        response, note = _call(config, state, decoded, op, reply, handler)
+        response, raw_digest, note = _call(config, state, decoded, op, session, seq, request_id, key, handler)
         ends = note.outcome == "ended"
     new_state = OwnerState(
         state.session,
         state.bound,
         seq,
-        Kept(request_id, response, F.identity(response)),
+        Kept(request_id, response, raw_digest.hex()),
         ends,
         op == "close",
         state.stopping,
@@ -308,8 +358,16 @@ def step(
 
 
 def _call(
-    config: OwnerConfig, state: OwnerState, decoded: F.Decoded, op: str, reply: Any, handler: Any
-) -> tuple[bytes, Note]:
+    config: OwnerConfig,
+    state: OwnerState,
+    decoded: F.Decoded,
+    op: str,
+    session: str,
+    seq: int,
+    request_id: str,
+    key: bytes | None,
+    handler: Any,
+) -> tuple[bytes, bytes, Note]:
     """Rule 12 for an operation of the application."""
     message = decoded.message
     contract, nonce = state.contract, state.nonce
@@ -317,23 +375,27 @@ def _call(
     # A feature operation of a feature that the session enabled belongs to the profile that
     # defines the feature: the handler serves it, and the contract and its schemas do not apply
     # (rule 12; section 15, rule 3). Any other operation outside the contract is unknown.
-    feature = feature_of(op)
-    of_feature = feature is not None and feature in state.features
+    of_feature = False
+    if state.features and op.startswith(RESERVED):
+        feature = feature_of(op)
+        of_feature = feature is not None and feature in state.features
     if not of_feature and op not in contract.operations:
-        return reply("declined", "unknown_op", {}), Note("admitted", "declined", "unknown_op")
+        response, raw_digest = _encode_reply(session, seq, request_id, key, "declined", "unknown_op", {})
+        return response, raw_digest, Note("admitted", "declined", "unknown_op")
     body = message["body"]
-    if not of_feature:
+    if not of_feature and contract._request_schemas:
         mismatch = contract.check_request(op, body)
         if mismatch is not None:
             text = detail(f"request schema: {mismatch}")
-            return reply("declined", "body_invalid", {"detail": text}), Note("admitted", "declined", "body_invalid", text)
+            response, raw_digest = _encode_reply(session, seq, request_id, key, "declined", "body_invalid", {"detail": text})
+            return response, raw_digest, Note("admitted", "declined", "body_invalid", text)
     request = Request(
         op,
         body,
         decoded.arrays,
-        message["seq"],
-        message["session"],
-        decoded.identity,
+        seq,
+        session,
+        request_id,
         contract,
         state.run,
         state.features,
@@ -347,7 +409,8 @@ def _call(
         if fault is not None:
             # A decline that NCP cannot send is a defect of the application while it checked the
             # body (rule 12): the session ends, and the client learns nothing false.
-            return reply("ended", "owner_failure", {}), Note(
+            response, raw_digest = _encode_reply(session, seq, request_id, key, "ended", "owner_failure", {})
+            return response, raw_digest, Note(
                 "application_error", "ended", "owner_failure", fault, error=ValueError(fault)
             )
         text = detail(declined.detail)
@@ -365,30 +428,37 @@ def _call(
             }
         try:
             # Members in the order of their names, as every NCP encoder writes them.
-            response = reply("declined", code, dict(sorted({**facts, **core}.items())), limit=state.bound)
+            response, raw_digest = _encode_reply(
+                session, seq, request_id, key, "declined", code, dict(sorted({**facts, **core}.items())), limit=state.bound
+            )
         except Exception:  # noqa: BLE001 - members that cannot be sent leave the detail and the reason
             # Members that cannot be encoded, or that make the response larger than the session's
             # bound: decline with the detail and the reason alone, which always fit.
-            response = reply("declined", code, dict(sorted(core.items())))
-        return response, Note("admitted", "declined", code, text or None)
+            response, raw_digest = _encode_reply(session, seq, request_id, key, "declined", code, dict(sorted(core.items())))
+        return response, raw_digest, Note("admitted", "declined", code, text or None)
     except Exception as error:  # noqa: BLE001 - a failure while checking ends the session (rule 12)
-        return reply("ended", "owner_failure", {}), Note(
+        response, raw_digest = _encode_reply(session, seq, request_id, key, "ended", "owner_failure", {})
+        return response, raw_digest, Note(
             "application_error", "ended", "owner_failure", "the application failed while it checked the body", error=error
         )
     try:
         result = handler.execute(request)
     except Exception as error:  # noqa: BLE001 - any application failure ends the session
-        return reply("ended", "owner_failure", {}), Note(
+        response, raw_digest = _encode_reply(session, seq, request_id, key, "ended", "owner_failure", {})
+        return response, raw_digest, Note(
             "application_error", "ended", "owner_failure", "the application failed", True, error
         )
     try:
-        return reply("ok", None, result, limit=state.bound), Note("admitted", "ok", executed=True)
+        response, raw_digest = _encode_reply(session, seq, request_id, key, "ok", None, result, limit=state.bound)
+        return response, raw_digest, _NOTE_OK
     except F.TooLarge as error:
         body_out = {"json": error.size, "limit": error.limit} if error.json else {"size": error.size, "bound": state.bound}
-        return reply("ended", "result_too_large", body_out), Note("admitted", "ended", "result_too_large", executed=True)
+        response, raw_digest = _encode_reply(session, seq, request_id, key, "ended", "result_too_large", body_out)
+        return response, raw_digest, Note("admitted", "ended", "result_too_large", executed=True)
     except FrameError as error:
         text = detail(f"the result cannot be sent: {error}")
-        return reply("ended", "owner_failure", {"detail": text}), Note(
+        response, raw_digest = _encode_reply(session, seq, request_id, key, "ended", "owner_failure", {"detail": text})
+        return response, raw_digest, Note(
             "application_error", "ended", "owner_failure", text, True, error
         )
 
@@ -414,12 +484,14 @@ def _open(
         return reject("body_invalid", "open body")
     if not {"application", "contract", "bound"} <= body.keys() <= {"application", "contract", "bound", "run", "features"}:
         return reject("body_invalid", "open members")
-    bound, run, features = body["bound"], body.get("run"), body.get("features", {})
+    has_run = "run" in body
+    run = body["run"] if has_run else None
+    bound, features = body["bound"], body.get("features", {})
     if (
         type(body["application"]) is not str
         or not is_identity(body["contract"])
         or type(bound) is not int
-        or not (run is None or (type(run) is str and len(run) <= MAX_RUN))
+        or (has_run and (type(run) is not str or len(run) > MAX_RUN))
         or not _features(features)
     ):
         return reject("body_invalid", "open member types")

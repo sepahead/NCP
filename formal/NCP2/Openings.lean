@@ -2,7 +2,7 @@
 Openings and their nonces (spec 7.1 and 7.7, property 1, assumption A4).
 
 The first exchange of every history is the acceptance of an `open` input, and its response carries
-the nonce of that input. So two runs whose `open` inputs have different nonces have different first
+the nonce of that input. So two runs whose openings have different nonces have different first
 responses, and `Chain.shared_prefix` then shows that they admit no common request after `open`.
 -/
 import NCP2.Client
@@ -47,17 +47,21 @@ input whose nonce its response carries. -/
 theorem run_head {o : Owner} (hinv : Inv H o) (inputs : List Input) (x : Exchange)
     (hx : (run H app o inputs).log.head? = some x) :
     o.log.head? = some x ∨
-      ∃ r b bd, Input.req r b ∈ inputs ∧ r.op = .openSession ∧ x.request = r ∧
-        x.response = reply H r .ok none (.opened bd b.nonce) := by
+      ∃ n bd, OpeningNonce H app o inputs n ∧ x.response = reply H x.request .ok none (.opened bd n) := by
   induction inputs generalizing o with
   | nil => exact Or.inl hx
   | cons i rest ih =>
-    rcases ih (inv_apply hinv i) hx with h | ⟨r, b, bd, hmem, hop, hreq, hresp⟩
+    rcases ih (inv_apply hinv i) hx with h | ⟨n, bd, hn, hresp⟩
     · cases i with
       | req r b =>
         by_cases hempty : o.log = []
         · obtain ⟨hreq, hop, bd, hresp⟩ := step_head hinv hempty r b x h
-          exact Or.inr ⟨r, b, bd, by simp, hop, hreq, hresp⟩
+          refine Or.inr ⟨b.nonce, bd, ⟨[], r, b, rest, rfl, hop, rfl, hempty, ?_⟩, by rw [hreq, hresp]⟩
+          intro he
+          change (step H app o r b).1.log.head? = some x at h
+          simp only [run] at he
+          rw [he] at h
+          cases h
         · obtain ⟨t, ht⟩ := step_log_prefix (H := H) (app := app) hinv r b
           left
           rw [← h]
@@ -67,46 +71,37 @@ theorem run_head {o : Owner} (hinv : Inv H o) (inputs : List Input) (x : Exchang
           | nil => exact absurd hl hempty
           | cons a l => rfl
       | stop => exact Or.inl h
-    · exact Or.inr ⟨r, b, bd, List.mem_cons_of_mem _ hmem, hop, hreq, hresp⟩
-
-/-- The first exchange of every history from a new owner is the acceptance of an `open` input,
-and its response body carries the nonce of that input. -/
-theorem history_head (inputs : List Input) (x : Exchange)
-    (hx : (run H app {} inputs).log.head? = some x) :
-    ∃ r b bd, Input.req r b ∈ inputs ∧ r.op = .openSession ∧ x.request = r ∧
-      x.response.body = .opened bd b.nonce := by
-  rcases run_head (H := H) (app := app) inv_init inputs x hx with h | ⟨r, b, bd, hmem, hop, hreq, hresp⟩
-  · simp at h
-  · exact ⟨r, b, bd, hmem, hop, hreq, by rw [hresp]; rfl⟩
+    · obtain ⟨pre, r, b, post, rfl, hop, hb, hempty, hne⟩ := hn
+      exact Or.inr ⟨n, bd, ⟨i :: pre, r, b, post, rfl, hop, hb, hempty, hne⟩, hresp⟩
 
 /-- The first exchange of every history from a new owner has outcome `ok`. -/
 theorem history_head_ok (inputs : List Input) (x : Exchange)
     (hx : (run H app {} inputs).log.head? = some x) :
     x.response.outcome = .ok := by
-  rcases run_head (H := H) (app := app) inv_init inputs x hx with h | ⟨r, b, bd, _, _, _, hresp⟩
+  rcases run_head (H := H) (app := app) inv_init inputs x hx with h | ⟨_, _, _, hresp⟩
   · simp at h
   · rw [hresp]; rfl
 
-/-- Two runs whose `open` inputs never share a nonce have different first responses. -/
+/-- Two runs whose openings never share a nonce have different first responses. -/
 theorem openings_head_ne {app₁ app₂ : App} {in₁ in₂ : List Input}
-    (hnonce : ∀ r₁ b₁ r₂ b₂, Input.req r₁ b₁ ∈ in₁ → Input.req r₂ b₂ ∈ in₂ →
-      r₁.op = .openSession → r₂.op = .openSession → b₁.nonce ≠ b₂.nonce)
+    (hnonce : Separate H app₁ app₂ in₁ in₂)
     {x₁ x₂ : Exchange}
     (h₁ : (run H app₁ {} in₁).log.head? = some x₁)
     (h₂ : (run H app₂ {} in₂).log.head? = some x₂) :
     x₁.response ≠ x₂.response := by
-  obtain ⟨q₁, b₁, bd₁, hm₁, hop₁, -, hb₁⟩ := history_head (H := H) (app := app₁) in₁ x₁ h₁
-  obtain ⟨q₂, b₂, bd₂, hm₂, hop₂, -, hb₂⟩ := history_head (H := H) (app := app₂) in₂ x₂ h₂
+  rcases run_head (H := H) (app := app₁) inv_init in₁ x₁ h₁ with h | ⟨n, _, hn, hp⟩
+  · simp at h
+  rcases run_head (H := H) (app := app₂) inv_init in₂ x₂ h₂ with h | ⟨m, _, hm, hq⟩
+  · simp at h
   intro heq
-  have hbody : x₁.response.body = x₂.response.body := congrArg (·.body) heq
-  rw [hb₁, hb₂] at hbody
-  injection hbody with _ hn
-  exact hnonce q₁ b₁ q₂ b₂ hm₁ hm₂ hop₁ hop₂ hn
+  have hb := congrArg Response.body heq
+  rw [hp, hq] at hb
+  simp only [reply, Body.opened.injEq] at hb
+  exact hnonce n hn (hb.2.symm ▸ hm)
 
-/-- Two runs whose `open` inputs never share a nonce admit no common request except `open`. -/
+/-- Two runs whose openings never share a nonce admit no common request except `open`. -/
 theorem openings_disjoint_apps {app₁ app₂ : App} (in₁ in₂ : List Input)
-    (hnonce : ∀ r₁ b₁ r₂ b₂, Input.req r₁ b₁ ∈ in₁ → Input.req r₂ b₂ ∈ in₂ →
-      r₁.op = .openSession → r₂.op = .openSession → b₁.nonce ≠ b₂.nonce)
+    (hnonce : Separate H app₁ app₂ in₁ in₂)
     (hinj : ∀ f ∈ frames (run H app₁ {} in₁).log, ∀ g ∈ frames (run H app₂ {} in₂).log,
       H f = H g → f = g) :
     ∀ r ∈ (run H app₁ {} in₁).log.map (·.request),
@@ -136,13 +131,12 @@ theorem openings_disjoint_apps {app₁ app₂ : App} (in₁ in₂ : List Input)
       rw [List.head?_eq_getElem?, List.getElem?_eq_getElem (by omega)]
     exact openings_head_ne hnonce h₁ h₂ hroot
 
-/-- A request that got `shutdown` in one run is never admitted in another run whose `open` inputs
+/-- A request that got `shutdown` in one run is never admitted in another run whose openings
 do not share a nonce with the first run's. -/
 theorem shutdown_across_restarts {app₁ app₂ : App} (in₁ in₂ : List Input)
     {p : Response} {r : Request}
     (hp : p ∈ responses H app₁ {} in₁) (hs : p.code = some .shutdown) (hreq : p.request = H (.req r))
-    (hnonce : ∀ r₁ b₁ r₂ b₂, Input.req r₁ b₁ ∈ in₁ → Input.req r₂ b₂ ∈ in₂ →
-      r₁.op = .openSession → r₂.op = .openSession → b₁.nonce ≠ b₂.nonce)
+    (hnonce : Separate H app₁ app₂ in₁ in₂)
     (hinj_f : ∀ f ∈ frames (run H app₁ {} in₁).log, ∀ g ∈ frames (run H app₂ {} in₂).log,
       H f = H g → f = g)
     (hinj_r : ∀ q ∈ requests in₁, H (.req q) = H (.req r) → q = r) :
@@ -162,13 +156,12 @@ theorem shutdown_across_restarts {app₁ app₂ : App} (in₁ in₂ : List Input
     rw [List.head?_eq_getElem?, List.getElem?_eq_getElem hp₂]
   exact hc₁.ack_disjoint hc₂ hinj_f (openings_head_ne hnonce h₁ h₂) hz h_ack
 
-/-- A request that was declined in one run is never admitted in another run whose `open` inputs
+/-- A request that was declined in one run is never admitted in another run whose openings
 do not share a nonce with the first run's. -/
 theorem declined_across_restarts {app₁ app₂ : App} (in₁ in₂ : List Input)
     {p : Response} {r : Request}
     (hp : p ∈ responses H app₁ {} in₁) (hd : p.outcome = .declined) (hreq : p.request = H (.req r))
-    (hnonce : ∀ r₁ b₁ r₂ b₂, Input.req r₁ b₁ ∈ in₁ → Input.req r₂ b₂ ∈ in₂ →
-      r₁.op = .openSession → r₂.op = .openSession → b₁.nonce ≠ b₂.nonce)
+    (hnonce : Separate H app₁ app₂ in₁ in₂)
     (hinj_f : ∀ f ∈ frames (run H app₁ {} in₁).log, ∀ g ∈ frames (run H app₂ {} in₂).log,
       H f = H g → f = g)
     (hinj_r : ∀ q ∈ requests in₁, H (.req q) = H (.req r) → q = r) :

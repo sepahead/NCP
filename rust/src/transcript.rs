@@ -6,8 +6,8 @@
 
 use crate::frame::{self, digest_of, same_digest, FrameError, Key, Verify, MAX_BOUND};
 use crate::messages::{
-    check_request, check_response, check_stream_message, foreign, is_identity, is_session, kind,
-    PROTOCOL,
+    check_request, check_response, check_stream_message, foreign, is_identity, is_nonce,
+    is_session, kind, PROTOCOL,
 };
 use crate::owner::IMPLEMENTATION;
 use serde_json::{json, Value};
@@ -518,20 +518,30 @@ fn admits(message: &Value) -> bool {
     }
 }
 
-/// A request that the verifier waits to see answered: its seq, identity, op, and whether it
+/// A request that the verifier waits to see answered: its seq, op, and whether it
 /// follows the order of its session.
-type Pending = (u64, String, String, bool);
+type Pending = (u64, String, bool);
 
 #[derive(Default)]
 struct Verifier {
     report: Report,
     index: HashMap<String, usize>,
-    pending: HashMap<String, Pending>,
-    /// The identity of the kept response to each request.
+    /// session -> (request_id -> Pending) for every unanswered request.
+    pending: HashMap<String, HashMap<String, Pending>>,
+    /// session -> most recent pending request_id (for nameless ended binding).
+    last_pending: HashMap<String, String>,
+    /// The identity of the kept response to each request (seq > 0 or non-ok).
     answers: HashMap<String, String>,
+    /// open request identity -> (nonce -> response identity) across openings (rule 7.1.8).
+    open_nonces: HashMap<String, HashMap<String, String>>,
+    /// open request identity -> how many times this open frame appeared.
+    open_arrivals: HashMap<String, usize>,
     last: HashMap<String, String>,
     next_seq: HashMap<String, u64>,
     seen: HashMap<String, HashSet<String>>,
+    terminal: HashMap<String, bool>,
+    has_open: HashMap<String, bool>,
+    has_close_ok: HashMap<String, bool>,
     streams: HashMap<String, (u64, String, bool)>,
     previous_time: Option<u64>,
 }
@@ -608,33 +618,42 @@ impl Verifier {
             "owner"
         };
         let identity = decoded.identity.clone();
-        let pending = self.pending.get(&session).cloned();
+        if seq == 0 && message["op"] == "open" {
+            *self.open_arrivals.entry(identity.clone()).or_insert(0) += 1;
+        }
+        let already_pending = self
+            .pending
+            .get(&session)
+            .is_some_and(|w| w.contains_key(&identity));
+        let same_seq_pending = self
+            .pending
+            .get(&session)
+            .is_some_and(|w| w.values().any(|(p_seq, _, _)| *p_seq == seq));
         let known = self
             .seen
             .get(&session)
             .is_some_and(|seen| seen.contains(&identity));
         let expected = self.next_seq.get(&session).copied().unwrap_or(0);
         let last = self.last.get(&session).cloned();
+        let ended = self.terminal.get(&session).copied().unwrap_or(false);
         let entry = self.session(&session, role);
         if entry.role != role {
             entry.problems.push(format!(
                 "record {index}: a request in the direction of the other role"
             ));
         }
-        if let Some((pending_seq, pending_id, _, _)) = pending {
-            if pending_seq == seq {
-                if pending_id != identity {
-                    entry
-                        .problems
-                        .push(format!("seq {seq}: two different requests outstanding"));
-                } else {
-                    entry.repeats += 1;
-                }
-                return;
-            }
+        if already_pending {
+            entry.repeats += 1;
+            return;
+        }
+        if same_seq_pending {
+            entry
+                .problems
+                .push(format!("seq {seq}: two different requests outstanding"));
+            return;
         }
         if known {
-            entry.repeats += 1; // a delayed copy of an earlier request
+            entry.repeats += 1; // a delayed copy of an earlier request (or repeated open)
             return;
         }
         let mut disorder = Vec::new();
@@ -643,6 +662,8 @@ impl Verifier {
                 "seq {seq}: protocol version {} is not {PROTOCOL}",
                 message["ncp"]
             ));
+        } else if ended {
+            disorder.push(format!("seq {seq}: request after the session ended"));
         } else {
             if seq != expected {
                 disorder.push(format!("seq {seq}: expected {expected}"));
@@ -668,7 +689,11 @@ impl Verifier {
             .or_default()
             .insert(identity.clone());
         let op = message["op"].as_str().unwrap_or_default().to_owned();
-        self.pending.insert(session, (seq, identity, op, in_order));
+        self.pending
+            .entry(session.clone())
+            .or_default()
+            .insert(identity.clone(), (seq, op, in_order));
+        self.last_pending.insert(session, identity);
     }
 
     fn response(&mut self, index: usize, record_kind: u8, decoded: &frame::Decoded) {
@@ -720,13 +745,29 @@ impl Verifier {
                     ));
                 }
                 entry.ended = Some(code);
-                self.pending.remove(bound_session);
+                self.terminal.insert(bound_session.to_owned(), true);
+                if let Some(latest) = self.last_pending.get(bound_session).cloned() {
+                    if let Some(waiting) = self.pending.get_mut(bound_session) {
+                        waiting.remove(&latest);
+                    }
+                }
                 return;
             }
-            if self.pending.len() == 1 {
-                let owner = self.pending.keys().next().cloned().unwrap_or_default();
+            let outstanding: Vec<String> = self
+                .pending
+                .iter()
+                .filter(|(_, w)| !w.is_empty())
+                .map(|(s, _)| s.clone())
+                .collect();
+            if outstanding.len() == 1 {
+                let owner = outstanding[0].clone();
                 let has_last = self.last.contains_key(&owner);
-                self.pending.remove(&owner);
+                if let Some(latest) = self.last_pending.get(&owner).cloned() {
+                    if let Some(waiting) = self.pending.get_mut(&owner) {
+                        waiting.remove(&latest);
+                    }
+                }
+                self.terminal.insert(owner.clone(), true);
                 let entry = self.session(&owner, "client");
                 let expected_kind = if entry.role == "client" {
                     RECEIVED
@@ -746,12 +787,10 @@ impl Verifier {
                 entry.ended = Some(code);
                 return;
             }
-            if self.pending.is_empty() {
+            if outstanding.is_empty() {
                 let has_active = self.last.keys().any(|s| {
-                    self.index.get(s).is_some_and(|&pos| {
-                        let entry = &self.report.sessions[pos];
-                        !entry.complete && entry.ended.is_none()
-                    })
+                    !self.has_close_ok.get(s).copied().unwrap_or(false)
+                        && !self.terminal.get(s).copied().unwrap_or(false)
                 });
                 if has_active {
                     self.report.problems.push(format!(
@@ -791,36 +830,104 @@ impl Verifier {
             return;
         }
         let identity = decoded.identity.clone();
-        let names_seen = message["request"]
-            .as_str()
-            .is_some_and(|r| self.seen.get(&session).is_some_and(|s| s.contains(r)));
+        let req_id = message["request"].as_str().unwrap_or_default().to_owned();
+        let names_seen = self.seen.get(&session).is_some_and(|s| s.contains(&req_id));
         let is_last = self.last.get(&session) == Some(&identity);
-        let pending = self.pending.get(&session).cloned();
         let admitted = admits(message);
-        let earlier = message["request"]
-            .as_str()
-            .and_then(|r| self.answers.get(r))
-            .cloned();
-        let entry = self.session(&session, "client");
-        let expected_kind = if entry.role == "client" {
-            RECEIVED
+        let outcome = message["outcome"].as_str().unwrap_or_default().to_owned();
+        let is_open_ok = message["seq"] == 0 && outcome == "ok";
+        let open_nonce = if is_open_ok {
+            message["body"]
+                .as_object()
+                .and_then(|b| b.get("nonce"))
+                .filter(|n| is_nonce(n))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
         } else {
-            SENT
+            None
         };
-        if record_kind != expected_kind {
-            entry.problems.push(format!(
-                "record {index}: a response in the direction of the other role"
-            ));
-        }
-        if admitted && earlier.as_ref().is_some_and(|earlier| *earlier != identity) {
+        let role_is_owner = {
+            let entry = self.session(&session, "client");
+            let expected_kind = if entry.role == "client" {
+                RECEIVED
+            } else {
+                SENT
+            };
+            if record_kind != expected_kind {
+                entry.problems.push(format!(
+                    "record {index}: a response in the direction of the other role"
+                ));
+            }
+            entry.role == "owner"
+        };
+        if admitted && is_open_ok {
+            if let Some(nonce) = open_nonce.as_ref() {
+                let known_nonces = self.open_nonces.entry(req_id.clone()).or_default();
+                if let Some(earlier_for_nonce) = known_nonces.get(nonce) {
+                    if *earlier_for_nonce != identity {
+                        self.session(&session, "client")
+                            .problems
+                            .push("seq 0: two different responses to one admitted request".into());
+                        return;
+                    }
+                } else if !known_nonces.is_empty() {
+                    // Rule 7.1.8: a distinct valid nonce for the same open request starts another
+                    // opening, provided the owner observed another arrival of that open request.
+                    let arrivals = self.open_arrivals.get(&req_id).copied().unwrap_or(0);
+                    if role_is_owner && known_nonces.len() >= arrivals {
+                        self.session(&session, "owner")
+                            .problems
+                            .push("seq 0: response without request".into());
+                        return;
+                    }
+                    known_nonces.insert(nonce.clone(), identity.clone());
+                    if let Some(waiting) = self.pending.get_mut(&session) {
+                        waiting.remove(&req_id);
+                    }
+                    if role_is_owner {
+                        let entry = self.session(&session, "owner");
+                        entry.requests += 1;
+                        entry.ended = None;
+                        self.has_open.insert(session.clone(), true);
+                        self.has_close_ok.insert(session.clone(), false);
+                        self.terminal.insert(session.clone(), false);
+                        self.last.insert(session.clone(), identity);
+                        self.next_seq.insert(session, 1);
+                    } else {
+                        self.session(&session, "client").repeats += 1;
+                    }
+                    return;
+                }
+            } else if self
+                .answers
+                .get(&req_id)
+                .is_some_and(|earlier| *earlier != identity)
+            {
+                self.session(&session, "client")
+                    .problems
+                    .push("seq 0: two different responses to one admitted request".into());
+                return;
+            }
+        } else if admitted
+            && self
+                .answers
+                .get(&req_id)
+                .is_some_and(|earlier| *earlier != identity)
+        {
             // The owner sends a kept response again byte for byte (rule 7.3.5).
-            entry.problems.push(format!(
+            self.session(&session, "client").problems.push(format!(
                 "seq {}: two different responses to one admitted request",
                 message["seq"]
             ));
             return;
         }
-        let Some((seq, request_id, op, in_order)) = pending else {
+        let pending_entry = self
+            .pending
+            .get(&session)
+            .and_then(|w| w.get(&req_id))
+            .cloned();
+        let Some((seq, op, in_order)) = pending_entry else {
+            let entry = self.session(&session, "client");
             if is_last || names_seen {
                 entry.repeats += 1;
             } else {
@@ -830,53 +937,67 @@ impl Verifier {
             }
             return;
         };
-        if message["seq"] != seq || message["request"] != request_id.as_str() {
-            if names_seen {
-                entry.repeats += 1;
-            } else {
-                entry.problems.push(format!(
-                    "seq {}: response names another request",
-                    message["seq"]
-                ));
-            }
+        if message["seq"] != seq {
+            self.session(&session, "client").problems.push(format!(
+                "seq {}: response names another request",
+                message["seq"]
+            ));
             return;
         }
-        if admitted && !in_order && entry.role == "owner" {
-            entry.problems.push(format!(
+        if let Some(waiting) = self.pending.get_mut(&session) {
+            waiting.remove(&req_id);
+        }
+        if admitted && !in_order && role_is_owner {
+            self.session(&session, "owner").problems.push(format!(
                 "seq {seq}: the owner admitted a request out of order"
             ));
         }
-        let outcome = message["outcome"].as_str().unwrap_or_default().to_owned();
+        if admitted {
+            if let Some(nonce) = open_nonce {
+                self.open_nonces
+                    .entry(req_id.clone())
+                    .or_default()
+                    .insert(nonce, identity.clone());
+            } else {
+                self.answers.insert(req_id.clone(), identity.clone());
+            }
+        }
         match outcome.as_str() {
             "rejected" => {
-                entry.rejected += 1;
+                self.session(&session, "client").rejected += 1;
+                if let Some(seen) = self.seen.get_mut(&session) {
+                    seen.remove(&req_id); // a corrected request may follow with the same seq
+                }
+                if !role_is_owner && seq > 0 {
+                    self.terminal.insert(session, true); // rule 7.6.4
+                }
+                return;
             }
             "declined" => {
+                let entry = self.session(&session, "client");
                 entry.requests += 1;
                 entry.declined += 1;
             }
             "ended" => {
+                let entry = self.session(&session, "client");
                 entry.requests += 1;
                 entry.ended = message["code"].as_str().map(str::to_owned);
+                self.terminal.insert(session.clone(), true);
             }
             _ => {
-                entry.requests += 1;
+                self.session(&session, "client").requests += 1;
                 if op == "close" {
-                    entry.complete = true;
+                    self.has_close_ok.insert(session.clone(), true);
+                    self.terminal.insert(session.clone(), true);
                 }
             }
         }
-        self.pending.remove(&session);
         if admitted {
-            self.answers.insert(request_id.clone(), identity.clone());
-        }
-        if outcome == "rejected" {
-            if let Some(seen) = self.seen.get_mut(&session) {
-                seen.remove(&request_id); // a corrected request may follow with the same seq
+            if op == "open" && outcome == "ok" {
+                self.has_open.insert(session.clone(), true);
+                self.has_close_ok.insert(session.clone(), false);
+                self.terminal.insert(session.clone(), false);
             }
-            return;
-        }
-        if admitted {
             self.last.insert(session.clone(), identity);
             self.next_seq.insert(session, seq + 1);
         }
@@ -960,12 +1081,27 @@ pub fn verify(path: impl AsRef<Path>, key: Option<&Key>) -> Result<Report, Frame
             .problems
             .push(format!("the transcript is truncated at offset {offset}"));
     }
-    for (session, (seq, _, _, _)) in &verifier.pending {
-        if let Some(&position) = verifier.index.get(session) {
-            report.sessions[position]
-                .problems
-                .push(format!("seq {seq}: no response"));
+    for entry in &mut report.sessions {
+        let unanswered = verifier.pending.get(&entry.session);
+        if let Some(waiting) = unanswered {
+            let mut seqs: Vec<u64> = waiting.values().map(|(seq, _, _)| *seq).collect();
+            seqs.sort_unstable();
+            for seq in seqs {
+                entry.problems.push(format!("seq {seq}: no response"));
+            }
         }
+        let has_open = verifier
+            .has_open
+            .get(&entry.session)
+            .copied()
+            .unwrap_or(false);
+        let has_close_ok = verifier
+            .has_close_ok
+            .get(&entry.session)
+            .copied()
+            .unwrap_or(false);
+        let none_unanswered = unanswered.is_none_or(HashMap::is_empty);
+        entry.complete = has_open && has_close_ok && none_unanswered && entry.problems.is_empty();
     }
     Ok(report)
 }

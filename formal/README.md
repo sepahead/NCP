@@ -1,151 +1,314 @@
 # Machine-checked model of NCP 2
 
-This directory holds a Lean 4 model of the NCP 2 owner and of a client that follows the client rules, and proofs of their properties (specification, section 7).
-It uses only Lean's core library, in the version that [`lean-toolchain`](lean-toolchain) names.
-The proofs run before release. They add nothing to the SDKs at run time.
+Lean 4 checks 48 claims about the [NCP 2 exchange](../spec/NCP-2.md#7-exchange), admitted transcripts, Lockstep and Rounds.
+[Statements.lean](Statements.lean) gives each proposition without its proof.
+[Audit.lean](Audit.lean) proves each proposition and reports its axioms.
+The build uses Lean's core library and the version in [lean-toolchain](lean-toolchain).
+The SDKs do not run the proofs. See the [branch audit](AUDIT.md) and [oracle protocol](ORACLE.md).
 
 ## The model
 
-| File | Contents |
+| File | Role |
 | --- | --- |
-| [`NCP2/Model.lean`](NCP2/Model.lean) | The owner: rules 7.3.2 to 7.3.13 as one function, `step`, from the owner state and one request to the new state and the response. Definitions only. |
-| [`NCP2/ClientModel.lean`](NCP2/ClientModel.lean) | A client that follows section 7.6: `clientStep` for each event (send, a response arrives, the time limit passes), with its verdicts as ghost state. Definitions only. |
-| [`NCP2/Chain.lean`](NCP2/Chain.lean) | The hash chain of admitted exchanges and its lemmas. |
-| [`NCP2/Owner.lean`](NCP2/Owner.lean) | The owner invariant, at most once, rejections, retransmissions, and stops. |
-| [`NCP2/Client.lean`](NCP2/Client.lean) | What a response that the owner sent says about the owner's history. |
-| [`NCP2/Openings.lean`](NCP2/Openings.lean) | The first exchange of every history is an accepted `open` that carries the nonce of its input. |
-| [`NCP2/Progress.lean`](NCP2/Progress.lean) | Correct requests are executed. |
-| [`NCP2/ClientProofs.lean`](NCP2/ClientProofs.lean) | What the client's verdicts mean, alone and composed with the owner. |
-| [`Statements.lean`](Statements.lean) | Every claim, without its proof. Review this file: it is what the proofs establish. |
-| [`Audit.lean`](Audit.lean) | Each claim proved from the library, and the axioms of each proof. |
-| [`Oracle.lean`](Oracle.lean) | The owner's `step` as the executable `ncp2-oracle`, for differential tests. |
-| [`mutants.py`](mutants.py) | The mutation test of the claims. |
+| [Model.lean](NCP2/Model.lean) | Define decoded frames, application behavior, owner transitions, histories and opening nonces. |
+| [Chain.lean](NCP2/Chain.lean) | Define a chain and prove its order, links, common prefixes and uniqueness. |
+| [Owner.lean](NCP2/Owner.lean) | Preserve the owner invariant under each input. Check rejection, retransmission and stop. |
+| [Client.lean](NCP2/Client.lean) | Relate owner responses to inputs, admissions and later history. Construct the stale request example. |
+| [Openings.lean](NCP2/Openings.lean) | Trace a history to the nonce of its actual opening. Separate histories across restarts. |
+| [ClientModel.lean](NCP2/ClientModel.lean) | Model sends, named and nameless responses, invalid frames, binding closure and retries. |
+| [ClientProofs.lean](NCP2/ClientProofs.lean) | Prove client invariants, response evidence and verdicts across one or more owner runs. |
+| [Dialogue.lean](NCP2/Dialogue.lean) | Drive both peers. Specify expected exchanges independently of the transitions. |
+| [Progress.lean](NCP2/Progress.lean) | Prove delivery through close and the original projection of operations and request bodies. |
+| [Transcript.lean](NCP2/Transcript.lean) | Scan a list of decoded, paired exchanges from one opening. Check links and admitted response shapes. |
+| [TranscriptProofs.lean](NCP2/TranscriptProofs.lean) | Relate the scan to a chain and track the owner's bound and kept exchange. |
+| [Lockstep.lean](NCP2/Lockstep.lean) and [proofs](NCP2/LockstepProofs.lean) | Model openings, takeover, stepping, snapshots and recovery across restarts. |
+| [Rounds.lean](NCP2/Rounds.lean) and [proofs](NCP2/RoundsProofs.lean) | Model membership, reservations, ordered batches and delivery of round records. |
+| [NCP2.lean](NCP2.lean) | Import the model and proof library. |
+| [Oracle.lean](Oracle.lean) | Expose the owner, client and transcript scan as `ncp2-oracle`. |
+| [mutants.py](mutants.py) | Measure which proofs fail after each isolated change to a definition. |
 
-The digest function `H` is a parameter. The owner compares identities where the rules do.
-An owner takes a sequence of inputs. Each input is a request with the application's behavior at that step, or a stop of the owner.
-The behavior is the application's verdict on the body of a call, its result (a value, an error, or a result too large for the session), and the nonce that the owner draws if the step opens a session.
-So the proofs cover every application, also one whose verdict depends on its own state, and every source of nonces.
+### How to read the claims
 
-## The claims
+The variables range over all values of their Lean types, including arbitrary finite input and event lists.
+An owner starts empty unless a claim supplies a state.
+An input is a stop or a decoded request with the behavior for that step.
+The application fixes its opening policy and known operations.
+The input supplies validity, conflict, result and nonce. These values can depend on earlier events.
 
-Each claim holds for every sequence of inputs, of any length.
-A request can come from any client, through any network, after any fault of the network or of the client.
-So the owner's claims do not depend on the client or on the network.
+The **history** contains admitted request and response pairs in order.
+A rejection, a replay of a kept response, `sessionExpired` and `shutdown` add no pair.
+An exchange **ends** the session on `close` or outcome `ended`.
+A **keepable** response has neither outcome `rejected` nor code `sessionExpired` or `shutdown`.
 
-| Claim | Statement | Specification |
+For an admitted pair, `Executed` means the outcome differs from `declined`.
+This includes `ownerFailure`. `Invoked` distinguishes a modeled handler call from validation failure using the turn's behavior.
+`Returned` means `ok` or `ended` with `resultTooLarge`. An oversized result supplies no value to the client.
+
+The identity function `H` is arbitrary. Only the indicated claims require these hypotheses from section 7.7.
+
+- **Request identity** for request `r` over given inputs means every input request with the identity of `r` equals `r`.
+- **Cross-list identity** means equal identities imply equal frames when each frame comes from its respective list of admitted exchanges.
+- **Separate openings** use distinct supplied nonces at steps that change an empty history to a nonempty history.
+  Rejected opens and retransmissions impose no nonce condition.
+- **Response origin** means every arrival occurs among the responses of the specified owner run or runs.
+  This includes ignored named arrivals. Membership imposes no causal order or count on deliveries.
+- **Stream origin** applies to complete notice bindings on a byte stream. Each pair must identify a stopped run's session and kept response.
+  The frames in that history must be collision-free. Lossy delivery needs no such premise.
+
+A **completed** plan delivers each request and response once in order.
+The actual owner log equals the independently expected exchanges. The client records the exact responses, with `notRun` for declines and `ran` otherwise.
+Both peers end with no pending client request. The owner keeps the last exchange.
+The client's sequence equals the owner's high sequence. Its acknowledgement names the kept response.
+
+## The 48 claims
+
+The first 34 names come from the supplied working tree. All client event-list claims cover both bindings and any retry budget.
+The table follows [Statements.lean](Statements.lean) in declaration order.
+The last column reports the axioms of each proof. P means `propext`, C means `Classical.choice` and Q means `Quot.sound`.
+
+| Claim | Statement | Proof method | Axioms |
+| --- | --- | --- | --- |
+| `AtMostOnce` | The list of admitted requests has no duplicates. | Derive distinct requests from the chain's distinct sequence numbers. | PCQ |
+| `InOrder` | For a history of length `n`, its request sequences equal `List.range n`. | Induct on the chain, with a separate empty case. | PQ |
+| `Acknowledged` | At every adjacent pair, the second request acknowledges the identity of the first response. | Apply the indexed acknowledgement lemma to the owner chain. | PQ |
+| `NothingAfterEnd` | No exchange with a successor ends the session. | Use the live predecessor condition of chain extension. | PQ |
+| `RejectedChangesNothing` | For any owner state, a step with outcome `rejected` returns the same state. | Split the owner step into cases. | P |
+| `RetransmissionIdentical` | In any reachable state with a kept exchange, resending its request returns the kept response and unchanged state for any behavior. | Use the invariant and the equal identity branch. | PQ |
+| `Commitment` | For two nonempty histories of the same application, cross-list identity and equal final response identities imply equal histories. | Follow response and acknowledgement links backward by induction. | PQ |
+| `OpeningsDisjoint` | For two applications with separate openings and cross-list identity, every request in both histories has sequence zero. | A shared positive request forces equal opening responses and thus equal nonces. | PQ |
+| `OkIsOwnExecution` | If a sent `ok` names `r`, request identity over the inputs gives exactly one exchange for `r` with that response. | Trace the sent response to the log and use request uniqueness. | PCQ |
+| `DeclinedIsFinal` | If a sent decline names `r`, request identity over the extended inputs excludes `Executed` for every matching exchange throughout that history. | Preserve the kept decline and use uniqueness. | PCQ |
+| `ShutdownIsFinal` | If a sent `shutdown` names `r`, request identity over the extended inputs excludes `r` from the entire extended history. | Use the shutdown step, sequence order and stop persistence. | PQ |
+| `ShutdownIsFinalAcrossRestarts` | A `shutdown` sent for `r` in run one excludes admission of `r` in run two. Assume request identity in run one, separate openings and cross-list identity. | Show that the shutdown acknowledgement cannot belong to the other chain. | PCQ |
+| `DeclinedIsFinalAcrossRestarts` | A decline sent for `r` in run one excludes admission of `r` in run two. Assume request identity in run one, separate openings and cross-list identity. | Locate the positive-sequence decline and apply opening disjointness. | PCQ |
+| `RejectionMeansNotAdmitted` | A rejection from a reachable state with code other than `seqStale` excludes the request from the preceding history. | Compare rejection branches with the owner invariant. | PCQ |
+| `StaleMayHaveExecuted` | For every `H`, some call executes with `ok` and a later copy gets `seqStale`. | Evaluate an open, two calls and a copy of the first call. | PQ |
+| `NothingAfterStop` | Appending a stop and any further inputs leaves the history unchanged. | Split the run and induct on inputs to the stopped owner. | PQ |
+| `HistoryFromInputs` | Every admitted request occurs among the input requests. | Induct on inputs using one-step log inclusion. | PQ |
+| `FaultFreeProgress` | Given an accepted open and known, valid calls with values, the owner logs exactly their operations and bodies in order. With any final close, both peers complete the plan with those exact values. | Induct on the owner schedule and specialize `ClosedLoopProgress`. | PCQ |
+| `UnknownIsLast` | No client verdict with a successor is `unknown`. | Preserve the client invariant through the event list. | PQ |
+| `RejectedOnlyForOpen` | Every client verdict `rejected` concerns `open`. | Trace the verdict to the client transition that recorded it. | PQ |
+| `ClientTruthful` | Assume named and stream origin in the prefix and request identity for each verdict over the extended inputs. Each `ran` identifies the unique `Executed` and `Returned` exchange for its request with the recorded response. Each `notRun` excludes `Executed` for that request in the extended history. | Combine response evidence, owner finality and uniqueness. | PCQ |
+| `ClientTruthfulAcrossRestarts` | Assume named and stream origin, request identity in every run, pairwise separate openings and pairwise cross-list identity. Each `ran` has the same exact unique witness in one run. Positive sequences exclude admission in every other run. Each `notRun` excludes execution in all runs. | Choose a sending run and apply local truth, opening disjointness and cross-run finality. | PCQ |
+| `HistoryPrefix` | Every extension preserves the old log as a prefix. If the owner already ended or stopped, the logs are equal. | Compose step prefixes and apply the end and stop lemmas. | PQ |
+| `StoppedBeforeOpen` | A stopped owner without a session receives a protocol-2 `open` with sequence zero, no acknowledgement and an acceptable body. It returns `rejected` with `refused` and `detail`, without changing state. | Reduce the opening branch. | P |
+| `ClosedLoopProgress` | An accepted open, any list of `Middle` turns and any close complete the expected plan. Turns can be successful calls, unknown operations, invalid or conflicting calls, and pings. | Prove delivery of each turn and induct through close. | PCQ |
+| `TerminalCalls` | From synchronized states, validation failure, application error and invalid result end with `ownerFailure` and `unknown`. Only validation failure lacks `Invoked`. Frame and JSON oversize end with `ran`. The client preserves sequence and acknowledgement. | Reduce each terminal delivery and inspect the call behavior. | PCQ |
+| `ClientGuards` | In any client state, a pending request or ended flag blocks sends. Mismatches and invalid frames leave lossy clients unchanged and end pending stream calls with `unknown`. Closure ends either binding. | Split on pending state and simplify the guards. | P |
+| `ClientReplies` | For any pending request and matching response, the entire next state equals `replyState`. This includes the recorded response, verdict, acknowledgement, sequence and flags. | Split on outcome, operation, opening body and ending code. | PQ |
+| `ClientReceipts` | Each recorded response arrived and matches its request's session, sequence and identity. In each sending run with request identity, a keepable response gives one exact pair for that request, unique through every extension. | Combine record evidence, kept response finality, prefix preservation and uniqueness. | PCQ |
+| `RejectedOpenEvidence` | Each `rejected` verdict records an arriving rejection of `open`. In each sending run with request identity, some step rejects that request unchanged. Except for `seqStale`, the request is absent from that step's prior log. | Find the sending step and apply rejection identity and history lemmas. | PCQ |
+| `TranscriptSound` | If `scan` returns `.last bd y`, the list is a chain ending at `y` with distinct requests, consecutive sequences from zero, correct acknowledgements and no successor after an end. All requests use protocol 2 and one session. Each response matches session, sequence and request identity, and `admittedBody bd` holds throughout. | Induct by appending one exchange and apply the chain lemmas. | PCQ |
+| `TranscriptComplete` | For every nonempty owner history, some exchange `y` is kept and the scan returns `.last` with the owner's bound and `y`. | Preserve `Tracks` alongside the owner invariant. | PCQ |
+| `TranscriptCommitment` | Under cross-list identity, distinct lists accepted by the scan have distinct final response identities. | Apply chain uniqueness to both sound scans. | PQ |
+| `ExecutionOutcomes` | Each admitted exchange either returns and executes with `ran`, declines without execution or return with `notRun`, or ends in `ownerFailure` with `Executed`, no return and `unknown`. | Use completeness and soundness, then split on admitted response shapes. | PCQ |
+| `NamelessReplaySafe` | Lossy delivery ignores every notice. On a stream with a pending request, only shutdown or bad frame with matching session and present acknowledgement gives `notRun`. All other notices give `unknown`. | Split on pending state, code and optional fields. | PQ |
+| `RetryIdentical` | A fresh send starts at one. A timeout increments only the send count while lossy retries remain. Otherwise it ends a pending request with `unknown`. | Compare entire states, including the pending request. | P |
+| `LockstepOpenReadOnly` | An open registers an opening and reports the old clock and term. It leaves the clock, term and holder unchanged. | Reduce the report and the new live list. | P |
+| `LockstepTermMonotonic` | Take requires a live nonreader, matching term and room to increment. It installs the holder and increases the term by one. Within a restart epoch, equal terms along a trace imply equal holders. | Induct on a trace and compose inequalities. | PCQ |
+| `LockstepTermReuse` | Two openings can hold term one successively with the same clock, including history, across a restart without steps. | Evaluate a permitted term reset. | P |
+| `LockstepStepGuard` | Execution requires a live nonreader holder, room, the next tick and the current state digest. It appends the tick and request identity and updates the clock. | Compare the entire optional successor. | P |
+| `LockstepJudgeTruthful` | After a successful take, `ran` requires and follows from a matching target tick and present request identity. The pair occurs in the start log. `notRun` requires and follows from the saved clock and the next target tick. No start occurred since that observation. | Preserve request origin and the relation between tick and start count across snapshots. | PQ |
+| `RoundsDeterministicOrder` | Every batch has distinct agents in roster order with the occupied active slots and their exact identities. Equal active lists and slot functions give equal inputs. | Preserve the sublist relation and inspect each selected slot. | PQ |
+| `RoundsRecordAgreement` | Batch records have the next number and ordered identities. Applied and missing agents uniquely partition the active list. Successful fitting replies for the same round carry the same record. | Prove uniqueness of closed round numbers, then check reply construction. | PQ |
+| `RoundsExclusionPermanent` | After a ready close, every missing member remains absent from active lists, slots and applications. A reservation for it leaves the state unchanged. | Active lists only shrink. Occupied slots require membership. | PQ |
+| `RoundsFailureFinal` | All extensions of a failed ready close keep the failed flag, closed number and empty round. No batch follows. | Preserve the stopped state over each event. | PQ |
+| `RoundsBarrier` | A valid reservation installs its identity and prevents immediate close. Readiness requires a live nonempty round, no pending additions and either expiry or full coverage. A ready close produces exactly one batch. | Reduce reserve, readiness and close. | PQ |
+| `LockstepFence` | After another nonce takes over, an old opening cannot execute after any trace without a take attempt from that old nonce. | Preserve holder inequality across the trace. | P |
+| `RoundsReachable` | For each roster, member and natural number K, some schedule closes K rounds successfully with that member still eligible. | Construct a schedule by induction with a deadline, addition, close and release each round. | PQ |
+
+### What the client records
+
+For a matching response, `replyState` clears the pending request and records the request, verdict and exact response.
+An advance sets the sequence to the response sequence and acknowledges the response identity.
+An ending without an advance preserves the previous sequence and acknowledgement.
+
+| Matching response | Verdict | Other changes |
 | --- | --- | --- |
-| `AtMostOnce` | No request is admitted twice. | 7.7, property 1 |
-| `OpeningsDisjoint` | Two runs whose `open` inputs never share a nonce admit no common request except `open`. A restarted owner, or an owner that forgot a session, is a new run. | 7.7, property 1; assumption A4 |
-| `InOrder` | The admitted requests carry the sequence numbers 0, 1, 2, ... | 7.7, property 2 |
-| `Acknowledged` | Each admitted request after `open` acknowledges the identity of the response before it. | 7.7, property 3 |
-| `NothingAfterEnd` | Nothing is admitted after an exchange that ends the session. | 7.3.8 |
-| `NothingAfterStop` | A stopped owner admits nothing. | 7.3.10; 7.7, property 5 |
-| `RejectedChangesNothing` | A `rejected` response changes no state. | 7.7, property 6 |
-| `RejectionMeansNotAdmitted` | Every rejection except `seq_stale` answers a request that the owner has not admitted. | 7.5; 7.7, property 6 |
-| `StaleMayHaveExecuted` | For every digest, `seq_stale` can answer a request that executed. | 7.5 |
-| `RetransmissionIdentical` | The kept request, sent again, gets the kept response again and changes nothing. | 7.3.5 |
-| `Commitment` | Equal identities of the last responses of two histories imply equal histories. | 7.7, property 8; assumption A3 |
-| `OkIsOwnExecution` | An `ok` response that names a request is the response of exactly one execution of it. | 7.7, property 4 |
-| `DeclinedIsFinal` | A request that the owner declined never executes, after any further inputs. | 7.7, property 5 |
-| `ShutdownIsFinal` | A request that got `shutdown` is never admitted by the same run of the owner, after any further inputs. | 7.7, property 5 |
-| `ShutdownIsFinalAcrossRestarts` | A request that got `shutdown` in one run is never admitted in another run whose `open` inputs do not share a nonce with the first run's. | 7.7, property 5; assumption A4 |
-| `DeclinedIsFinalAcrossRestarts` | A request that was declined in one run is never admitted in another run whose `open` inputs do not share a nonce with the first run's. | 7.7, property 5; assumption A4 |
-| `HistoryFromInputs` | The owner admits only requests that it received. | 7.3 |
-| `FaultFreeProgress` | Over a network without faults, a client that follows section 7.6 gets `open` and every valid call executed, in order. | 7.3, 7.6 |
-| `UnknownIsLast` | A client that follows section 7.6 has at most one verdict "possibly executed" in a session, and it is the last. | 7.7, property 7 |
-| `RejectedOnlyForOpen` | Such a client has the verdict "rejected" only for `open`. A rejection of another request ends its session as possibly executed. | 7.6.4 |
-| `ClientTruthful` | Each verdict "executed" and "not executed" of such a client is true in the owner's history, then and after any further inputs. | 7.7, property 7 |
-| `ClientTruthfulAcrossRestarts` | Each verdict "executed" and "not executed" of such a client is true across any list of restarted owner runs whose `open` inputs never share a nonce. | 7.7, property 7; assumption A4 |
+| `ok` to `open` with `opened bound nonce` | `ran` | Advance, set opened and clear ended. |
+| `ok` to `open` with any other body | `unknown` | End without advancing. |
+| Other `ok` | `ran` | Advance, preserve opened and set ended exactly for close. |
+| `declined` | `notRun` | Advance. |
+| `rejected` to `open` | `rejected` | Preserve sequence, acknowledgement and flags. |
+| Other `rejected` | `unknown` | End without advancing. |
+| `ended` | `ran` for `resultTooLarge`, `notRun` for `shutdown`, otherwise `unknown` | End without advancing. |
 
-The safety claims would also hold for an owner that executes nothing. `FaultFreeProgress` rules that out.
-`StaleMayHaveExecuted` corrected an earlier text of the specification, whose table of codes listed `seq_stale` with the requests that did not execute.
+### How the audit works
 
-The assumptions of section 7.7 appear in the claims as hypotheses:
-
-- **A1 and A2** (changed frames are detected; no third party forges frames). The client claims assume that every response that the client accepts is one that the owner sent.
-- **A3** (no two frames of the runs share a digest). `Commitment`, `OpeningsDisjoint`, `OkIsOwnExecution`, `DeclinedIsFinal`, `ShutdownIsFinal`, `ShutdownIsFinalAcrossRestarts`, `DeclinedIsFinalAcrossRestarts`, `ClientTruthful`, and `ClientTruthfulAcrossRestarts` assume that the digest has no collision among the frames or requests of the runs. No function from all frames to 256-bit digests is injective, so the claims assume only what a collision-resistant digest can give.
-- **A4** (no two openings share a nonce). `OpeningsDisjoint`, `ShutdownIsFinalAcrossRestarts`, `DeclinedIsFinalAcrossRestarts`, and `ClientTruthfulAcrossRestarts` assume that the `open` inputs of distinct runs have different nonces.
-
-[`Audit.lean`](Audit.lean) proves each statement from the library, so a theorem whose type drifts from its claim fails the build. It prints the axioms of each proof.
-The gate allows only Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`), so no `sorry` and no added axiom.
-The gate also replays every proof with `leanchecker --fresh`: the Lean kernel checks the compiled proofs again, outside the elaborator that produced them. It is the same kernel. A second, independent kernel is not used.
+The gate checks that every proposition has one theorem of its stated type and one axiom report.
+It rejects axioms outside the three listed above.
+`leanchecker --fresh Audit` replays the compiled proofs outside the elaborator. It uses the same Lean kernel.
 
 ## How strong the claims are
 
-A proof shows only what its statement says, and a weak statement can be proved about a bad model.
-[`mutants.py`](mutants.py) measures what the claims constrain.
-It injects twelve defects, one at a time, into a temporary copy: nine into the owner model and three into the client model.
-It checks that the mutated model still compiles, and requires the proofs to fail.
-Lake stops at the first module that fails. The script therefore replaces each failing proof with `sorry`, builds again until the build succeeds, and reads the axioms of every claim.
-A claim whose proof now uses `sorryAx` is a claim whose proof the defect broke.
+The mutation test changes one definition at a time in a temporary copy.
+The 47 mutants change the owner, client, transcript scanner and both profiles.
+Each changed module must compile with warnings treated as errors.
+Then a build of `Audit` must fail in a proof.
 
-Each defect breaks the proof of the claim that forbids it.
-An owner that declines every call breaks exactly two proofs: the progress claim, and the example in which `seq_stale` answers a request that executed. The other twenty claims, every safety claim among them, still prove for it with the standard axioms only.
-A constant nonce breaks `OpeningsDisjoint`, `ShutdownIsFinalAcrossRestarts`, `DeclinedIsFinalAcrossRestarts`, `FaultFreeProgress`, and `ClientTruthfulAcrossRestarts`: without assumption A4 on real nonces, a copy of a step from an earlier opening could run again.
+Lake can stop before it checks dependent modules.
+The script replaces failing proofs with `sorry` only in the temporary copy and rebuilds until all modules compile.
+It follows `sorryAx` through the resulting axiom reports to find affected claims.
+All 47 mutants broke every required target in the table below.
+The control `declines_every_call` must break exactly `StaleMayHaveExecuted`, `FaultFreeProgress`, `ClosedLoopProgress` and `TerminalCalls`.
+The other 44 proofs still hold for that change.
 
-Read the table in two ways.
-A blank cell is a proof: the claim still holds for the broken model, so the claim does not constrain that rule.
-An `x` means that the proof as written fails. Many proofs share the owner invariant, so one broken rule breaks many of them, and an `x` alone does not show that the claim is false for that model.
-Twelve mutants are a sample of defects, not a measure of every possible one.
-`mutants.py --table` prints the table, and the gate fails if this copy differs from the run.
+| Mutant | Change | Required proof failures |
+| --- | --- | --- |
+| `skips_ack_check` | Compare only whether both identities exist. Allow an incorrect acknowledgement. | `Acknowledged` |
+| `accepts_gaps` | Allow sequence numbers above the next number. | `InOrder` |
+| `executes_after_end` | Remove the guard against admission after an end. | `NothingAfterEnd` |
+| `reexecutes_retransmission` | Admit a copy of the kept request again. | `AtMostOnce` |
+| `rejection_changes_state` | Change the high sequence on a missing acknowledgement. | `RejectedChangesNothing` |
+| `declined_not_kept` | Return a decline without admitting and keeping it. | `DeclinedIsFinal` |
+| `ignores_stop` | Ignore a stop before an otherwise admissible request. | `NothingAfterStop` |
+| `constant_nonce` | Put zero in every successful opening response instead of the supplied nonce. | `OpeningsDisjoint` |
+| `declines_every_call` | Decline every known call, including valid calls. | `FaultFreeProgress` |
+| `rejected_call_continues` | Treat every rejection like a rejected open and let the client continue. | `RejectedOnlyForOpen` |
+| `timeout_continues` | Leave the client active after its final timeout. | `UnknownIsLast` |
+| `rejected_call_not_run` | Report a rejected non-open request as `notRun`. | `ClientTruthfulAcrossRestarts` |
+| `stopped_opens` | Allow an acceptable open after a stop. | `StoppedBeforeOpen`, `NothingAfterStop` |
+| `stale_erases_log` | Clear the log on a stale request. | `HistoryPrefix` |
+| `wrong_call_value` | Return one more than the supplied result. | `ClosedLoopProgress`, `FaultFreeProgress` |
+| `wrong_rejection_id` | Put request identity zero in a refusal. | `RejectedOpenEvidence` |
+| `overwrites_pending` | Let a second send replace a pending request. | `ClientGuards` |
+| `ignores_request_id` | Match a response by session and sequence alone. | `ClientGuards` |
+| `malformed_open_ok` | Accept an empty body on a successful open. | `ClientReplies` |
+| `changes_client_body` | Replace the recorded body of a successful response with an empty body. | `ClientReceipts`, `ClientTruthful`, `ClientTruthfulAcrossRestarts` |
+| `decline_keeps_old_ack` | Keep the previous acknowledgement after a decline. | `ClosedLoopProgress`, `ClientReplies` |
+| `close_continues` | Leave the client active after a successful close. | `ClosedLoopProgress`, `ClientReplies` |
+| `failure_as_ran` | Map `ownerFailure` to `ran`. | `TerminalCalls`, `ClientReplies`, `ExecutionOutcomes` |
+| `oversize_as_unknown` | Map `resultTooLarge` to `unknown`. | `TerminalCalls` |
+| `scan_skips_ack` | Skip the link to the previous response. | `TranscriptCommitment`, `TranscriptSound` |
+| `scan_skips_request` | Skip the response's request identity check. | `TranscriptSound` |
+| `scan_splices_sessions` | Allow the session to change between exchanges. | `TranscriptSound` |
+| `scan_after_end` | Allow an exchange after an end. | `TranscriptSound` |
+| `scan_bad_open` | Skip the opening outcome and code check while still requiring an `opened` body. | `TranscriptSound` |
+| `scan_bad_outcome` | Skip all admitted body and outcome checks after the opening. | `TranscriptSound` |
+| `scan_loses_declines` | Reject a valid decline during the scan. | `TranscriptComplete` |
+| `failure_not_started` | Exclude `ownerFailure` from `Executed`. | `ExecutionOutcomes` |
+| `notice_skips_kept` | Accept a different kept identity. | `NamelessReplaySafe` |
+| `notice_skips_session` | Accept another session. | `NamelessReplaySafe` |
+| `notice_on_lossy` | Trust a notice on lossy delivery. | `NamelessReplaySafe` |
+| `retry_changes_frame` | Change the pending body on retry. | `RetryIdentical` |
+| `retry_off_by_one` | Drop the last permitted retry. | `RetryIdentical` |
+| `open_takes_holder` | Make an opening the holder on open. | `LockstepOpenReadOnly` |
+| `judge_ignores_history` | Omit the history check at recovery. | `LockstepJudgeTruthful` |
+| `restore_reuses_history` | Keep history after intervening starts. | `LockstepJudgeTruthful` |
+| `take_ignores_term` | Allow takeover with a stale term. | `LockstepTermMonotonic` |
+| `step_ignores_holder` | Allow steps from another opening. | `LockstepStepGuard` |
+| `rounds_ignore_exclusion` | Reserve a slot for an excluded member. | `RoundsExclusionPermanent` |
+| `rounds_arrival_order` | Apply slots in arrival order. | `RoundsDeterministicOrder` |
+| `rounds_after_failure` | Reserve a slot after failure. | `RoundsFailureFinal` |
+| `rounds_skip_barrier` | Allow close with additions pending. | `RoundsBarrier` |
+| `rounds_drop_ids` | Remove the request rows from the record. | `RoundsRecordAgreement` |
+
+### Proofs affected by each mutant
+
+The columns follow the mutant order above. Each `x` indicates a failed proof, possibly through a shared lemma.
+It does not establish that the proposition is false.
+A blank cell means the proof still checks with the allowed axioms.
+The test samples specific changes. It cannot rule out every possible defect.
+The gate compares this matrix with the output of `mutants.py --table`.
 
 <!-- mutant-table:begin -->
-| Claim | no ack check | gaps accepted | runs after end | re-executes copy | rejection changes state | decline not kept | stop ignored | constant nonce | declines every call | client goes on after rejection | client goes on after time limit | client trusts rejected call |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `AtMostOnce` | x | x | x | x | x | x |  |  |  |  |  |  |
-| `InOrder` | x | x | x | x | x | x |  |  |  |  |  |  |
-| `Acknowledged` | x | x | x | x | x | x |  |  |  |  |  |  |
-| `NothingAfterEnd` | x | x | x | x | x | x |  |  |  |  |  |  |
-| `RejectedChangesNothing` |  |  |  | x | x |  |  |  |  |  |  |  |
-| `RetransmissionIdentical` | x | x | x | x | x | x |  |  |  |  |  |  |
-| `Commitment` | x | x | x | x | x | x |  |  |  |  |  |  |
-| `OpeningsDisjoint` | x | x | x | x | x | x |  | x |  |  |  |  |
-| `OkIsOwnExecution` | x | x | x | x | x | x |  |  |  |  |  |  |
-| `DeclinedIsFinal` | x | x | x | x | x | x |  |  |  |  |  |  |
-| `ShutdownIsFinal` | x | x | x | x | x | x | x |  |  |  |  |  |
-| `ShutdownIsFinalAcrossRestarts` | x | x | x | x | x | x | x | x |  |  |  |  |
-| `DeclinedIsFinalAcrossRestarts` | x | x | x | x | x | x |  | x |  |  |  |  |
-| `RejectionMeansNotAdmitted` | x | x | x | x | x | x |  |  |  |  |  |  |
-| `StaleMayHaveExecuted` |  |  |  |  |  |  |  |  | x |  |  |  |
-| `NothingAfterStop` |  |  |  | x |  |  | x |  |  |  |  |  |
-| `HistoryFromInputs` |  |  |  | x |  |  |  |  |  |  |  |  |
-| `FaultFreeProgress` |  |  |  |  |  |  |  | x | x |  |  |  |
-| `UnknownIsLast` |  |  |  |  |  |  |  |  |  |  | x |  |
-| `RejectedOnlyForOpen` |  |  |  |  |  |  |  |  |  | x |  |  |
-| `ClientTruthful` | x | x | x | x | x | x | x |  |  |  |  | x |
-| `ClientTruthfulAcrossRestarts` | x | x | x | x | x | x | x | x |  |  |  | x |
+| Claim | no ack check | gaps accepted | runs after end | re-executes copy | rejection changes state | decline not kept | stop ignored | constant nonce | declines every call | client goes on after rejection | client goes on after time limit | client trusts rejected call | opens after stop | stale clears log | wrong value | wrong rejection ID | overwrites pending | ignores request ID | empty open accepted | client drops body | old ack after decline | continues after close | failure means ran | oversize unknown | scan skips ack | scan skips request ID | scan mixes sessions | scan after end | scan accepts failed open | scan accepts rejection | scan drops decline | failure excluded | trusts wrong kept | trusts wrong session | trusts lossy notice | retry changes body | retry off by one | open takes holder | judge skips history | restore reuses history | take skips term | step skips holder | excluded member enters | arrival order | reserve after failure | skips reservations | drops identities |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `AtMostOnce` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `InOrder` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `Acknowledged` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `NothingAfterEnd` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RejectedChangesNothing` |  |  |  | x | x |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RetransmissionIdentical` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `Commitment` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `OpeningsDisjoint` | x | x | x | x | x | x |  | x |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `OkIsOwnExecution` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `DeclinedIsFinal` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ShutdownIsFinal` | x | x | x | x | x | x | x |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ShutdownIsFinalAcrossRestarts` | x | x | x | x | x | x | x | x |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `DeclinedIsFinalAcrossRestarts` | x | x | x | x | x | x |  | x |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RejectionMeansNotAdmitted` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `StaleMayHaveExecuted` |  |  |  |  |  |  |  |  | x |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `NothingAfterStop` |  |  |  | x |  |  | x |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `HistoryFromInputs` |  |  |  | x |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `FaultFreeProgress` |  |  |  |  |  | x |  | x | x |  |  |  |  |  | x |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `UnknownIsLast` |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |
+| `RejectedOnlyForOpen` |  |  |  |  |  |  |  |  |  | x |  | x |  |  |  |  |  | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientTruthful` | x | x | x | x | x | x | x |  |  | x |  | x | x | x |  |  |  | x |  | x |  |  | x |  |  |  |  |  |  |  |  | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientTruthfulAcrossRestarts` | x | x | x | x | x | x | x | x |  | x |  | x | x | x |  |  |  | x |  | x |  |  | x |  |  |  |  |  |  |  |  | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
+| `HistoryPrefix` | x | x | x | x | x | x | x |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `StoppedBeforeOpen` |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClosedLoopProgress` |  |  |  |  |  | x |  | x | x |  |  |  |  |  | x |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `TerminalCalls` |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientGuards` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientReplies` |  |  |  |  |  |  |  |  |  | x |  | x |  |  |  |  |  |  | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientReceipts` | x | x | x | x | x | x | x |  |  | x |  | x | x | x |  |  |  | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RejectedOpenEvidence` | x | x | x | x | x | x |  |  |  | x |  | x |  | x |  | x |  | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
+| `TranscriptSound` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `TranscriptComplete` | x | x | x | x | x | x |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `TranscriptCommitment` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ExecutionOutcomes` | x | x | x | x | x | x |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  | x | x | x | x | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `NamelessReplaySafe` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RetryIdentical` |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |
+| `LockstepOpenReadOnly` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |
+| `LockstepTermMonotonic` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  | x |  |  |  |  |  |  |
+| `LockstepTermReuse` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `LockstepStepGuard` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |
+| `LockstepJudgeTruthful` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  | x |  |  |  |  |  |
+| `RoundsDeterministicOrder` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |
+| `RoundsRecordAgreement` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  | x |
+| `RoundsExclusionPermanent` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |
+| `RoundsFailureFinal` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |
+| `RoundsBarrier` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |
+| `LockstepFence` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  | x |  |  |  |  |  |
+| `RoundsReachable` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 <!-- mutant-table:end -->
 
 ## The model as a test oracle
 
-[`Oracle.lean`](Oracle.lean) compiles the same `step` function into the program `ncp2-oracle`.
-[`../model/conformance.py`](../model/conformance.py) `--oracle` drives it, the Python owner, and the Rust owner with the same random traces.
-The traces hold correct, repeated, stale, skipped, and foreign requests, every `open` verdict, invalid, failing, and too large calls, exact copies of earlier requests, stops, and restarts of the owner.
-All three owners must give the same outcome and code for every input, and the traces must reach every code that an owner sends.
-`--self-test` runs the Python owner with ten known defects, and the traces must detect each one.
-This follows the pattern of AWS Cedar: a proved model, and differential tests of the implementations against it.
+[Oracle.lean](Oracle.lean) exposes `step`, `clientStep` and `scan` in `ncp2-oracle`.
+[The focused tests](test_oracle.py) compare selected client and transcript cases with both SDKs.
+[The differential test](../model/conformance.py) compares outcomes and codes for the same inputs to the Lean, Python and Rust owners.
+It checks that repeated reference identities yield identical response bytes within each SDK.
+It also checks the Python application's execution log for duplicates.
+
+The traces include copies, gaps, stale requests, wrong sessions, different opening decisions, declines, failures, oversized results, stops and restarts.
+The test requires coverage of the owner codes. Its separate `--self-test` must detect ten injected Python owner defects.
+These tests do not compare every abstract result value with the SDKs.
 
 ## What is not proved
 
-- **The implementations.** The Python and Rust owners and clients are not proved. The oracle traces test the owners against the proved model, and the shared vectors test both SDKs. These tests cover many inputs, but not all.
-- **Byte-stream nameless responses and client crashes.** `ClientModel` models responses that name a request, as on the Zenoh binding, and does not model nameless `bad_frame` or `shutdown` frames on the byte-stream binding (section 6.2) or crashes of the client. [`../model/simulate.py`](../model/simulate.py) checks bound and replayed nameless frames against the real SDK client and owner in every reachable state of bounded runs with up to two faults.
-- **The frame codec.** Decoding, the JSON rules, attachments, and digests are tested by the shared vectors and by differential fuzzing (`../conformance`), not proved.
-- **The digest and the peer.** The claims assume that `H` has no collision among the frames involved. For SHA-256, this is an assumption about the hash function, not a theorem. The client claims also assume that no third party forges frames.
-- **Liveness under faults.** No claim says that a request sent again eventually gets a response. `FaultFreeProgress` covers only a network that delivers every frame once, in order, and unchanged.
-- **Sizes and time.** Whether a result is too large for the session is an input of the model. The model does not compute frame sizes, and it has no clocks.
-- **Streams, transcripts, and bindings.** Sections 8 to 10 are tested, not modeled.
-- **Features and profiles.** The model has no features: the operations that an application knows are fixed for each application. The routing of feature operations to their profile in each session (rule 7.3.12) and the profiles are outside the proofs and the oracle traces. The SDK tests, and for the lockstep profile [`../model/lockstep.py`](../model/lockstep.py), check them.
-- **The abstraction.** The model represents bodies, sessions, and identities by numbers. A difference between the text of the specification and the model would go unnoticed by the proofs. The oracle traces against the real owners check that step.
+- **SDKs and specification.** No proof shows that either SDK or its bindings implement the model or that the model captures every specification rule.
+  The differential test samples owner traces. It does not check every client trace.
+- **Execution effects.** Entering the modeled execution branch does not establish a handler invocation, durable completion or any external effect.
+  A repeated open can start another opening. A fresh request in a new opening can repeat a logical operation.
+- **Transport and timing.** Events supply decoded notices, delivery, time limits and closures. The proofs omit client crashes, real clocks and eventual delivery.
+  [The bounded SDK check](../model/simulate.py) includes nameless responses and replays.
+- **Trust.** The model does not prove digest security, authentication, absence of forgery, nonce generation or correct restart practice.
+  Response origin does not establish real-time causality.
+- **Frames and limits.** Numbers represent identities, sessions and data.
+  The proofs omit codecs, JSON, attachments, concrete sizes, bound negotiation checks, nonce syntax and full validation of opening responses.
+  The behavior supplies the result size classification.
+- **Transcript files.** The scan checks only a nonempty list of paired, admitted exchanges from one opening. A prefix can pass without a close.
+  Acceptance does not show that an application produced the list or that the list is a complete recording.
+  The scan omits raw records, directions, duplicate deliveries, unanswered requests, timestamps, file integrity, truncation, crash recovery and section 10 error reports.
+  Commitment compares final response identities. Detecting substitution requires a trusted identity for comparison.
+- **Streams and profiles.** The proofs omit streams, feature negotiation, operation routing and refinement to concurrent code.
+  Lockstep assumes valid snapshots and serialized calls. Rounds covers one history and abstracts the scheduler. No proof bounds wall-clock delay.
+  The separate bounded checks for lockstep and rounds are `model/lockstep.py` and `model/rounds.py`.
+  The oracle does not run either profile.
 
 ## Commands
 
-With [elan](https://github.com/leanprover/elan) installed:
+Run these commands in `formal/` with [elan](https://github.com/leanprover/elan) installed.
 
-```text
-lake build --wfail                   # check every proof, warnings fatal, and build ncp2-oracle
-lake env lean Audit.lean             # print the axioms of each claim
-lake env leanchecker --fresh Audit   # replay every proof in the kernel
-python3 mutants.py --check README.md # the mutation test, and the table above
+```sh
+lake build --wfail
+lake env leanchecker --fresh Audit
+lake env lean Audit.lean
+python3 -I mutants.py --check README.md
+python3 -I test_oracle.py
 ```
 
-[`../scripts/check_ncp2.sh`](../scripts/check_ncp2.sh) runs all four, checks the axioms, and runs the oracle traces.
+[The NCP 2 gate](../scripts/check_ncp2.sh) checks the reports and runs the differential tests.
+To regenerate the matrix, run `python3 -I mutants.py --table` and copy only the emitted Markdown table between the markers.

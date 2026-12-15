@@ -1,0 +1,18 @@
+# Rust harness for benchmarks/zenoh-benchmark: NCP 2 over Zenoh vs raw Zenoh (plain & +SHA-256).
+[package]
+name = "ncp-zenoh-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+sepahead-ncp-core = { path = "../../../../rust", version = "2.0.0-rc.7" }
+sepahead-ncp-zenoh = { path = "../../../../bindings/zenoh/rust", version = "2.0.0-rc.7" }
+serde_json = "1.0.157"
+sha2 = "0.11.1"
+zenoh = { version = "1.10.2", default-features = false, features = ["transport_tcp"] }
+
+[profile.release]
+codegen-units = 1
+
+[workspace]

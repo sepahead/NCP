@@ -53,6 +53,14 @@ class IdleTimeout(TimeoutError):
     """No byte of a frame arrived before the time limit."""
 
 
+def _tap_record(tap: Tap, kind: int, frame: bytes) -> None:
+    """Record a frame on `tap`, normalizing closed-tap ValueError into OSError so drivers fail closed."""
+    try:
+        tap.record(kind, frame)
+    except ValueError as error:
+        raise OSError(str(error)) from error
+
+
 class StreamChannel:
     """Frames over one reliable, ordered byte stream (a pipe pair or a socket).
 
@@ -129,7 +137,7 @@ class StreamChannel:
         # The tap records the frame first (spec section 10.2), so that a transcript holds every
         # request that the peer may have executed, even if this program stops while sending.
         if self.tap is not None:
-            self.tap.record(SENT, frame)
+            _tap_record(self.tap, SENT, frame)
         self._write(frame)
 
     def receive(
@@ -159,7 +167,7 @@ class StreamChannel:
         if self._start == self._end:
             self._start = self._end = 0
         if self.tap is not None:
-            self.tap.record(RECEIVED, frame)
+            _tap_record(self.tap, RECEIVED, frame)
         return frame
 
     def _fill(self, size: int, deadline: float | None) -> None:
@@ -700,3 +708,193 @@ class UnixServer(_Server):
             os.unlink(self.address)
         except FileNotFoundError:
             pass
+
+
+class TappedChannel:
+    """Wrap any Channel to record every sent and received frame on a Tap (section 10.2).
+
+    Records outgoing frames before sending (including retries) and incoming frames after
+    receiving. Raises ValueError if the wrapped channel already carries a Tap.
+    """
+
+    def __init__(self, inner: Any, tap: Tap) -> None:
+        if getattr(inner, "tap", None) is not None:
+            raise ValueError("channel already carries a Tap")
+        self.inner = inner
+        self.tap = tap
+        self.lossy = bool(getattr(inner, "lossy", False))
+        self.local = bool(getattr(inner, "local", False))
+
+    def send(self, frame: bytes) -> None:
+        _tap_record(self.tap, SENT, frame)
+        self.inner.send(frame)
+
+    def receive(self, bound: int, timeout: float | None = None) -> bytes:
+        frame = self.inner.receive(bound, timeout)
+        _tap_record(self.tap, RECEIVED, frame)
+        return frame
+
+    def close(self) -> None:
+        if hasattr(self.inner, "close"):
+            self.inner.close()
+
+
+class _HalfQueue:
+    """Bounded FIFO byte queue with immediate close wakeup even when full."""
+
+    def __init__(self, capacity: int) -> None:
+        self._capacity = capacity
+        self._items: collections.deque[bytes] = collections.deque()
+        self._closed = False
+        self._cond = threading.Condition()
+
+    def put(self, item: bytes, timeout: float | None = None) -> None:
+        with self._cond:
+            deadline = None if timeout is None else time.monotonic() + timeout
+            while len(self._items) >= self._capacity and not self._closed:
+                if deadline is None:
+                    self._cond.wait()
+                else:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0.0:
+                        raise TimeoutError("channel send timed out")
+                    self._cond.wait(remaining)
+            if self._closed:
+                raise ChannelClosed("channel closed")
+            self._items.append(item)
+            self._cond.notify_all()
+
+    def get(self, timeout: float | None = None) -> bytes:
+        with self._cond:
+            deadline = None if timeout is None else time.monotonic() + timeout
+            while not self._items and not self._closed:
+                if deadline is None:
+                    self._cond.wait()
+                else:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0.0:
+                        raise TimeoutError("channel receive timed out")
+                    self._cond.wait(remaining)
+            if self._items:
+                item = self._items.popleft()
+                self._cond.notify_all()
+                return item
+            raise ChannelClosed("channel closed")
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()
+
+
+class MemoryChannel:
+    """In-process duplex frame channel for testing and modular in-process embedding.
+
+    Exercises real frame header/bound checks and SHA-256 verification (`local=False` per
+    spec section 3 rule 5, which restricts digest-check disable to pipes and Unix sockets).
+    Never invokes handlers synchronously inside `send()`, preventing deadlocks under `call_all`.
+    """
+
+    local = False
+
+    def __init__(self, outbound: _HalfQueue, inbound: _HalfQueue, *, lossy: bool = False) -> None:
+        self._out = outbound
+        self._in = inbound
+        self.lossy = lossy
+
+    def send(self, frame: bytes) -> None:
+        self._out.put(bytes(frame))
+
+    def receive(self, bound: int, timeout: float | None = None) -> bytes:
+        frame = self._in.get(timeout)
+        rest = F.remaining_length(frame, bound)
+        if len(frame) != F.HEADER_BYTES + rest:
+            raise FrameError("frame length does not match header")
+        return frame
+
+    def close(self) -> None:
+        self._out.close()
+        self._in.close()
+
+
+def channel_pair(*, capacity: int = 16, lossy: bool = False) -> tuple[MemoryChannel, MemoryChannel]:
+    """Create a connected pair of bounded in-process MemoryChannels `(client_ch, owner_ch)`."""
+    if type(capacity) is not int or capacity < 1:
+        raise ValueError("capacity must be a positive integer")
+    c2o = _HalfQueue(capacity)
+    o2c = _HalfQueue(capacity)
+    return MemoryChannel(c2o, o2c, lossy=lossy), MemoryChannel(o2c, c2o, lossy=lossy)
+
+
+def serve_channel(
+    owner: Owner,
+    channel: Any,
+    *,
+    poll_timeout: float | None = None,
+    stop: threading.Event | None = None,
+) -> str:
+    """Serve one dedicated single-session Channel until it ends.
+
+    Works with any 1:1 Channel (MemoryChannel, TappedChannel, StreamChannel, or custom stream
+    adapters). Multiplexed request/reply bindings (such as Zenoh) should drive `owner.handle`
+    directly with their own session routing and per-query reply handles.
+    """
+    lossy = bool(getattr(channel, "lossy", False))
+    local = bool(getattr(channel, "local", False))
+    key = owner.config.key
+    how = "lost"
+    try:
+        if not owner.check_digests and not local:
+            raise ValueError("the digest comparison can be turned off only on a pipe pair or a Unix domain socket")
+        while True:
+            if stop is not None and stop.is_set():
+                if lossy:
+                    owner.stop()
+                    how = "shutdown"
+                else:
+                    how = "shutdown"
+                    _try_send(channel, shutdown_response(key=key, **_chain(owner)))
+                    return how
+            try:
+                frame = channel.receive(owner.bound, poll_timeout)
+            except TimeoutError:
+                if stop is not None and stop.is_set():
+                    if lossy:
+                        owner.stop()
+                    else:
+                        how = "shutdown"
+                        _try_send(channel, shutdown_response(key=key, **_chain(owner)))
+                        return how
+                continue
+            except FrameError:
+                if lossy:
+                    continue
+                how = "bad_frame"
+                _try_send(channel, bad_frame_response(key=key, **_chain(owner)))
+                return how
+            except (ChannelClosed, EOFError, OSError):
+                if stop is not None and stop.is_set() and not lossy:
+                    how = "shutdown"
+                    _try_send(channel, shutdown_response(key=key, **_chain(owner)))
+                return how
+            try:
+                response = owner.handle(frame)
+            except FrameError:
+                if lossy:
+                    continue
+                how = "bad_frame"
+                _try_send(channel, bad_frame_response(key=key, **_chain(owner)))
+                return how
+            if owner.closed:
+                how = "closed"
+                owner.finish(how)
+            elif owner.ended:
+                how = "ended"
+                owner.finish(how)
+            channel.send(response)
+    except (ChannelClosed, EOFError, BrokenPipeError, ConnectionResetError, OSError):
+        return how
+    finally:
+        if hasattr(channel, "close"):
+            channel.close()
+        owner.finish(how)

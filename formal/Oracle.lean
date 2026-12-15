@@ -1,5 +1,5 @@
 /-
-The verified owner model as a test oracle (see README.md).
+Model oracle. See ORACLE.md for the client and transcript grammar.
 
 The conformance harness `../model/conformance.py --oracle` sends one input per line and compares the
 real owners' outcomes and codes with the ones printed here. The step function is `NCP2.step`, the
@@ -88,37 +88,147 @@ def parseLine (line : String) : Option Input := do
     some (.req request { valid := !bad, conflict, result, nonce })
   | _ => none
 
-partial def loop (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) (o : Owner)
-    (seen : List (Id × Frame)) : IO Unit := do
+def number : Option Nat → String
+  | none => "-"
+  | some n => toString n
+
+def optionalNumber (s : String) : Option (Option Nat) :=
+  if s == "-" then some none else some <$> s.toNat?
+
+def parseOp : String → Option Op
+  | "open" => some .openSession | "close" => some .close | "ping" => some .ping
+  | "step" => some (.call 0) | "unknown" => some (.call 1) | _ => none
+
+def parseBody (s : String) : Option Body := do
+  match s.splitOn ":" with
+  | ["empty"] => return .empty
+  | ["detail"] => return .detail
+  | ["opened", b, n] => return .opened (← b.toNat?) (← n.toNat?)
+  | ["result", v] => return .result (← v.toNat?)
+  | ["large", size, b] => return .tooLarge (← size.toNat?) (← b.toNat?)
+  | ["json", size, limit] => return .jsonLimit (← size.toNat?) (← limit.toNat?)
+  | _ => none
+
+def parseReply (pending : Option Request) (s seq req out code body : String) :
+    Option Response := do
+  let id ← if req == "=" then pending.map (fun r => digest (.req r)) else req.toNat?
+  let outcome ← match out with
+    | "ok" => some Outcome.ok | "rejected" => some Outcome.rejected
+    | "declined" => some Outcome.declined | "ended" => some Outcome.ended
+    | _ => none
+  let codes : List Code := [.wrongProtocol, .notOpen, .alreadyOpen, .wrongSession, .seqStale,
+    .seqGap, .seqConflict, .ackMissing, .ackMismatch, .unknownOp, .bodyInvalid, .conflict,
+    .contractMismatch, .boundUnacceptable, .refused, .sessionEnded, .resultTooLarge, .ownerFailure,
+    .sessionExpired, .shutdown]
+  let named ← if code == "-" then some none else some <$> codes.find? (codeName · == code)
+  return ⟨← s.toNat?, ← seq.toNat?, id, outcome, named, ← parseBody body⟩
+
+def parseClient (c : Client) : List String → Option ClientEvent
+  | ["csend", op, body] => do return .send (← parseOp op) (← body.toNat?)
+  | ["crecv", s, seq, req, out, code, body] => .receive <$> parseReply c.pending s seq req out code body
+  | ["cnameless", code, s, k] => do
+    let kind ← match code with
+      | "shutdown" => some NoticeCode.shutdown | "bad_frame" => some NoticeCode.badFrame
+      | "other" => some NoticeCode.other | _ => none
+    return .nameless ⟨kind, ← optionalNumber s, ← optionalNumber k⟩
+  | ["ctimeout"] => some .timeout
+  | ["cinvalid"] => some .invalid
+  | ["cclosed"] => some .closed
+  | _ => none
+
+def clientOutput (before after : Client) : String :=
+  let event := if after.verdicts.length > before.verdicts.length then
+      match after.verdicts.getLast?.map (·.2.1) with
+      | some .ran => "ran" | some .notRun => "notRun"
+      | some .unknown => "unknown" | some .rejected => "rejected" | none => "idle"
+    else if after.pending.isSome && before.pending.isNone then "send"
+    else if after.pending.isSome && after.sends > before.sends then "resend"
+    else "idle"
+  let pending := match after.pending with
+    | none => "- - -"
+    | some r => s!"{r.seq} {digest (.req r)} {after.sends}"
+  s!"{event} {after.seq} {number after.ack} {after.opened.toNat} {after.ended.toNat} {pending}"
+
+/-- Each group supplies both sides independently. '=' is an optional harness shorthand. -/
+def parseTranscript (last : Option Id) : List String → Option (List Exchange)
+  | [] => some []
+  | proto :: session :: seq :: op :: ack :: body :: s :: n :: req :: out :: code :: value :: rest => do
+    let a ← if ack == "=" then some last else optionalNumber ack
+    let r : Request := ⟨← proto.toNat?, ← session.toNat?, ← seq.toNat?, ← parseOp op, a, ← body.toNat?⟩
+    let p ← parseReply (some r) s n req out code value
+    return ⟨r, p⟩ :: (← parseTranscript (some (digest (.resp p))) rest)
+  | _ => none
+
+def scanOutput (xs : List Exchange) : String :=
+  match scan digest xs with
+  | .fresh => "fresh"
+  | .invalid => "invalid"
+  | .last bound y => s!"last {bound} {digest (.resp y.response)}"
+
+abbrev Seen := List (Id × Frame)
+
+def remember (seen : Seen) (fs : List Frame) : IO Seen := do
+  let mut seen := seen
+  for f in fs do
+    match seen.find? (·.1 == digest f) with
+    | some (_, g) => if g != f then throw (IO.userError "digest collision")
+    | none => seen := (digest f, f) :: seen
+  return seen
+
+def resetClient (lossy retries session : String) : Option Client := do
+  let l ← match lossy with
+    | "0" => some false | "1" => some true | _ => none
+  return { session := ← session.toNat?, binding := ⟨l, ← retries.toNat?⟩ }
+
+partial def loop (stdin stdout : IO.FS.Stream) (o : Owner) (seen : Seen) (c : Client) : IO Unit := do
   let line ← stdin.getLine
   if line.isEmpty then return
   let line := line.trimAsciiEnd.toString
-  if line.isEmpty then loop stdin stdout o seen else
-  if line == "reset" || line == "restart" then
-    stdout.putStrLn "-"
-    stdout.flush
-    loop stdin stdout {} (if line == "reset" then [] else seen)
-  else
-  let some input := parseLine line
-    | throw (IO.userError s!"cannot parse: {line}")
-  match input with
-  | .stop =>
-    stdout.putStrLn "-"
-    stdout.flush
-    loop stdin stdout (apply digest harnessApp o .stop) seen
-  | .req r b =>
-    let (o', p) := step digest harnessApp o r b
-    -- Check that the digest is injective on every frame seen so far.
-    let mut seen := seen
-    for f in [Frame.req r, Frame.resp p] do
-      match seen.find? (·.1 == digest f) with
-      | some (_, g) => if g != f then throw (IO.userError "digest collision")
-      | none => seen := (digest f, f) :: seen
-    let ident := if p.outcome == .rejected then "-" else toString (digest (.resp p))
-    let code := match p.code with | some c => codeName c | none => "-"
-    stdout.putStrLn s!"{outcomeName p.outcome} {code} {ident}"
-    stdout.flush
-    loop stdin stdout o' seen
+  let parts := (line.splitOn " ").filter (· ≠ "")
+  let bad := IO.userError s!"cannot parse: {line}"
+  let mut owner := o
+  let mut client := c
+  let mut known := seen
+  let mut output := "-"
+  match parts with
+  | [] => return ← loop stdin stdout o seen c
+  | ["reset"] =>
+    owner := {}
+    client := { session := 1 }
+    known := []
+  | ["restart"] => owner := {}
+  | ["creset", l, n] =>
+    let some fresh := resetClient l n "1" | throw bad
+    client := fresh
+  | ["creset", l, n, s] =>
+    let some fresh := resetClient l n s | throw bad
+    client := fresh
+  | "tscan" :: fields =>
+    let some xs := parseTranscript none fields | throw bad
+    known ← remember seen (frames xs)
+    output := scanOutput xs
+  | _ =>
+    if let some event := parseClient c parts then
+      client := clientStep digest c event
+      let fs := match event with
+        | .receive p => [Frame.resp p]
+        | _ => []
+      known ← remember seen (client.pending.toList.map Frame.req ++ fs)
+      output := clientOutput c client
+    else
+      let some input := parseLine line | throw bad
+      match input with
+      | .stop => owner := apply digest harnessApp o .stop
+      | .req r b =>
+        let (next, p) := step digest harnessApp o r b
+        owner := next
+        known ← remember seen [.req r, .resp p]
+        let ident := if p.outcome == .rejected then "-" else toString (digest (.resp p))
+        let code := match p.code with | some code => codeName code | none => "-"
+        output := s!"{outcomeName p.outcome} {code} {ident}"
+  stdout.putStrLn output
+  stdout.flush
+  loop stdin stdout owner known client
 
 def main : IO Unit := do
-  loop (← IO.getStdin) (← IO.getStdout) {} []
+  loop (← IO.getStdin) (← IO.getStdout) {} [] { session := 1 }

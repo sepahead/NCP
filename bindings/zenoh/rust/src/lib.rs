@@ -175,7 +175,7 @@ impl Channel for ZenohChannel {
         self.session
             .get(&self.key)
             .payload(frame.to_vec())
-            .timeout(QUERY_TIMEOUT)
+            .timeout(self.timeout.max(QUERY_TIMEOUT))
             .callback(move |reply| {
                 if let Ok(sample) = reply.result() {
                     // The client may have stopped listening, or the reply buffer is full on this
@@ -405,10 +405,17 @@ impl<H: Handler + Send + 'static> Shared<H> {
                 // The server checked the frame with the largest bound of its sessions; a frame
                 // above this session's bound is a bad frame (rule 9.2.3).
                 let response = if decoded.frame.len() <= owner.bound() {
-                    owner
+                    let reply = owner
                         .handle_decoded(&decoded)
                         .ok()
-                        .map(|response| response.to_vec())
+                        .map(|response| response.to_vec());
+                    if owner.ended() {
+                        // Release live handler state before replying while retaining the kept
+                        // terminal response for retransmitted queries until expiry.
+                        let reason = if owner.closed() { "closed" } else { "ended" };
+                        owner.finish(reason);
+                    }
+                    reply
                 } else {
                     None
                 };

@@ -35,6 +35,7 @@ PROTOCOLS = {
     "5": ("PROTOCOL-5.md", 20261109, "fault_client4.py"),
     "6": ("PROTOCOL-6.md", 20261118, "fault_client6.py"),
     "8": ("PROTOCOL-8.md", 20261121, "fault_client6.py"),
+    "10": ("PROTOCOL-10.md", 20261214, "fault_client6.py"),
 }
 BLOCKS = 3
 BINDINGS = ("unix", "tcp")

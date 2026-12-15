@@ -878,7 +878,14 @@ class ClientTests(unittest.TestCase):
         self.assertIsNone(state.pending)
 
 
-_OPEN = {"bound": F.HANDSHAKE_BOUND, "nonce": "0" * 32, "features": {}, "application": "echo"}
+_OPEN = {
+    "bound": F.HANDSHAKE_BOUND,
+    "nonce": "0" * 32,
+    "features": {},
+    "application": "echo",
+    "contract": CONTRACT.identity,
+    "implementation": "ncp-test/2",
+}
 
 
 class _ScriptedChannel:
@@ -2634,6 +2641,163 @@ class PackageTests(unittest.TestCase):
         repository = os.path.join(HERE, "..", "..", "conformance", "vectors.json")
         with open(packaged, "rb") as a, open(repository, "rb") as b:
             self.assertEqual(a.read(), b.read())
+
+
+class ModularChannelTests(unittest.TestCase):
+    """Modular transport/channel contract: Channel Protocol, MemoryChannel, TappedChannel,
+    serve_channel, closed-Tap fail-closed behavior, and lossy per-attempt monotonic deadlines."""
+
+    def test_channel_protocol_and_memory_channel_round_trip(self) -> None:
+        c_ch, o_ch = ncp.channel_pair(capacity=4)
+        self.assertIsInstance(c_ch, ncp.Channel)
+        self.assertIsInstance(o_ch, ncp.Channel)
+        self.assertFalse(c_ch.local)
+        self.assertFalse(c_ch.lossy)
+        # Digest check cannot be disabled on MemoryChannel (spec section 3 rule 5).
+        with self.assertRaises(ValueError):
+            ncp.Client(c_ch, CONTRACT, check_digests=False)
+
+        owner = make_owner()
+        result: list[str] = []
+        server = threading.Thread(target=lambda: result.append(ncp.serve_channel(owner, o_ch)), daemon=True)
+        server.start()
+        with ncp.Client(c_ch, CONTRACT) as client:
+            reply = client.call("echo", {"x": 42})
+            self.assertEqual(reply.body, {"x": 42})
+        server.join(timeout=5)
+        self.assertFalse(server.is_alive())
+        self.assertEqual(result, ["closed"])
+
+    def test_memory_channel_enforces_bound_and_wakes_full_queue_on_close(self) -> None:
+        c_ch, o_ch = ncp.channel_pair(capacity=1)
+        # Valid frame exceeding bound raises FrameError on receive
+        big = F.encode({"a": "x" * 1000})
+        c_ch.send(big)
+        with self.assertRaises(ncp.FrameError):
+            o_ch.receive(64)
+        # Truncated frame raises FrameError
+        c_ch.send(big[:-1])
+        with self.assertRaises(ncp.FrameError):
+            o_ch.receive(ncp.HANDSHAKE_BOUND)
+        # Closing wakes a blocked sender on a full bounded queue immediately
+        c_ch.send(big)  # fills capacity=1
+        errors: list[Exception] = []
+
+        def blocked_send() -> None:
+            try:
+                c_ch.send(big)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        t = threading.Thread(target=blocked_send, daemon=True)
+        t.start()
+        time.sleep(0.02)
+        o_ch.close()
+        t.join(timeout=2)
+        self.assertFalse(t.is_alive())
+        self.assertEqual(len(errors), 1)
+        self.assertIsInstance(errors[0], ncp.ChannelClosed)
+
+    def test_tapped_channel_records_verifiable_transcript_and_blocks_double_tap(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "mem.ncp")
+            tap = ncp.Tap(path)
+            c_ch, o_ch = ncp.channel_pair()
+            tapped = ncp.TappedChannel(c_ch, tap)
+            self.assertIsInstance(tapped, ncp.Channel)
+            with self.assertRaises(ValueError):
+                ncp.TappedChannel(tapped, tap)
+            server = threading.Thread(target=ncp.serve_channel, args=(make_owner(), o_ch), daemon=True)
+            server.start()
+            with ncp.Client(tapped, CONTRACT) as client:
+                self.assertEqual(client.call("echo", {"k": 1}).body, {"k": 1})
+            server.join(timeout=5)
+            tap.close()
+            report = ncp.verify_transcript(path)
+            self.assertTrue(report.ok, report.problems)
+            self.assertEqual(len(report.sessions), 1)
+            self.assertTrue(next(iter(report.sessions.values())).complete)
+
+    def test_closed_tap_fails_closed_without_leaving_pending_request(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "closed.ncp")
+            tap = ncp.Tap(path)
+            tap.close()
+            c_ch, o_ch = ncp.channel_pair()
+            client = ncp.Client(ncp.TappedChannel(c_ch, tap), CONTRACT)
+            with self.assertRaises(ncp.Ended) as ctx:
+                client.open()
+            self.assertEqual(ctx.exception.code, "local.closed")
+            self.assertTrue(client.ended)
+            self.assertIsNone(client.state.pending)
+            # Peer must have received zero bytes
+            with self.assertRaises(TimeoutError):
+                o_ch.receive(ncp.HANDSHAKE_BOUND, timeout=0.02)
+            c_ch.close()
+
+    def test_lossy_client_enforces_monotonic_per_attempt_deadline_under_ignored_frames(self) -> None:
+        budgets: list[float] = []
+        sent: list[bytes] = []
+        junk = F.encode(
+            {
+                "ncp": ncp.PROTOCOL,
+                "session": "00000000-0000-4000-8000-000000000000",
+                "seq": 99,
+                "request": "0" * 64,
+                "outcome": "ok",
+                "body": {},
+            }
+        )
+
+        class NoisyLossyChannel:
+            lossy = True
+            local = False
+
+            def send(self, frame: bytes) -> None:
+                sent.append(frame)
+
+            def receive(self, bound: int, timeout: float | None = None) -> bytes:
+                assert timeout is not None
+                budgets.append(timeout)
+                time.sleep(min(0.03, timeout))
+                return junk  # always ignored by Client
+
+            def close(self) -> None:
+                pass
+
+        client = ncp.Client(NoisyLossyChannel(), CONTRACT, timeout=0.07, retries=1)
+        started = time.monotonic()
+        with self.assertRaises(ncp.Ended) as ctx:
+            client.open()
+        elapsed = time.monotonic() - started
+        self.assertEqual(ctx.exception.code, "local.timeout")
+        self.assertEqual(ctx.exception.executed, ncp.Executed.UNKNOWN)
+        self.assertEqual(len(sent), 2)  # initial + 1 retry
+        self.assertLess(elapsed, 0.5)
+        # Budgets within an attempt must shrink (never stay flat at full 0.07 forever).
+        self.assertTrue(any(b < 0.06 for b in budgets), budgets)
+
+    def test_heterogeneous_call_all_across_memory_and_tapped_channels(self) -> None:
+        c1, o1 = ncp.channel_pair()
+        c2, o2 = ncp.channel_pair()
+        with tempfile.TemporaryDirectory() as tmp:
+            tap = ncp.Tap(os.path.join(tmp, "t2.ncp"))
+            t1 = threading.Thread(target=ncp.serve_channel, args=(make_owner(), o1), daemon=True)
+            t2 = threading.Thread(target=ncp.serve_channel, args=(make_owner(), o2), daemon=True)
+            t1.start()
+            t2.start()
+            cl1 = ncp.Client(c1, CONTRACT)
+            cl2 = ncp.Client(ncp.TappedChannel(c2, tap), CONTRACT)
+            cl1.open()
+            cl2.open()
+            results = ncp.call_all([cl1, cl2], "echo", [{"id": 1}, {"id": 2}])
+            self.assertEqual([r.body for r in results], [{"id": 1}, {"id": 2}])
+            cl1.close()
+            cl2.close()
+            t1.join(timeout=5)
+            t2.join(timeout=5)
+            tap.close()
+            self.assertTrue(ncp.verify_transcript(os.path.join(tmp, "t2.ncp")).ok)
 
 
 if __name__ == "__main__":

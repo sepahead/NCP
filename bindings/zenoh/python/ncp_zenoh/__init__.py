@@ -123,9 +123,12 @@ class ZenohChannel:
 
     def send(self, frame: bytes) -> None:
         if self.tap is not None:
-            self.tap.record(SENT, frame)
+            try:
+                self.tap.record(SENT, frame)
+            except ValueError as error:
+                raise OSError(str(error)) from error
         try:
-            self.session.get(self.key, self._on_reply, payload=frame, timeout=QUERY_TIMEOUT_S)
+            self.session.get(self.key, self._on_reply, payload=frame, timeout=max(QUERY_TIMEOUT_S, self.timeout))
         except zenoh.ZError as error:
             raise ChannelClosed(f"zenoh: {error}") from error
 
@@ -138,7 +141,10 @@ class ZenohChannel:
                 raise ChannelClosed("zenoh session closed") from None
             raise TimeoutError("no reply from the owner") from None
         if self.tap is not None:
-            self.tap.record(RECEIVED, frame)
+            try:
+                self.tap.record(RECEIVED, frame)
+            except ValueError as error:
+                raise OSError(str(error)) from error
         return frame
 
     def close(self) -> None:
@@ -187,6 +193,10 @@ class _Worker:
                     # above this session's bound is a bad frame (rule 9.2.3).
                     if len(decoded.frame) <= self.owner.bound:
                         response = self.owner.handle_decoded(decoded)
+                        if self.owner.ended:
+                            # Release live handler state (e.g. rounds member binding) before replying
+                            # while keeping the worker's retained terminal response for retries.
+                            self.owner.finish("closed" if self.owner.closed else "ended")
                     bound = self.owner.bound
             except F.FrameError:
                 response, bound = None, F.HANDSHAKE_BOUND  # rule 9.2.3: a bad frame gets no reply
