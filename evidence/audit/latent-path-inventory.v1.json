@@ -7008,9 +7008,9 @@
       },
       {
         "path": "formal/ORACLE.md",
-        "bytes": 5680,
-        "sha256": "9a293428b892233f3e03eae730ad5d5dcd19aa844059214772bde03754384a15",
-        "git_blob_oid": "29a7fe6bf583ecbdcc79d310cb7270675a284b92",
+        "bytes": 5736,
+        "sha256": "02030ab3014c3f242ddd40da96e7048d3bcbe94aeb7b15b853efdc2e9bda65af",
+        "git_blob_oid": "8d1e1f88410a9ae0df399226cb4c3d02cef53417",
         "indexed": true
       },
       {
@@ -7064,16 +7064,9 @@
       },
       {
         "path": "formal/test_oracle.py",
-        "bytes": 8681,
-        "sha256": "bda873a821cdcaccfaa82f7ee3fddb9d85d4332533a74f0b25d2f68358c5201e",
-        "git_blob_oid": "176506c930224d44b26e90113753e76a55557b95",
-        "indexed": true
-      },
-      {
-        "path": "formal/test_oracle_rust.rs",
-        "bytes": 6626,
-        "sha256": "458ee01a30db618c2f964dc93c7bd0020e8c9e33fbdf6998cb637c73d37d6666",
-        "git_blob_oid": "9db561d1c96cd0e5d6a1c8e932b6663b937c7c03",
+        "bytes": 8446,
+        "sha256": "3e93dc4e4dadcb64967ea6bd43355d784bae4029b1d5e3a8917a18953a3128ec",
+        "git_blob_oid": "dd4ffa45fed148c753174cbcb02bd5b4856bd211",
         "indexed": true
       },
       {
@@ -12726,6 +12719,13 @@
         "indexed": true
       },
       {
+        "path": "rust/examples/oracle_probe.rs",
+        "bytes": 6626,
+        "sha256": "458ee01a30db618c2f964dc93c7bd0020e8c9e33fbdf6998cb637c73d37d6666",
+        "git_blob_oid": "9db561d1c96cd0e5d6a1c8e932b6663b937c7c03",
+        "indexed": true
+      },
+      {
         "path": "rust/examples/rust_model_check.rs",
         "bytes": 40645,
         "sha256": "8d30da298870765df83c142ec2ebb2f96a3f83cf8e5fb623f8b16a811809d292",
@@ -12741,9 +12741,9 @@
       },
       {
         "path": "rust/src/client.rs",
-        "bytes": 33372,
-        "sha256": "d4ee0f973763b0d422407874ec9fc0c24f1ce26a703b90e6432ddde57aa1afff",
-        "git_blob_oid": "c9de5dfea3442c8b7f4c4757dc32baf11f030c60",
+        "bytes": 33366,
+        "sha256": "7861031bbc0f9bddf96cdacbd31877ddec78ff4909372c0ed647219537f0754d",
+        "git_blob_oid": "8460e27fd3ed058c087d60c6a14ba1f5dd008634",
         "indexed": true
       },
       {
@@ -13940,7 +13940,7 @@
       "VALIDATED_CANONICAL_DEFAULT": 3
     }
   },
-  "scanned_path_set_sha256": "9c64e8f370e109f94f3211167992e2af291541ab1b8aa6ecb934c2d4827f9d79",
+  "scanned_path_set_sha256": "c08e419cc5ad864fc5037b5804cd72caff894fbc5521449826b95bb629193a0e",
   "occurrences": [
     {
       "id": "NCP-LATENT-05F479E829ACBE3A83E8",

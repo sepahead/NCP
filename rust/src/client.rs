@@ -366,10 +366,10 @@ fn valid_open_response(
     if !bound.is_some_and(|b| (HANDSHAKE_BOUND..=state.requested_bound).contains(&b))
         || obj.get("application").and_then(Value::as_str) != Some(state.application.as_str())
         || obj.get("contract").and_then(Value::as_str) != Some(state.contract.as_str())
-        || !obj
+        || obj
             .get("implementation")
             .and_then(Value::as_str)
-            .is_some_and(|s| !s.is_empty())
+            .is_none_or(str::is_empty)
         || !is_nonce(&body["nonce"])
     {
         return false;

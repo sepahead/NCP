@@ -94,7 +94,7 @@ Conversely, the Lean scan checks admitted operation and body combinations that a
 A difference outside the common checks needs classification before it counts as a defect.
 
 Run `python3 -I test_oracle.py` for focused comparisons with both SDKs.
-The test builds the locked local Rust library and compiles [the Rust probe](test_oracle_rust.rs) in a temporary directory.
+The test builds the locked local Rust example [oracle_probe.rs](../rust/examples/oracle_probe.rs) via Cargo and compares its client and transcript transitions with `ncp2-oracle`.
 Each SDK sees 24 notice cases, timeouts with and without retries, a named decline and two transcript cases.
 The transcript cases use a valid pair of exchanges and a second run with a wrong acknowledgement.
 The repository's 20,000-trace harness still drives only owners.

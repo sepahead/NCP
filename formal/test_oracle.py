@@ -147,26 +147,31 @@ class OracleTests(unittest.TestCase):
 
 class RustOracleTests(unittest.TestCase):
     def test_rust_client_and_transcript(self):
-        # Use the exact libraries selected by the SDK lockfile, even in a populated target.
         build = subprocess.run(
-            ["cargo", "build", "--locked", "--release", "--lib", "--message-format=json"],
-            cwd=HERE.parent / "rust", check=True, stdout=subprocess.PIPE, text=True,
+            [
+                "cargo",
+                "build",
+                "--locked",
+                "--release",
+                "--example",
+                "oracle_probe",
+                "--message-format=json",
+            ],
+            cwd=HERE.parent / "rust",
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
         )
-        libraries = {
-            entry["target"]["name"]: Path(path)
+        executables = [
+            Path(entry["executable"])
             for entry in map(json.loads, build.stdout.splitlines())
             if entry["reason"] == "compiler-artifact"
-            for path in entry["filenames"] if path.endswith(".rlib")
-        }
+            and entry["target"]["name"] == "oracle_probe"
+            and entry.get("executable")
+        ]
+        self.assertEqual(len(executables), 1, executables)
         with tempfile.TemporaryDirectory(dir=HERE / ".lake") as tmp:
-            program = Path(tmp) / "rust-oracle-test"
-            subprocess.run(
-                ["rustc", "--edition=2021", "-Dwarnings", "test_oracle_rust.rs",
-                 "-L", f"dependency={libraries['ncp'].parent / 'deps'}",
-                 "--extern", f"ncp={libraries['ncp']}", "--extern", f"serde_json={libraries['serde_json']}",
-                 "-o", program], cwd=HERE, check=True,
-            )
-            subprocess.run([program, Path(tmp) / "probe.ncpt"], cwd=HERE, check=True, timeout=30)
+            subprocess.run([executables[0], Path(tmp) / "probe.ncpt"], cwd=HERE, check=True, timeout=30)
 
 
 if __name__ == "__main__":
