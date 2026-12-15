@@ -1,0 +1,496 @@
+{
+ "protocol": "PROTOCOL.md",
+ "protocol_sha256": "7a945e54fe4d43e7d5d4fe94861b62072af158299ef6fbd1d5fa5894f95fb235",
+ "seed": 20261214,
+ "smoke": false,
+ "blocks": 3,
+ "commit": "c07127c9e5ca0b1f4c1d83125601e4d5f1496c8e",
+ "worktree_clean": true,
+ "python": "3.15.0",
+ "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+ "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+ "power": "Now drawing from 'AC Power'",
+ "created_utc": "2026-12-15T03:55:45.748116Z",
+ "order": [
+  {
+   "block": 0,
+   "config": "ncp2-tcp-rust-rust-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-python-rust-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-tcp-rust-rust-n1788"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-python-python-n127"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-rust-sha256-n0"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-python-sha256-n1788"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-python-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-rust-rust-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-python-python-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-python-python-n0"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-rust-n127"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-python-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-python-rust-n1788"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-rust-sha256-n127"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-rust-n1788"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-rust-n87381"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-rust-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-python-rust-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-rust-python-n0"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-python-sha256-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-rust-python-n1788"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-rust-rust-n1788"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-python-sha256-n87381"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-python-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-tcp-python-python-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-tcp-python-python-n0"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-python-sha256-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-rust-rust-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-tcp-python-python-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-rust-python-n127"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-python-n1788"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-rust-sha256-n1788"
+  },
+  {
+   "block": 0,
+   "config": "raw-zenoh-rust-sha256-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-python-python-n1788"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-python-rust-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-tcp-python-python-n1788"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-tcp-rust-rust-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-rust-rust-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-zenoh-rust-python-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-tcp-rust-rust-n127"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-rust-n0"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-rust-sha256-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-python-rust-n1788"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-python-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-python-rust-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-tcp-python-python-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-tcp-rust-rust-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-python-python-n127"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-tcp-python-python-n1788"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-python-sha256-n0"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-python-sha256-n1788"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-python-n1788"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-rust-n127"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-python-sha256-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-python-python-n1788"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-tcp-python-python-n127"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-rust-rust-n0"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-rust-sha256-n127"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-tcp-rust-rust-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-python-python-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-rust-python-n127"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-rust-n87381"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-python-n127"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-python-rust-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-rust-python-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-rust-rust-n1788"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-rust-rust-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-tcp-rust-rust-n1788"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-python-sha256-n127"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-tcp-rust-rust-n127"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-rust-n1788"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-rust-rust-n127"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-rust-sha256-n1788"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-python-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-rust-python-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-tcp-python-python-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-rust-python-n1788"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-python-python-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-zenoh-python-rust-n127"
+  },
+  {
+   "block": 1,
+   "config": "raw-zenoh-rust-sha256-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-rust-python-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-tcp-python-python-n127"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-rust-sha256-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-tcp-rust-rust-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-rust-rust-n127"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-rust-sha256-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-python-python-n1788"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-python-sha256-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-python-python-n127"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-tcp-python-python-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-tcp-rust-rust-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-rust-rust-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-tcp-rust-rust-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-tcp-python-python-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-rust-python-n127"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-python-sha256-n0"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-rust-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-tcp-python-python-n87381"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-rust-n0"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-python-sha256-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-python-rust-n127"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-python-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-python-rust-n0"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-rust-n87381"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-python-n87381"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-python-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-python-python-n0"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-rust-n127"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-rust-rust-n0"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-python-sha256-n127"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-python-python-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-tcp-rust-rust-n127"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-python-rust-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-rust-python-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-python-rust-n1788"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-python-n127"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-rust-sha256-n1788"
+  },
+  {
+   "block": 2,
+   "config": "raw-zenoh-rust-sha256-n127"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-rust-python-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-zenoh-rust-rust-n87381"
+  }
+ ]
+}

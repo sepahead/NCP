@@ -8,9 +8,9 @@
   "artifacts": [
     {
       "path": "evidence/audit/latent-path-inventory.v1.json",
-      "sha256": "3580eff626bdcf58a75f5695d71dd4ab690b144c2366f165cdd9104fd7286ffc",
-      "bytes": 746628,
-      "records": 384
+      "sha256": "7318074e3704d3e24d16ee07ae30e2b8e97cd1ec4cd6c1740f432fa3258472b4",
+      "bytes": 777234,
+      "records": 391
     },
     {
       "path": "evidence/audit/requirement-traceability.v1.json",

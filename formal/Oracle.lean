@@ -4,6 +4,8 @@ Model oracle. See ORACLE.md for the client and transcript grammar.
 The conformance harness `../model/conformance.py --oracle` sends one input per line and compares the
 real owners' outcomes and codes with the ones printed here. The step function is `NCP2.step`, the
 function that `NCP2.Owner` and `NCP2.Client` prove safe.
+The restart command resets the core owner only. The oracle does not run
+Lockstep or Rounds and does not check the SafeRestarts precondition.
 
 Input, one per line:
   reset     a new owner, for a new trace
@@ -138,7 +140,7 @@ def parseClient (c : Client) : List String → Option ClientEvent
 
 def clientOutput (before after : Client) : String :=
   let event := if after.verdicts.length > before.verdicts.length then
-      match after.verdicts.getLast?.map (·.2.1) with
+      match after.verdicts.getLast?.map (·.verdict) with
       | some .ran => "ran" | some .notRun => "notRun"
       | some .unknown => "unknown" | some .rejected => "rejected" | none => "idle"
     else if after.pending.isSome && before.pending.isNone then "send"

@@ -3723,9 +3723,9 @@ def ncp2_bindings() -> Canvas:
         "links-dependencies",
         patterns[0].box.bottom + 34,
         "SMALL BY DESIGN",
-        "The Python SDK uses only the standard library, and the Rust SDK needs four crates. The "
-        "Zenoh binding is a separate, optional package for both languages; the rounds profile "
-        "is in the Python SDK.",
+        "The Python SDK uses only the standard library, and the Rust SDK needs four crates. Both "
+        "SDKs ship composable channels (pipes, sockets, TCP, in-memory, transcript tap) and the "
+        "rounds profile; the Zenoh binding is a separate, optional package for both languages.",
     ).bottom
     return _finish(c, bottom)
 
@@ -3807,7 +3807,7 @@ def ncp2_why() -> Canvas:
         WIDTH,
         1500,
         "Why NCP 2 exists: built-in guarantees and fast calls",
-        "A table compares NCP 2 with gRPC, ZeroMQ, Zenoh, and HTTP/1.1. NCP 2 builds in four guarantees that the others do not. Its small call is the fastest in Rust and as fast as the fastest other tool in Python. "
+        "A table compares NCP 2 with gRPC, ZeroMQ, Zenoh, and HTTP/1.1. NCP 2 builds in four guarantees that the others do not. Its small call is the fastest of the five in both Rust and Python. "
         f"NCP 2 is UNRELEASED. {NOT_CERTIFICATION}",
     )
     y = header(c, "WHY NCP 2", "Guarantees built in, at the speed of the fast tools")
@@ -3830,11 +3830,11 @@ def ncp2_why() -> Canvas:
         ("Small call, Rust\u00a0·\u00a0Python", 300),
     ]
     rows = [
-        ("NCP 2", True, "9.9 µs · 52.4 µs"),
-        ("gRPC", False, "34.7 µs · 112.1 µs"),
-        ("ZeroMQ", False, "not measured · 52.9 µs"),
-        ("Zenoh", False, "56.7 µs · 62.8 µs"),
-        ("HTTP/1.1", False, "not measured · 75.2 µs"),
+        ("NCP 2", True, "9.7 µs · 34.5 µs"),
+        ("gRPC", False, "35.1 µs · 113.9 µs"),
+        ("ZeroMQ", False, "not measured · 56.4 µs"),
+        ("Zenoh", False, "57.4 µs · 62.9 µs"),
+        ("HTTP/1.1", False, "not measured · 76.8 µs"),
     ]
     top = intro_bottom + 24
     head_h, row_h = 116, 64
@@ -3871,10 +3871,10 @@ def ncp2_why() -> Canvas:
         table_bottom + 28,
         "HOW TO READ IT",
         [
-            "Medians of comparison protocol 5 on one laptop, 19 November 2026, with no spikes: NCP 2 "
+            "Medians of comparison protocol 6 on one laptop, 15 December 2026, with no spikes: NCP 2 "
             "over a pipe, gRPC over a Unix socket, ZeroMQ over ipc, Zenoh and HTTP/1.1 over TCP. With "
-            "the same SHA-256 check added to every system, NCP 2 was the fastest at every size in Rust, "
-            "and in Python at 0 and 1788 spikes and at 1\u00a0MiB.",
+            "the same SHA-256 check added to every system, NCP 2 was the fastest at every size in Rust "
+            "and in Python (pipe for 0 to 1788 spikes, Unix socket for 1\u00a0MiB).",
             "The others have what NCP 2 lacks: gRPC has typed interfaces with code generation, "
             "streaming calls, and deadlines. gRPC, ZeroMQ, and Zenoh authenticate peers without a "
             "shared key. The comparison document lists each difference with its source.",

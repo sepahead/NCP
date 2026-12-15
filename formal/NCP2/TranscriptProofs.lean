@@ -23,8 +23,24 @@ theorem scan_fresh {xs : List Exchange} (h : scan H xs = .fresh) : xs = [] := by
   | snoc xs x _ =>
     rw [scan_snoc] at h
     simp only [scanStep] at h
-    repeat' split at h
-    all_goals contradiction
+    split at h
+    next matched =>
+      cases prior : scan H xs with
+      | invalid => simp [prior] at h
+      | fresh =>
+        simp only [prior] at h
+        split at h
+        next bound nonce opened =>
+          split at h
+          next accepted => contradiction
+          next refused => contradiction
+        next malformed => contradiction
+      | last bound previous =>
+        simp only [prior] at h
+        split at h
+        next accepted => contradiction
+        next refused => contradiction
+    next mismatch => contradiction
 
 /-- Each accepted response names its request in all three fields. All exchanges share
 the final session and satisfy the admitted outcome and body rules for one bound. -/
@@ -39,39 +55,42 @@ theorem scan_sound {xs : List Exchange} {bd : Nat} {y : Exchange}
     rw [scan_snoc] at h
     simp only [scanStep] at h
     split at h
-    · rename_i fields
-      obtain ⟨prot, sess, seq, req⟩ := fields
-      split at h
-      · contradiction
-      · rename_i fresh
-        have empty := scan_fresh fresh
+    next fields =>
+      obtain ⟨protocol, session, sequence, identity⟩ := fields
+      cases prior : scan H xs with
+      | invalid => simp [prior] at h
+      | fresh =>
+        simp only [prior] at h
+        have empty := scan_fresh prior
         subst xs
         split at h
-        · split at h
-          · rename_i start
+        next bound nonce opened =>
+          split at h
+          next start =>
             cases h
-            obtain ⟨hop, ack, zero, body⟩ := start
-            refine ⟨.start x hop ack zero req, ?_⟩
-            intro z hz
-            obtain rfl := List.mem_singleton.1 hz
-            exact ⟨prot, rfl, sess, seq, body⟩
-          · contradiction
-        · contradiction
-      · rename_i bound prev hp
+            obtain ⟨operation, ack, zero, body⟩ := start
+            refine ⟨.start x operation ack zero identity, ?_⟩
+            intro entry member
+            obtain rfl := List.mem_singleton.mp member
+            exact ⟨protocol, rfl, session, sequence, body⟩
+          next refused => contradiction
+        next malformed => contradiction
+      | last bound previous =>
+        simp only [prior] at h
         split at h
-        · rename_i next
+        next accepted =>
           cases h
-          obtain ⟨same, succ, ack, hop, live, body⟩ := next
-          obtain ⟨hc, good⟩ := ih hp
-          refine ⟨.extend _ _ _ hc (succ.trans hc.last_seq) ack req hop live, ?_⟩
-          intro z hz
-          rcases List.mem_append.1 hz with hz | hz
-          · rw [same]
-            exact good z hz
-          · obtain rfl := List.mem_singleton.1 hz
-            exact ⟨prot, rfl, sess, seq, body⟩
-        · contradiction
-    · contradiction
+          obtain ⟨sameSession, nextSeq, ack, operation, live, body⟩ := accepted
+          obtain ⟨chain, checked⟩ := ih prior
+          refine ⟨.extend _ _ _ chain (nextSeq.trans chain.last_seq) ack identity operation live, ?_⟩
+          intro entry member
+          rcases List.mem_append.mp member with earlier | last
+          · rw [sameSession]
+            exact checked entry earlier
+          · obtain rfl := List.mem_singleton.mp last
+            exact ⟨protocol, rfl, session, sequence, body⟩
+        next refused => contradiction
+    next mismatch => contradiction
 
 /-- The scan state agrees with the owner's kept exchange and negotiated bound. -/
 def Tracks (H : Frame → Id) (o : Owner) : Prop :=
@@ -82,53 +101,54 @@ def Tracks (H : Frame → Id) (o : Owner) : Prop :=
 theorem answer_shape (bound : Nat) (r : Request) (b : Behavior) (hop : r.op ≠ .openSession) :
     let p := answer H app bound r b
     p.session = r.session ∧ p.seq = r.seq ∧ admittedBody bound ⟨r, p⟩ = true := by
-  cases ho : r.op with
+  cases operation : r.op with
   | openSession => contradiction
+  | ping | close => simp [answer, operation, reply, admittedBody]
   | call name =>
-    simp only [answer, ho]
-    repeat' split
-    all_goals simp [admittedBody, reply, ho]
-  | _ => simp [answer, ho, reply, admittedBody]
+    simp only [answer, operation]
+    split
+    next unknown => simp [admittedBody, reply, operation]
+    next known =>
+      split
+      next declined =>
+        cases b.conflict with
+        | true | false => simp [admittedBody, reply, operation]
+      next accepted =>
+        cases b.result with
+        | result _ | error | checkFailure | invalidResult | jsonTooLarge _ | tooLarge _ =>
+          simp [admittedBody, reply, operation]
 
-theorem tracks_check {o : Owner} {y : Exchange} (r : Request) (b : Behavior)
-    (ht : Tracks H o) (hk : o.kept = some y) (hh : o.high = y.request.seq)
-    (he : o.ended = decide (Ends y)) (hs : r.session = y.request.session)
-    (hp : r.protocol = 2) :
-    Tracks H (checkThenAdmit H app o (some (H (.resp y.response))) r b).1 := by
-  unfold checkThenAdmit
-  repeat' split
-  all_goals first | exact ht | skip
-  rename_i hlt hgt live _ ack ha hm hop _
-  have seq : r.seq = y.request.seq + 1 := by omega
-  have h_ack : r.ack = some (H (.resp y.response)) := by
-    rw [ha]
-    simp at hm
-    rw [hm]
-  have hl : ¬ Ends y := by simpa [he] using live
-  simp only [Tracks, hk] at ht
-  obtain ⟨session, num, shape⟩ := answer_shape (H := H) (app := app) o.bound r b hop
-  simp [Tracks, admit, scan_snoc, ht, scanStep, hp, session, num, answer_request, hs, seq,
-    h_ack, hop, hl, shape]
+/-- At admission, the owner guards supply every link the scanner checks. -/
+theorem tracks_check {o : Owner} {last : Exchange} (valid : Inv H o) (tracked : Tracks H o)
+    (r : Request) (b : Behavior) (kept : o.kept = some last) (session : o.session = some r.session)
+    (live : o.ended = false) (protocol : r.protocol = 2) (nextSeq : r.seq = o.high + 1)
+    (ack : r.ack = some (H (.resp last.response))) (operation : r.op ≠ .openSession) :
+    Tracks H (admit o r (answer H app o.bound r b)).1 := by
+  rcases valid with ⟨empty, _⟩ | ⟨number, prior, current, chain, saved, high, ended, entries⟩
+  · rw [empty] at session
+    contradiction
+  rw [saved] at kept
+  cases kept
+  rw [current] at session
+  have sameSession := (Option.some.inj session).symm.trans (entries _ chain.last_mem).1.symm
+  have predecessorLive : ¬ Ends last := by simpa [ended] using live
+  rw [high] at nextSeq
+  simp only [Tracks, saved] at tracked
+  obtain ⟨responseSession, responseSeq, shape⟩ := answer_shape (H := H) (app := app) o.bound r b operation
+  simp only [Tracks, admit, scan_snoc, tracked, scanStep]
+  rw [ite_eq_left ⟨protocol, responseSession, responseSeq, answer_request _ _ _⟩]
+  exact ite_eq_left ⟨sameSession, nextSeq, ack, operation, predecessorLive, shape⟩
 
-theorem tracks_step {o : Owner} (hinv : Inv H o) (ht : Tracks H o) (r : Request) (b : Behavior) :
+theorem tracks_step {o : Owner} (valid : Inv H o) (tracked : Tracks H o) (r : Request) (b : Behavior) :
     Tracks H (step H app o r b).1 := by
-  by_cases hp : r.protocol = 2
-  · rcases hinv with ⟨hn, _, _⟩ | ⟨s, y, hs, hc, hk, hh, he, good⟩
-    · simp only [step, hn, hp, ne_eq, not_true_eq_false, ↓reduceIte, openStep]
-      repeat' split
-      all_goals first | exact ht | skip
-      rename_i zero hop ack _ bd _ _
-      have ha : r.ack = none := by simpa using ack
-      simp [Tracks, scan, scanStep, reply, admittedBody, hp, zero, hop, ha]
-    · simp only [step, hp, hs, hk, ne_eq, not_true_eq_false, ↓reduceIte]
-      split
-      · exact ht
-      rename_i heq
-      split
-      · split <;> exact ht
-      · have hsession := (good y hc.last_mem).1
-        exact tracks_check r b ht hk hh he (by simp_all) hp
-  · simpa [step, hp] using ht
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected | expired | replay | shutdown => exact tracked
+  | opened bound _ _ protocol opening zero ack =>
+    simp [Tracks, scan, scanStep, reply, admittedBody, protocol, zero, opening, ack]
+  | admitted last kept session _ live protocol nextSeq ack operation =>
+    exact tracks_check valid tracked r b kept session live protocol nextSeq ack operation
 
 theorem tracks_run {o : Owner} (hinv : Inv H o) (ht : Tracks H o) (inputs : List Input) :
     Tracks H (run H app o inputs) := by

@@ -1,6 +1,6 @@
 # NCP 2 compared with other tools
 
-Status: 14 December 2026, for revision 7 of the [NCP 2 specification](../../spec/NCP-2.md).
+Status: 15 December 2026, for revision 7 of the [NCP 2 specification](../../spec/NCP-2.md) (commit `c07127c`).
 This document compares NCP 2 with the tools that a closed-loop experiment can use instead. The guarantees table covers tools that exchange requests between processes. Co-simulation standards such as DCP, HELICS, and HLA appear where they are stronger. The document states what NCP 2 adds, what it intentionally does not do, and when to choose another tool. Each statement about another tool names its primary source at the end. Tools change, so check a source before you rely on a statement.
 
 ## Positioning and target niche
@@ -57,10 +57,14 @@ Two constraints of the core exchange are load-bearing design choices rather than
 
 ## Speed
 
-The [comparison benchmark](../../benchmarks/comparison/README.md) measured one call between two processes on one laptop, with the SDKs before revision 3 (2 November 2026).
-With a small result, NCP 2 took 9.0 µs in Rust over a pipe and 38.8 µs in Python; gRPC took 35.9 µs in Rust over a Unix domain socket.
-With 1 MiB in each call, the tools without an integrity check were faster than NCP 2, by about the time of its SHA-256 check. When every tool made the same check, NCP 2 was the fastest at every size, in both languages.
-With revision 7 (protocol 3, 18 November 2026), a small call took 11.0 µs in Rust and 65.6 µs in Python: 1.2 and 1.5 times as long, while the other tools kept their times. With the speed changes of 19 November 2026 (protocol 5), it took 9.9 µs in Rust and 52.4 µs in Python, where ZeroMQ over ipc took 52.9 µs. With the same check, NCP 2 is the fastest at every size in Rust. In Python, it is the fastest with no spikes, with 1,788 spikes, and with 1 MiB, and ZeroMQ over ipc is faster with 127 spikes.
+The [comparison benchmark](../../benchmarks/comparison/README.md) measured one call between two processes on one laptop across protocol revisions.
+Before revision 3 (protocol 2, 2 November 2026), a small call took 9.0 µs in Rust over a pipe and 38.8 µs in Python.
+Revision 3 rebuilt both SDKs around pure state machines for verification, moving revision 7 (protocol 3) to 11.0 µs in Rust and 65.6 µs in Python.
+The November 2026 speed changes (protocol 5) brought that to 9.9 µs in Rust and 52.4 µs in Python.
+With the December 2026 optimization and hardening (protocol 6, commit `c07127c`, 15 December 2026), a small call takes **9.7 µs in Rust** (10.2 µs Unix socket, 25.2 µs TCP) and **34.5 µs in Python** (34.9 µs Unix socket, 47.8 µs TCP) — faster in Python than ZeroMQ ipc (56.4 µs), Zenoh TCP (62.9 µs), HTTP/1.1 TCP (76.8 µs), and gRPC Unix/TCP (113.9 / 124.9 µs).
+When every tool performs the same SHA-256 integrity check, NCP 2 is the fastest measured protocol at every size (`N = 0, 127, 1,788, 1 MiB`) in both Rust and Python (pipe for 0 to 1,788 spikes, Unix socket at 1 MiB).
+In the [equivalent-semantics layered baseline](../../benchmarks/equivalent-baseline/README.md), Rust NCP 2 sits within **1.20x** (at `N = 0`) to **1.02x** (at `1 MiB`) of a custom 289–370 SLOC DIY pipe protocol with matching semantics, and Python NCP 2 over a pipe is **0.50x to 0.88x** the latency of a 160–215 SLOC DIY protocol over ZeroMQ IPC across all sizes.
+Over the optional [Zenoh binding](../../benchmarks/zenoh-benchmark/README.md) (loopback TCP peer mode), Rust NCP 2 takes **65.1 µs** at `N = 0` (**+12.5 µs / 1.24x** over raw Zenoh + SHA-256) and **1,127.7 µs** at 1 MiB (**1.03x**), while cross-language Rust/Python sessions run in **84.0–105.4 µs** (`N = 0`).
 Request and response over zero-copy shared memory with iceoryx2 0.10.0, with both ends polling, took 0.8 to 1.3 µs up to 1,788 spikes, against 10.9 to 34.2 µs for NCP 2 over a pipe, and 1.0 to 16.0 µs with the same check (protocol 4). iceoryx2 gives none of the guarantees of NCP 2, and NCP 2 has no binding over shared memory.
 These values come from one computer, and they do not show behavior across a network.
 

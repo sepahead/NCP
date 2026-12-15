@@ -1,0 +1,32 @@
+{
+  "python_diy": {
+    "per_layer": {
+      "L0": 17,
+      "L1": 9,
+      "L2": 134,
+      "L3": 55
+    },
+    "cumulative": {
+      "L0": 17,
+      "L1": 26,
+      "L2": 160,
+      "L3": 215
+    }
+  },
+  "rust_diy": {
+    "cumulative": {
+      "L0": 16,
+      "L1": 39,
+      "L2": 289,
+      "L3": 370
+    },
+    "per_layer": {
+      "L0": 16,
+      "L1": 23,
+      "L2": 250,
+      "L3": 81
+    }
+  },
+  "python_selftest": "diy_protocol self-test ok {\"per_layer\": {\"L0\": 17, \"L1\": 9, \"L2\": 134, \"L3\": 55}, \"cumulative\": {\"L0\": 17, \"L1\": 26, \"L2\": 160, \"L3\": 215}}",
+  "rust_selftest": "rust diy self-test ok"
+}

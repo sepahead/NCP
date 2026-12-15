@@ -1,7 +1,8 @@
 # NCP 2 formal audit, 15 December 2026
 
 The review used the supplied 34-claim working tree at base `4adf5f1`, including its uncommitted changes.
-That commit alone contains 22 claims. The [claim table](README.md#the-48-claims) gives the conclusions and axioms.
+That commit alone contains 22 claims. [Statements.lean](Statements.lean) gives the 48 current propositions.
+[Audit.lean](Audit.lean) reports the axioms of their proofs. The trace results below extend the earlier README summaries.
 The [core specification](../spec/NCP-2.md) is revision 7.
 The prior claims concern core exchange and admitted histories. None established either profile's state transitions.
 
@@ -9,7 +10,7 @@ The prior claims concern core exchange and admitted histories. None established 
 
 1. **Term reuse is legal.** [Lockstep rule 5.7](../spec/NCP-2-LOCKSTEP.md#5-owner-rules) permits keeping history H and omitting the saved term.
    Opening A takes term 1. Save without stepping. Restart with H and term 0. Opening B takes term 1.
-   `LockstepTermReuse` checks this trace. Historical uniqueness of a holder for each (H, term) is false.
+   `LockstepTermReuse` proves `SafeRestarts` for the whole trace and checks both holders. Historical uniqueness of a holder for each (H, term) is false.
    A successful take increments the current term. Equal terms along an interval without a restart imply equal holders.
 2. **Admission is insufficient evidence of a handler call.** The previous `Executed` predicate counted all nondeclined admissions, including failed validation.
    Rust can produce the same `owner_failure` before and after handler entry. The response alone cannot identify the branch.
@@ -23,6 +24,43 @@ The prior claims concern core exchange and admitted histories. None established 
    Stopping models the end of input on that connection. It need not set a particular SDK flag.
 5. **Exclusion gives a safety property.** [Rounds revision 3](../spec/NCP-2-ROUNDS.md#5-owner-rules) cannot guarantee elapsed time without scheduling and application assumptions.
    If a reserved request never finishes entering the round, the barrier must keep the round open even after the deadline.
+
+## Trace results and proof checks
+
+The proof modules classify the actual owner and client transitions into named cases.
+The classifications are proved from `step` and `clientStep`. Each recorded verdict carries evidence for its source.
+`Record` names its fields `request`, `verdict` and `response`. The oracle reads those same fields.
+
+- `ClientGuards` proves that every reachable ended client has no pending request.
+  Every suffix preserves the entire state, including the sequence, acknowledgement and verdict list.
+  This also holds for any supplied ended state with no pending request.
+  A fabricated ended state with a pending request can still process a reply.
+- `RetryIdentical` bounds sends from one through the configured retry count plus one for every pending request.
+  A stream has exactly one send. On every prefix without a matching named reply, the exact request and verdict log
+  persist or the client ends with no pending request. This includes timeouts, blocked sends and ignored arrivals.
+- `NamelessReplaySafe` proves equality of the complete lossy client states before and after removing all notices from any event list.
+- `LockstepOpenReadOnly` excludes each issued reader nonce from the holder on every suffix, including after a restart.
+  The proof tracks fresh nonces and excludes any live writer with the reader's nonce.
+- `LockstepStepGuard` proves that ticks cannot decrease within an epoch and every start exceeds the initial tick.
+  This includes traces with rollbacks. A reader or a non-holder cannot execute.
+- `RoundsBarrier` preserves a partial bijection between agents and sessions.
+  Every waiting agent is active and has an occupied slot. Every emitted batch starts from a nonfailed state
+  with arrivals, no waiting additions and either expiry or full coverage. A ready close clears expiry.
+
+The [generated matrix](README.md#proofs-affected-by-each-mutant) covers 51 mutations.
+The earlier 47 include `restore_reuses_history`, which now weakens the history-retention precondition to permit stale snapshots.
+Four additional mutations test the following obligations.
+
+| Mutation | Defect | Required proof failures |
+| --- | --- | --- |
+| `restore_keeps_holder` | Restore retains the old holder. | `LockstepFence` |
+| `reader_takes_holder` | Take accepts a reader. | `LockstepOpenReadOnly` |
+| `rounds_keep_expired` | Finish carries the previous deadline into the new round. | `RoundsBarrier`, `RoundsReachable` |
+| `rounds_rebind_session` | Reserve skips the agent and session compatibility check. | `RoundsBarrier` |
+
+Only `propext`, `Classical.choice` and `Quot.sound` are permitted.
+Compared with the earlier README table, `RejectedChangesNothing`, `ShutdownIsFinalAcrossRestarts`,
+`ClientGuards`, `RetryIdentical`, `LockstepTermMonotonic` and `LockstepStepGuard` now use `propext` and `Quot.sound`.
 
 ## Branch review of the original claims
 
@@ -88,11 +126,23 @@ An execution records its start even on application failure. A fresh history uses
 A restart may restore any saved snapshot. It clears live openings and the holder.
 Saving the initial state and restoring it with a fresh history and zero term models a cold restart.
 An optional ceiling permits the SDK limit of 9007199254740991 or unbounded natural counters.
-The judge proof starts with a saved observation, a successful recovery take and a symbolic request identity.
+**Rule 5.7 is an operational precondition for `LockstepJudgeTruthful`.**
+The operator must establish `SafeRestarts` for the run. At each restart that requests history retention,
+the snapshot's start count must equal the start count immediately before that event.
+The counts are proof observations. The owner follows `keepHistory` directly and never compares the counts.
+If a step started after the save, the operator must choose a fresh history.
+
+[`unsafe_reuse_false_notRun`](NCP2/LockstepProofs.lean) proves a counterexample.
+Opening 0 takes term 1 and saves the clock at tick 0. Request 7 starts tick 1 and produces state 42.
+The owner then restores the saved clock, keeps its history and resets the term.
+Opening 1 takes term 1 successfully. The judge reports `notRun` for tick 1 and request 7.
+The saved count is zero and the start log contains exactly `[(1, 7)]`. The trace violates `SafeRestarts`.
+
+Under the precondition, the judge proof starts with a saved observation, a successful recovery take and a symbolic request identity.
 It establishes log membership by tick and identity. Associating that identity with one real request requires A3 and core admission.
-`LockstepFence` additionally requires a distinct takeover nonce and no later take from the abandoned nonce.
+`LockstepFence` checks that every accepted restore clears the holder. Its takeover guarantee requires a distinct takeover nonce and no later take from the abandoned nonce.
 Rust's `restored` accepts caller-supplied data. The caller must enforce the history rule and restore a genuine saved clock.
-The model does not establish that the caller did so.
+The model does not establish that the caller did so. The oracle's restart command resets the core owner only.
 
 [Rounds.lean](NCP2/Rounds.lean) models one history for a nonempty distinct roster.
 [Python Rounds](../python/ncp/rounds.py) and the concurrent Rust Rounds draft reserve a slot before adding its body.

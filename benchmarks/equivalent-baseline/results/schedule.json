@@ -1,0 +1,784 @@
+{
+ "protocol": "PROTOCOL.md",
+ "protocol_sha256": "51f7fa0ff8d9f66f6fc760dfd499df403ebbc15e73b3ef0d56ceda068a8ec8b4",
+ "seed": 20261214,
+ "smoke": false,
+ "blocks": 3,
+ "commit": "c07127c9e5ca0b1f4c1d83125601e4d5f1496c8e",
+ "worktree_clean": true,
+ "python": "3.15.0",
+ "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+ "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+ "power": "Now drawing from 'AC Power'",
+ "created_utc": "2026-12-15T03:51:45.451573Z",
+ "order": [
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l3-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l0-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l2-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l3-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l1-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-rs-pipe-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l3-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-py-pipe-transcript-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l2-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-py-pipe-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l0-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l2-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l0-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l0-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l2-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l3-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l3-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l1-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l2-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l2-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-py-pipe-transcript-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l3-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-py-pipe-transcript-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l1-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l3-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l2-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l0-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l1-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l0-n1788"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-py-pipe-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-rs-pipe-transcript-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l3-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-py-pipe-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l3-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l1-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l1-n1788"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-rs-pipe-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-rs-pipe-transcript-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-rs-pipe-transcript-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l2-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l0-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-rs-pipe-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l1-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l3-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l1-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l3-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l1-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l0-n127"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-py-pipe-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l2-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l0-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l0-n87381"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-py-pipe-transcript-n0"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-rs-pipe-transcript-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l1-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-rs-pipe-l2-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l2-n1788"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l3-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l0-n1788"
+  },
+  {
+   "block": 0,
+   "config": "ncp2-rs-pipe-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l1-n0"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l1-n127"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-zmq-l0-n87381"
+  },
+  {
+   "block": 0,
+   "config": "diy-py-pipe-l2-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l0-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l0-n127"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-rs-pipe-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l1-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-py-pipe-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l1-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l2-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l3-n1788"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-rs-pipe-transcript-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l0-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l1-n1788"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-rs-pipe-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l1-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l2-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l0-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l3-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-py-pipe-n127"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-py-pipe-transcript-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l3-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l3-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-py-pipe-transcript-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l2-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l3-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l0-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l2-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l2-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l2-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-rs-pipe-transcript-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-py-pipe-transcript-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l3-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l2-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-py-pipe-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l3-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l0-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l3-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l2-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l1-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l1-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l0-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-py-pipe-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l1-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l0-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l0-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-rs-pipe-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l1-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l2-n127"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-rs-pipe-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l2-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l1-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l0-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l3-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l3-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l3-n127"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-py-pipe-transcript-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l0-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l2-n0"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-rs-pipe-transcript-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l1-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l1-n1788"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-zmq-l1-n87381"
+  },
+  {
+   "block": 1,
+   "config": "ncp2-rs-pipe-transcript-n0"
+  },
+  {
+   "block": 1,
+   "config": "diy-py-pipe-l2-n127"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l3-n87381"
+  },
+  {
+   "block": 1,
+   "config": "diy-rs-pipe-l0-n127"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-py-pipe-transcript-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l0-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l2-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l1-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-py-pipe-transcript-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l1-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l3-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l0-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-rs-pipe-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-rs-pipe-transcript-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-py-pipe-transcript-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l2-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l0-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-rs-pipe-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l2-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l0-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l1-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l0-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l1-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l2-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l2-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l1-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l1-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l3-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-py-pipe-transcript-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l1-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l3-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l0-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l2-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l0-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l2-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-py-pipe-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-py-pipe-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l3-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l3-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l3-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l3-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l3-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l0-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l0-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l2-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l3-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l2-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l0-n127"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-py-pipe-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l3-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l3-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l3-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-py-pipe-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l0-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l2-n1788"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-rs-pipe-n127"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-rs-pipe-transcript-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l1-n1788"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l1-n127"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-pipe-l1-n87381"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-rs-pipe-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l2-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l2-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-rs-pipe-transcript-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l1-n87381"
+  },
+  {
+   "block": 2,
+   "config": "diy-py-zmq-l0-n0"
+  },
+  {
+   "block": 2,
+   "config": "ncp2-rs-pipe-transcript-n0"
+  },
+  {
+   "block": 2,
+   "config": "diy-rs-pipe-l1-n1788"
+  }
+ ]
+}

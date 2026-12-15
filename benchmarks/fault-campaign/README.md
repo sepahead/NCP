@@ -398,3 +398,15 @@ Of the 1,920 flipped bits, 1,309 were in the JSON region, 313 in the attachments
 In protocol 9, every trial with faults of the network only completed (840 of 840). Every trial with an owner killed and not started again ended early with `local.timeout`, possibly executed (60 of 60). After a restart of the owner, 6 of 60 sessions completed, and 44 steps ended with `session_expired`, possibly executed. The execution log agreed with every verdict of the client.
 The changed SDKs thus meet every fault scenario of protocols 6 and 7 again, with 5,520 trials and no wrong result.
 
+## Protocols 10 and 11: December 2026 hardened and optimized SDKs
+
+[`PROTOCOL-10.md`](PROTOCOL-10.md) repeats protocol 6 (4,560 trials over Unix domain sockets and TCP), and [`PROTOCOL-11.md`](PROTOCOL-11.md) repeats protocol 7 (960 trials over Zenoh) on commit `c07127c` (SHA-256 digests in [`PROTOCOL-10.sha256`](PROTOCOL-10.sha256) and [`PROTOCOL-11.sha256`](PROTOCOL-11.sha256)).
+
+### Results of protocols 10 and 11
+
+Both ran on 15 December 2026 on the clean commit `c07127c` (`worktree_clean = true`), on the power adapter. [`results-10/analysis.json`](results-10/analysis.json) and [`results-11/analysis.json`](results-11/analysis.json) hold every trial and analysis.
+**Every scheduled trial ran, and every hypothesis holds: E1 to E8 in all 4,560 trials of protocol 10, and E1 to E4, Z1, and Z2 in all 960 trials of protocol 11 (0 wrong results, 0 steps run twice, 0 false verdicts).**
+
+- **Protocol 10 (4,560 trials, Unix sockets & TCP):** 1,920 bit flips (`json`: 1,302, `attachments`: 343, `digest`: 201, `header`: 74), 720 truncations, 480 duplicates, 480 owner kills, 240 client kills (owner served a new session in all 240/240), 240 backend exceptions, 240 oversize requests, 120 oversize responses, and 120 stalls (max 2.0111 s against 2.0 s limit). Zero violations across E1–E8.
+- **Protocol 11 (960 trials, Zenoh binding):** all **840 of 840** network-only fault trials (`delay-reply`, `drop-query`, `drop-reply`, `duplicate-query`, `replay-open`, `replay-request`, and `two-faults`, 120 each across Rust and Python owners) completed cleanly; all 60/60 `kill-owner` trials ended early (`45` mid-flight `local.timeout:unknown`); and all 60/60 `restart-owner` trials matched the owner execution log (`7` completed cleanly when restarted outside an active step, `47` mid-flight `session_expired:unknown`). Zero violations across E1–E4, Z1, and Z2.
+

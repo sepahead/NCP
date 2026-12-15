@@ -31,7 +31,10 @@ def verdictOf (p : Response) : Verdict :=
   | .ended, _ => .unknown
 
 /-- One verdict: the request, the verdict, and the response that gave it, if any. -/
-abbrev Record := Request × Verdict × Option Response
+structure Record where
+  request : Request
+  verdict : Verdict
+  response : Option Response
 
 structure Binding where
   lossy : Bool := true
@@ -82,6 +85,16 @@ def openBody : Body → Bool
   | .opened _ _ => true
   | _ => false
 
+/-- No matching named response. This includes all timeouts, blocked sends and
+ignored frames. A closure or a stream error can terminate the pending call. -/
+def Unanswered (H : Frame → Id) (r : Request) : ClientEvent → Prop
+  | .receive p => ¬ (p.session = r.session ∧ p.seq = r.seq ∧ p.request = H (.req r))
+  | _ => True
+
+def keepNamedEvents : ClientEvent → Bool
+  | .nameless _ => false
+  | _ => true
+
 section Client
 
 variable (H : Frame → Id)
@@ -105,29 +118,29 @@ def clientStep (c : Client) : ClientEvent → Client
         | .ok =>
           if r.op = .openSession ∧ openBody p.body = false then
             { c with pending := none, ended := true,
-                     verdicts := c.verdicts ++ [(r, .unknown, some p)] }
+                     verdicts := c.verdicts ++ [⟨r, .unknown, some p⟩] }
           else { c with pending := none, seq := r.seq, ack := some (H (.resp p)),
                         opened := c.opened || r.op == .openSession,
                         ended := decide (r.op = .close),
-                        verdicts := c.verdicts ++ [(r, .ran, some p)] }
+                        verdicts := c.verdicts ++ [⟨r, .ran, some p⟩] }
         | .declined => { c with pending := none, seq := r.seq, ack := some (H (.resp p)),
-                                verdicts := c.verdicts ++ [(r, .notRun, some p)] }
+                                verdicts := c.verdicts ++ [⟨r, .notRun, some p⟩] }
         | .rejected =>
           -- A lost session followed by a delayed open is one possible cause (7.6.4).
           if r.op = .openSession then
-            { c with pending := none, verdicts := c.verdicts ++ [(r, .rejected, some p)] }
+            { c with pending := none, verdicts := c.verdicts ++ [⟨r, .rejected, some p⟩] }
           else
-            { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, some p)] }
+            { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .unknown, some p⟩] }
         | .ended => { c with pending := none, ended := true,
-                             verdicts := c.verdicts ++ [(r, verdictOf p, some p)] }
+                             verdicts := c.verdicts ++ [⟨r, verdictOf p, some p⟩] }
       else if c.binding.lossy then c
-      else { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, none)] }
+      else { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .unknown, none⟩] }
   | .invalid =>
     match c.pending with
     | none => c
     | some r =>
       if c.binding.lossy then c
-      else { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, none)] }
+      else { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .unknown, none⟩] }
   | .nameless n =>
     match c.pending with
     | none => c
@@ -136,18 +149,18 @@ def clientStep (c : Client) : ClientEvent → Client
       else
         let v := if n.code ≠ .other ∧ n.session = some r.session ∧
             n.kept.isSome ∧ n.kept = r.ack then Verdict.notRun else .unknown
-        { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, v, none)] }
+        { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, v, none⟩] }
   | .closed =>
     match c.pending with
     | none => { c with ended := true }
-    | some r => { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, none)] }
+    | some r => { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .unknown, none⟩] }
   | .timeout =>
     match c.pending with
     | none => c
     | some r =>
       if c.binding.lossy ∧ c.sends ≤ c.binding.retries then
         { c with sends := c.sends + 1 }
-      else { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, none)] }
+      else { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .unknown, none⟩] }
 
 /-- The client after a sequence of events. -/
 def clientRun (c : Client) : List ClientEvent → Client

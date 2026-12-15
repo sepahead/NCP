@@ -72,14 +72,14 @@ The last column reports the axioms of each proof. P means `propext`, C means `Cl
 | `InOrder` | For a history of length `n`, its request sequences equal `List.range n`. | Induct on the chain, with a separate empty case. | PQ |
 | `Acknowledged` | At every adjacent pair, the second request acknowledges the identity of the first response. | Apply the indexed acknowledgement lemma to the owner chain. | PQ |
 | `NothingAfterEnd` | No exchange with a successor ends the session. | Use the live predecessor condition of chain extension. | PQ |
-| `RejectedChangesNothing` | For any owner state, a step with outcome `rejected` returns the same state. | Split the owner step into cases. | P |
+| `RejectedChangesNothing` | For any owner state, a step with outcome `rejected` returns the same state. | Classify the owner step into named cases. | PQ |
 | `RetransmissionIdentical` | In any reachable state with a kept exchange, resending its request returns the kept response and unchanged state for any behavior. | Use the invariant and the equal identity branch. | PQ |
 | `Commitment` | For two nonempty histories of the same application, cross-list identity and equal final response identities imply equal histories. | Follow response and acknowledgement links backward by induction. | PQ |
 | `OpeningsDisjoint` | For two applications with separate openings and cross-list identity, every request in both histories has sequence zero. | A shared positive request forces equal opening responses and thus equal nonces. | PQ |
 | `OkIsOwnExecution` | If a sent `ok` names `r`, request identity over the inputs gives exactly one exchange for `r` with that response. | Trace the sent response to the log and use request uniqueness. | PCQ |
 | `DeclinedIsFinal` | If a sent decline names `r`, request identity over the extended inputs excludes `Executed` for every matching exchange throughout that history. | Preserve the kept decline and use uniqueness. | PCQ |
 | `ShutdownIsFinal` | If a sent `shutdown` names `r`, request identity over the extended inputs excludes `r` from the entire extended history. | Use the shutdown step, sequence order and stop persistence. | PQ |
-| `ShutdownIsFinalAcrossRestarts` | A `shutdown` sent for `r` in run one excludes admission of `r` in run two. Assume request identity in run one, separate openings and cross-list identity. | Show that the shutdown acknowledgement cannot belong to the other chain. | PCQ |
+| `ShutdownIsFinalAcrossRestarts` | A `shutdown` sent for `r` in run one excludes admission of `r` in run two. Assume request identity in run one, separate openings and cross-list identity. | Show that the shutdown acknowledgement cannot belong to the other chain. | PQ |
 | `DeclinedIsFinalAcrossRestarts` | A decline sent for `r` in run one excludes admission of `r` in run two. Assume request identity in run one, separate openings and cross-list identity. | Locate the positive-sequence decline and apply opening disjointness. | PCQ |
 | `RejectionMeansNotAdmitted` | A rejection from a reachable state with code other than `seqStale` excludes the request from the preceding history. | Compare rejection branches with the owner invariant. | PCQ |
 | `StaleMayHaveExecuted` | For every `H`, some call executes with `ok` and a later copy gets `seqStale`. | Evaluate an open, two calls and a copy of the first call. | PQ |
@@ -94,7 +94,7 @@ The last column reports the axioms of each proof. P means `propext`, C means `Cl
 | `StoppedBeforeOpen` | A stopped owner without a session receives a protocol-2 `open` with sequence zero, no acknowledgement and an acceptable body. It returns `rejected` with `refused` and `detail`, without changing state. | Reduce the opening branch. | P |
 | `ClosedLoopProgress` | An accepted open, any list of `Middle` turns and any close complete the expected plan. Turns can be successful calls, unknown operations, invalid or conflicting calls, and pings. | Prove delivery of each turn and induct through close. | PCQ |
 | `TerminalCalls` | From synchronized states, validation failure, application error and invalid result end with `ownerFailure` and `unknown`. Only validation failure lacks `Invoked`. Frame and JSON oversize end with `ran`. The client preserves sequence and acknowledgement. | Reduce each terminal delivery and inspect the call behavior. | PCQ |
-| `ClientGuards` | In any client state, a pending request or ended flag blocks sends. Mismatches and invalid frames leave lossy clients unchanged and end pending stream calls with `unknown`. Closure ends either binding. | Split on pending state and simplify the guards. | P |
+| `ClientGuards` | Pending or ended blocks sends; mismatches and invalid frames leave lossy clients unchanged and end pending stream calls with `unknown`; closure ends either binding. Every reachable ended client has no pending request and stays unchanged across any suffix of events. | Classify `clientStep` and induct over arbitrary suffixes from ended states. | PQ |
 | `ClientReplies` | For any pending request and matching response, the entire next state equals `replyState`. This includes the recorded response, verdict, acknowledgement, sequence and flags. | Split on outcome, operation, opening body and ending code. | PQ |
 | `ClientReceipts` | Each recorded response arrived and matches its request's session, sequence and identity. In each sending run with request identity, a keepable response gives one exact pair for that request, unique through every extension. | Combine record evidence, kept response finality, prefix preservation and uniqueness. | PCQ |
 | `RejectedOpenEvidence` | Each `rejected` verdict records an arriving rejection of `open`. In each sending run with request identity, some step rejects that request unchanged. Except for `seqStale`, the request is absent from that step's prior log. | Find the sending step and apply rejection identity and history lemmas. | PCQ |
@@ -102,19 +102,19 @@ The last column reports the axioms of each proof. P means `propext`, C means `Cl
 | `TranscriptComplete` | For every nonempty owner history, some exchange `y` is kept and the scan returns `.last` with the owner's bound and `y`. | Preserve `Tracks` alongside the owner invariant. | PCQ |
 | `TranscriptCommitment` | Under cross-list identity, distinct lists accepted by the scan have distinct final response identities. | Apply chain uniqueness to both sound scans. | PQ |
 | `ExecutionOutcomes` | Each admitted exchange either returns and executes with `ran`, declines without execution or return with `notRun`, or ends in `ownerFailure` with `Executed`, no return and `unknown`. | Use completeness and soundness, then split on admitted response shapes. | PCQ |
-| `NamelessReplaySafe` | Lossy delivery ignores every notice. On a stream with a pending request, only shutdown or bad frame with matching session and present acknowledgement gives `notRun`. All other notices give `unknown`. | Split on pending state, code and optional fields. | PQ |
-| `RetryIdentical` | A fresh send starts at one. A timeout increments only the send count while lossy retries remain. Otherwise it ends a pending request with `unknown`. | Compare entire states, including the pending request. | P |
-| `LockstepOpenReadOnly` | An open registers an opening and reports the old clock and term. It leaves the clock, term and holder unchanged. | Reduce the report and the new live list. | P |
-| `LockstepTermMonotonic` | Take requires a live nonreader, matching term and room to increment. It installs the holder and increases the term by one. Within a restart epoch, equal terms along a trace imply equal holders. | Induct on a trace and compose inequalities. | PCQ |
-| `LockstepTermReuse` | Two openings can hold term one successively with the same clock, including history, across a restart without steps. | Evaluate a permitted term reset. | P |
-| `LockstepStepGuard` | Execution requires a live nonreader holder, room, the next tick and the current state digest. It appends the tick and request identity and updates the clock. | Compare the entire optional successor. | P |
-| `LockstepJudgeTruthful` | After a successful take, `ran` requires and follows from a matching target tick and present request identity. The pair occurs in the start log. `notRun` requires and follows from the saved clock and the next target tick. No start occurred since that observation. | Preserve request origin and the relation between tick and start count across snapshots. | PQ |
+| `NamelessReplaySafe` | Lossy delivery ignores every notice, and removing all notices from any event list leaves a lossy client's final state identical. On a stream with a pending request, only `shutdown` or `badFrame` with matching session and present acknowledgement gives `notRun`; all other notices give `unknown`. | Split on pending state, notice fields, and induct over filtered event lists. | PQ |
+| `RetryIdentical` | A fresh send starts at one; timeouts increment only the send count while lossy retries remain (`1 <= sends <= retries + 1`, or `1` on streams); any unanswered prefix either keeps the exact pending request and verdicts or ends the call. | Preserve the send bound and pending-request invariant across arbitrary event lists. | PQ |
+| `LockstepOpenReadOnly` | An open registers an opening and leaves clock, term, and holder unchanged. Every issued reader nonce stays excluded from `holder` and cannot execute across arbitrary suffixes, including after restarts. | Preserve nonce allocation and reader exclusion (`ReadOnly`) across `Lockstep.run`. | P |
+| `LockstepTermMonotonic` | Take requires a live nonreader, matching term, and room to increment; it installs the holder and increases the term by one. Within a restart epoch, equal terms along a trace imply equal holders. | Induct on a trace and compose epoch, tick, and term inequalities. | PQ |
+| `LockstepTermReuse` | Under `SafeRestarts`, two openings can hold term one successively with the same clock (including history) across a restart without steps. | Check `SafeRestarts` and evaluate a permitted term reset. | P |
+| `LockstepStepGuard` | Execution requires a live nonreader holder, room, next tick, and current state digest. Within any epoch ticks are monotone, every recorded start exceeds the initial tick (even across rollbacks), and no reader or non-holder executes. | Preserve `TickFloor` and epoch monotonicity across `Lockstep.run`. | PQ |
+| `LockstepJudgeTruthful` | Under the explicit operational precondition `SafeRestarts` (rule 5.7), after a successful take `ran` requires and follows from a matching target tick and present request identity in `starts`, and `notRun` requires and follows from the saved clock and next target tick with zero intervening starts. (`unsafe_reuse_false_notRun` proves violating `SafeRestarts` yields a false `notRun`.) | Preserve request origin and tick-to-start alignment across `SafeRestarts` traces. | PQ |
 | `RoundsDeterministicOrder` | Every batch has distinct agents in roster order with the occupied active slots and their exact identities. Equal active lists and slot functions give equal inputs. | Preserve the sublist relation and inspect each selected slot. | PQ |
 | `RoundsRecordAgreement` | Batch records have the next number and ordered identities. Applied and missing agents uniquely partition the active list. Successful fitting replies for the same round carry the same record. | Prove uniqueness of closed round numbers, then check reply construction. | PQ |
 | `RoundsExclusionPermanent` | After a ready close, every missing member remains absent from active lists, slots and applications. A reservation for it leaves the state unchanged. | Active lists only shrink. Occupied slots require membership. | PQ |
 | `RoundsFailureFinal` | All extensions of a failed ready close keep the failed flag, closed number and empty round. No batch follows. | Preserve the stopped state over each event. | PQ |
-| `RoundsBarrier` | A valid reservation installs its identity and prevents immediate close. Readiness requires a live nonempty round, no pending additions and either expiry or full coverage. A ready close produces exactly one batch. | Reduce reserve, readiness and close. | PQ |
-| `LockstepFence` | After another nonce takes over, an old opening cannot execute after any trace without a take attempt from that old nonce. | Preserve holder inequality across the trace. | P |
+| `RoundsBarrier` | A valid reservation installs its identity and prevents immediate close, and a ready close clears expiry. Across all reachable traces, agent-session bindings stay a partial bijection, every waiting agent is active with an occupied slot, and every emitted batch starts from a ready state. | Preserve binding bijection and waiting-slot invariants across `Rounds.after`. | PQ |
+| `LockstepFence` | Every accepted restore clears `holder`. After another nonce takes over, an old opening cannot execute after any trace without a take attempt from that old nonce. | Check restore holder clearance and preserve holder inequality across the trace. | P |
 | `RoundsReachable` | For each roster, member and natural number K, some schedule closes K rounds successfully with that member still eligible. | Construct a schedule by induction with a deadline, addition, close and release each round. | PQ |
 
 ### What the client records
@@ -142,14 +142,14 @@ It rejects axioms outside the three listed above.
 ## How strong the claims are
 
 The mutation test changes one definition at a time in a temporary copy.
-The 47 mutants change the owner, client, transcript scanner and both profiles.
+The 51 mutants change the owner, client, transcript scanner and both profiles.
 Each changed module must compile with warnings treated as errors.
 Then a build of `Audit` must fail in a proof.
 
 Lake can stop before it checks dependent modules.
 The script replaces failing proofs with `sorry` only in the temporary copy and rebuilds until all modules compile.
 It follows `sorryAx` through the resulting axiom reports to find affected claims.
-All 47 mutants broke every required target in the table below.
+All 51 mutants broke every required target in the table below.
 The control `declines_every_call` must break exactly `StaleMayHaveExecuted`, `FaultFreeProgress`, `ClosedLoopProgress` and `TerminalCalls`.
 The other 44 proofs still hold for that change.
 
@@ -194,13 +194,17 @@ The other 44 proofs still hold for that change.
 | `retry_off_by_one` | Drop the last permitted retry. | `RetryIdentical` |
 | `open_takes_holder` | Make an opening the holder on open. | `LockstepOpenReadOnly` |
 | `judge_ignores_history` | Omit the history check at recovery. | `LockstepJudgeTruthful` |
-| `restore_reuses_history` | Keep history after intervening starts. | `LockstepJudgeTruthful` |
+| `restore_reuses_history` | Weaken `SafeRestart` to permit stale history retention after intervening starts. | `LockstepJudgeTruthful` |
+| `restore_keeps_holder` | Retain the old holder across a restore. | `LockstepFence` |
+| `reader_takes_holder` | Allow `take` to accept a reader opening. | `LockstepOpenReadOnly` |
 | `take_ignores_term` | Allow takeover with a stale term. | `LockstepTermMonotonic` |
 | `step_ignores_holder` | Allow steps from another opening. | `LockstepStepGuard` |
 | `rounds_ignore_exclusion` | Reserve a slot for an excluded member. | `RoundsExclusionPermanent` |
 | `rounds_arrival_order` | Apply slots in arrival order. | `RoundsDeterministicOrder` |
 | `rounds_after_failure` | Reserve a slot after failure. | `RoundsFailureFinal` |
 | `rounds_skip_barrier` | Allow close with additions pending. | `RoundsBarrier` |
+| `rounds_keep_expired` | Carry the previous round's expiry flag into the next round. | `RoundsBarrier`, `RoundsReachable` |
+| `rounds_rebind_session` | Skip the agent-session compatibility check in `reserve`. | `RoundsBarrier` |
 | `rounds_drop_ids` | Remove the request rows from the record. | `RoundsRecordAgreement` |
 
 ### Proofs affected by each mutant
@@ -212,56 +216,56 @@ The test samples specific changes. It cannot rule out every possible defect.
 The gate compares this matrix with the output of `mutants.py --table`.
 
 <!-- mutant-table:begin -->
-| Claim | no ack check | gaps accepted | runs after end | re-executes copy | rejection changes state | decline not kept | stop ignored | constant nonce | declines every call | client goes on after rejection | client goes on after time limit | client trusts rejected call | opens after stop | stale clears log | wrong value | wrong rejection ID | overwrites pending | ignores request ID | empty open accepted | client drops body | old ack after decline | continues after close | failure means ran | oversize unknown | scan skips ack | scan skips request ID | scan mixes sessions | scan after end | scan accepts failed open | scan accepts rejection | scan drops decline | failure excluded | trusts wrong kept | trusts wrong session | trusts lossy notice | retry changes body | retry off by one | open takes holder | judge skips history | restore reuses history | take skips term | step skips holder | excluded member enters | arrival order | reserve after failure | skips reservations | drops identities |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `AtMostOnce` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `InOrder` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `Acknowledged` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `NothingAfterEnd` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `RejectedChangesNothing` |  |  |  | x | x |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `RetransmissionIdentical` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `Commitment` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `OpeningsDisjoint` | x | x | x | x | x | x |  | x |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `OkIsOwnExecution` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `DeclinedIsFinal` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `ShutdownIsFinal` | x | x | x | x | x | x | x |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `ShutdownIsFinalAcrossRestarts` | x | x | x | x | x | x | x | x |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `DeclinedIsFinalAcrossRestarts` | x | x | x | x | x | x |  | x |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `RejectionMeansNotAdmitted` | x | x | x | x | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `StaleMayHaveExecuted` |  |  |  |  |  |  |  |  | x |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `NothingAfterStop` |  |  |  | x |  |  | x |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `HistoryFromInputs` |  |  |  | x |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `FaultFreeProgress` |  |  |  |  |  | x |  | x | x |  |  |  |  |  | x |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `UnknownIsLast` |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |
-| `RejectedOnlyForOpen` |  |  |  |  |  |  |  |  |  | x |  | x |  |  |  |  |  | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
-| `ClientTruthful` | x | x | x | x | x | x | x |  |  | x |  | x | x | x |  |  |  | x |  | x |  |  | x |  |  |  |  |  |  |  |  | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
-| `ClientTruthfulAcrossRestarts` | x | x | x | x | x | x | x | x |  | x |  | x | x | x |  |  |  | x |  | x |  |  | x |  |  |  |  |  |  |  |  | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
-| `HistoryPrefix` | x | x | x | x | x | x | x |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `StoppedBeforeOpen` |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `ClosedLoopProgress` |  |  |  |  |  | x |  | x | x |  |  |  |  |  | x |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `TerminalCalls` |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `ClientGuards` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `ClientReplies` |  |  |  |  |  |  |  |  |  | x |  | x |  |  |  |  |  |  | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `ClientReceipts` | x | x | x | x | x | x | x |  |  | x |  | x | x | x |  |  |  | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
-| `RejectedOpenEvidence` | x | x | x | x | x | x |  |  |  | x |  | x |  | x |  | x |  | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
-| `TranscriptSound` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `TranscriptComplete` | x | x | x | x | x | x |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `TranscriptCommitment` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `ExecutionOutcomes` | x | x | x | x | x | x |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  | x | x | x | x | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `NamelessReplaySafe` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |
-| `RetryIdentical` |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |
-| `LockstepOpenReadOnly` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |
-| `LockstepTermMonotonic` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  | x |  |  |  |  |  |  |
-| `LockstepTermReuse` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `LockstepStepGuard` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |
-| `LockstepJudgeTruthful` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  | x |  |  |  |  |  |
-| `RoundsDeterministicOrder` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |
-| `RoundsRecordAgreement` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  | x |
-| `RoundsExclusionPermanent` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  |
-| `RoundsFailureFinal` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |
-| `RoundsBarrier` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |
-| `LockstepFence` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  | x |  |  |  |  |  |
-| `RoundsReachable` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| Claim | no ack check | gaps accepted | runs after end | re-executes copy | rejection changes state | decline not kept | stop ignored | constant nonce | declines every call | client goes on after rejection | client goes on after time limit | client trusts rejected call | opens after stop | stale clears log | wrong value | wrong rejection ID | overwrites pending | ignores request ID | empty open accepted | client drops body | old ack after decline | continues after close | failure means ran | oversize unknown | scan skips ack | scan skips request ID | scan mixes sessions | scan after end | scan accepts failed open | scan accepts rejection | scan drops decline | failure excluded | trusts wrong kept | trusts wrong session | trusts lossy notice | retry changes body | retry off by one | open takes holder | judge skips history | permit stale history | restore keeps holder | reader takes holder | take skips term | step skips holder | excluded member enters | arrival order | reserve after failure | skips reservations | expiry survives close | reuse bound session | drops identities |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `AtMostOnce` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `InOrder` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `Acknowledged` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `NothingAfterEnd` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RejectedChangesNothing` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RetransmissionIdentical` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `Commitment` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `OpeningsDisjoint` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `OkIsOwnExecution` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `DeclinedIsFinal` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ShutdownIsFinal` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ShutdownIsFinalAcrossRestarts` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `DeclinedIsFinalAcrossRestarts` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RejectionMeansNotAdmitted` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `StaleMayHaveExecuted` |  |  |  |  |  |  |  |  | x |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `NothingAfterStop` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `HistoryFromInputs` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `FaultFreeProgress` |  |  |  |  |  | x |  | x | x |  |  |  |  |  | x |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `UnknownIsLast` |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RejectedOnlyForOpen` |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientTruthful` | x | x | x | x | x | x | x | x |  | x | x | x | x | x |  | x | x | x |  | x |  |  | x |  |  |  |  |  |  |  |  | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientTruthfulAcrossRestarts` | x | x | x | x | x | x | x | x |  | x | x | x | x | x |  | x | x | x |  | x |  |  | x |  |  |  |  |  |  |  |  | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `HistoryPrefix` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `StoppedBeforeOpen` |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClosedLoopProgress` |  |  |  |  |  | x |  | x | x |  |  |  |  |  | x |  |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `TerminalCalls` |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientGuards` |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientReplies` |  |  |  |  |  |  |  |  |  | x |  | x |  |  |  |  |  |  | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ClientReceipts` | x | x | x | x | x | x | x | x |  | x | x | x | x | x |  | x | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RejectedOpenEvidence` | x | x | x | x | x | x | x | x |  | x | x | x | x | x |  | x | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `TranscriptSound` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `TranscriptComplete` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  | x | x | x | x |  | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `TranscriptCommitment` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `ExecutionOutcomes` | x | x | x | x | x | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  | x | x | x | x | x | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `NamelessReplaySafe` |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `RetryIdentical` |  |  |  |  |  |  |  |  |  | x | x | x |  |  |  |  | x | x |  | x |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `LockstepOpenReadOnly` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  | x | x |  | x |  |  |  |  |  |  |  |
+| `LockstepTermMonotonic` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  | x | x | x |  |  |  |  |  |  |  |
+| `LockstepTermReuse` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |
+| `LockstepStepGuard` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  | x |  |  | x |  |  |  |  |  |  |  |
+| `LockstepJudgeTruthful` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x |  |  |  | x |  |  |  |  |  |  |  |
+| `RoundsDeterministicOrder` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |
+| `RoundsRecordAgreement` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  | x |
+| `RoundsExclusionPermanent` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x |  |  | x |  |
+| `RoundsFailureFinal` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |
+| `RoundsBarrier` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x | x | x | x | x | x |  |
+| `LockstepFence` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  | x |  |  | x |  |  |  |  |  |  |  |
+| `RoundsReachable` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | x |  |  |
 <!-- mutant-table:end -->
 
 ## The model as a test oracle

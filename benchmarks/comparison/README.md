@@ -194,6 +194,32 @@ The 420 runs ran on 19 November 2026 from 01:11 to 01:26 UTC, from the clean com
 - **The ratios to protocol 3 include a change of the conditions.** Protocol 3 ran all 420 runs on battery, and protocol 5 all 420 on the power adapter. The other systems were faster by a median of 3 % in Python and 1 % in Rust, and NCP 1.0.1 over a pipe by 6 % in Rust. The [speed bisection](speed-by-revision/README.md#second-run), with alternating runs on one day, measures the change of the SDKs alone: 6.4 µs less in Python (60.0 to 53.6 µs) and no measurable change in Rust.
 - [`results-5/revisions.md`](results-5/revisions.md) gives the ratio of each NCP 2 configuration to protocol 3.
 
+## Protocol 6
+
+[`PROTOCOL-6.md`](PROTOCOL-6.md) repeats protocol 3 with the December 2026 SDK hardening, modular channels, and Python hot-path optimization (commit `3d9e213` / `c07127c`; SHA-256 in [`PROTOCOL-6.sha256`](PROTOCOL-6.sha256)).
+
+### Results of protocol 6
+
+The 420 runs ran on 15 December 2026 from 04:01 to 04:15 UTC on the clean commit `c07127c` (`worktree_clean = true`), on the power adapter, with 0 disturbed runs and 0 failed runs. [`results-6/summary.md`](results-6/summary.md) gives every value, and [`results-6/revisions.md`](results-6/revisions.md) gives the ratios against protocol 5.
+
+| # | Hypothesis | Result |
+| --- | --- | --- |
+| H1–H4 | NCP 2 faster than NCP 1.0.1 (12/12), under latency caps (3/3), small overhead (5.1 µs), faster in Rust than gRPC/Zenoh (10/10) | Supported |
+| H5 | In Python, NCP 2 faster than gRPC, HTTP/1.1, and ZeroMQ without SHA-256 | Not supported (8 of 9): median `76.3 < 77.6 µs` vs HTTP/1.1 at N = 1,788, but block ranges overlap (`72.1–78.2` vs `74.5–78.3 µs`) |
+| R1 | All of H1 to H5 hold again | Not supported (4 of 5 hold: H1, H2, H3, H4) |
+| R2 | In Rust, with matching SHA-256 and link, NCP 2 is faster than gRPC and Zenoh | Supported: 9 of 9 |
+| R3 | In Python, with matching SHA-256 and link, NCP 2 is faster than gRPC | Supported: 6 of 6 |
+
+<a href="results-6/figures/integrity_light.svg">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results-6/figures/integrity_dark.svg">
+  <img src="results-6/figures/integrity_light.svg" alt="Call time of NCP 2 in protocol 6 (commit c07127c) when every system performs SHA-256 integrity checks across Rust and Python and four payload sizes." width="860">
+</picture>
+</a>
+
+- **A small call (N = 0):** **9.7 µs** in Rust over a pipe (10.2 µs Unix, 25.2 µs TCP) and **34.5 µs** in Python over a pipe (34.9 µs Unix, 47.8 µs TCP) — 0.66x of protocol 5 in Python (`52.4 -> 34.5 µs`) and 0.89x of pre-revision-1 protocol 2 (`38.8 -> 34.5 µs`).
+- **Matching SHA-256 integrity:** NCP 2 is the fastest measured protocol at every size (`N = 0, 127, 1,788, 1 MiB`) in both Rust and Python (pipe for 0 to 1,788 spikes, Unix socket at 1 MiB: 763.2 vs 811.0 µs Zenoh and 826.5 µs HTTP/1.1).
+
 ## Correction to the protocol
 
 Section 3 of the protocol says that the NCP 1.0.1 harness is the one of `benchmarks/pipelined-ack` at commit `99e9adc`.

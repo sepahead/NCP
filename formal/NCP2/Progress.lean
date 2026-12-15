@@ -53,9 +53,19 @@ theorem deliver_middle (s bd : Nat) (k : Exchange) (xs : List Exchange) {t : Tur
     deliver H app (readyClient H s k xs) (readyOwner s bd k xs) t =
       some (readyClient H s x (xs ++ [x]), readyOwner s bd x (xs ++ [x])) := by
   have hn : ¬ k.request.seq + 1 ≤ k.request.seq := by omega
-  cases ht <;>
+  cases ht with
+  | call name body value behavior known valid result =>
     simp [deliver, readyClient, readyOwner, clientStep, step, checkThenAdmit, answer, admit,
-      reply, Ends, receipt, expectedExchange, *]
+      reply, Ends, receipt, expectedExchange, hn, known, valid, result]
+  | unknown name body behavior unknownOp =>
+    simp [deliver, readyClient, readyOwner, clientStep, step, checkThenAdmit, answer, admit,
+      reply, Ends, receipt, expectedExchange, hn, unknownOp]
+  | decline name body behavior known invalid =>
+    simp [deliver, readyClient, readyOwner, clientStep, step, checkThenAdmit, answer, admit,
+      reply, Ends, receipt, expectedExchange, hn, known, invalid]
+  | ping body behavior =>
+    simp [deliver, readyClient, readyOwner, clientStep, step, checkThenAdmit, answer, admit,
+      reply, Ends, receipt, expectedExchange, hn]
 
 theorem deliver_close (s bd body : Nat) (b : Behavior) (k : Exchange) (xs : List Exchange) :
     let t := closing body b
@@ -88,10 +98,11 @@ theorem honestCalls_log (H : Frame → Id) (app : App) (s : Nat) :
     ∀ (calls : List (Nat × Nat × Behavior)) (o : Owner) (seq : Nat) (p : Response) (k : Exchange),
       o.session = some s → o.kept = some k → k.response = p → o.high + 1 = seq →
       o.ended = false → o.stopped = false →
-      (∀ c ∈ calls, app.known c.1 = true ∧ c.2.2.valid = true ∧ ∃ v, c.2.2.result = .result v) →
+      (∀ call ∈ calls, let (name, _, behavior) := call
+        app.known name = true ∧ behavior.valid = true ∧ ∃ v, behavior.result = .result v) →
       (honestCalls H app s o seq p calls).log.map (fun x => (x.request.op, x.request.body)) =
         o.log.map (fun x => (x.request.op, x.request.body)) ++
-          calls.map (fun c => (Op.call c.1, c.2.1))
+          calls.map (fun (name, body, _) => (Op.call name, body))
   | [], _, _, _, _, _, _, _, _, _, _, _ => by simp [honestCalls]
   | (name, body, b) :: rest, o, seq, p, k, hs, hk, hp, hh, hend, hstop, hcalls => by
     obtain ⟨hknown, hvalid, v, hres⟩ := hcalls (name, body, b) (by simp)

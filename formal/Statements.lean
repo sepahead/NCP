@@ -145,8 +145,9 @@ def HistoryFromInputs : Prop :=
 
 /-- Under the result hypothesis below, the expected response carries precisely that value. -/
 def successfulTurn (c : Nat × Nat × Behavior) : Turn :=
-  ⟨.call c.1, c.2.1, c.2.2, .ok, none,
-    match c.2.2.result with
+  let (name, body, behavior) := c
+  ⟨.call name, body, behavior, .ok, none,
+    match behavior.result with
     | .result v => .result v
     | _ => .empty⟩
 
@@ -156,12 +157,13 @@ def FaultFreeProgress : Prop :=
   ∀ (H : Frame → Id) (app : App) (s body bound : Nat) (b0 : Behavior)
     (calls : List (Nat × Nat × Behavior)),
     app.opening body = .accept bound →
-    (∀ c ∈ calls, app.known c.1 = true ∧ c.2.2.valid = true ∧ ∃ v, c.2.2.result = .result v) →
+    (∀ call ∈ calls, let (name, _, behavior) := call
+        app.known name = true ∧ behavior.valid = true ∧ ∃ v, behavior.result = .result v) →
     let r0 : Request :=
       { protocol := 2, session := s, seq := 0, op := .openSession, ack := none, body }
     (honestCalls H app s (step H app {} r0 b0).1 1 (step H app {} r0 b0).2 calls).log.map
         (fun x => (x.request.op, x.request.body)) =
-      (.openSession, body) :: calls.map (fun c => (.call c.1, c.2.1)) ∧
+      (.openSession, body) :: calls.map (fun (name, body, _) => (.call name, body)) ∧
     ∀ last bₙ,
       let plan := opening body bound b0 :: calls.map successfulTurn ++ [closing last bₙ]
       Completed H (drive H app {session := s} {} plan) (expected H s 0 none plan)
@@ -171,13 +173,13 @@ session, and it is the last. -/
 def UnknownIsLast : Prop :=
   ∀ (H : Frame → Id) (s : Nat) (cfg : Binding) (events : List ClientEvent) (i : Nat)
     (h : i + 1 < (clientRun H { session := s, binding := cfg } events).verdicts.length),
-    ((clientRun H { session := s, binding := cfg } events).verdicts[i]).2.1 ≠ .unknown
+    ((clientRun H { session := s, binding := cfg } events).verdicts[i]).verdict ≠ .unknown
 
 /-- Rule 7.6.4 reserves the rejected verdict for open. See ClientReplies for the transition. -/
 def RejectedOnlyForOpen : Prop :=
   ∀ (H : Frame → Id) (s : Nat) (cfg : Binding) (events : List ClientEvent),
-    ∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts, x.2.1 = .rejected →
-      x.1.op = .openSession
+    ∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts, x.verdict = .rejected →
+      x.request.op = .openSession
 
 /-- At the supplied owner prefix and after any extension, ran means one exact ok or
 resultTooLarge exchange. NotRun excludes every nondeclined admission.
@@ -188,12 +190,12 @@ def ClientTruthful : Prop :=
     (∀ p ∈ received events, p ∈ responses H app {} inputs) →
     (cfg.lossy = false → ∀ key ∈ notices events, StreamOrigin H (run H app {} inputs) key) →
     (∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts,
-      ∀ q ∈ requests (inputs ++ more), H (.req q) = H (.req x.1) → q = x.1) →
+      ∀ q ∈ requests (inputs ++ more), H (.req q) = H (.req x.request) → q = x.request) →
     ∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts,
-      (x.2.1 = .ran → ∃ y ∈ history H app (inputs ++ more), y.request = x.1 ∧ Executed y ∧
-        x.2.2 = some y.response ∧ Returned y ∧
-        ∀ z ∈ history H app (inputs ++ more), z.request = x.1 → z = y) ∧
-      (x.2.1 = .notRun → ∀ y ∈ history H app (inputs ++ more), y.request = x.1 → ¬ Executed y)
+      (x.verdict = .ran → ∃ y ∈ history H app (inputs ++ more), y.request = x.request ∧ Executed y ∧
+        x.response = some y.response ∧ Returned y ∧
+        ∀ z ∈ history H app (inputs ++ more), z.request = x.request → z = y) ∧
+      (x.verdict = .notRun → ∀ y ∈ history H app (inputs ++ more), y.request = x.request → ¬ Executed y)
 
 /-- 7.7.7, across restarts: every verdict "executed" and "not executed" of a client that follows
 section 7.6 is true across any list of restarted owner runs whose actual openings never share a nonce
@@ -210,18 +212,18 @@ def ClientTruthfulAcrossRestarts : Prop :=
       ∀ f ∈ framesOf (history H runs[i].1 runs[i].2),
       ∀ g ∈ framesOf (history H runs[j].1 runs[j].2), H f = H g → f = g) →
     (∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts,
-      ∀ k : Fin runs.length, ∀ q ∈ requests runs[k].2, H (.req q) = H (.req x.1) → q = x.1) →
+      ∀ k : Fin runs.length, ∀ q ∈ requests runs[k].2, H (.req q) = H (.req x.request) → q = x.request) →
     ∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts,
-      (x.2.1 = .ran →
+      (x.verdict = .ran →
         ∃ k : Fin runs.length, ∃ y ∈ history H runs[k].1 runs[k].2,
-          y.request = x.1 ∧ Executed y ∧
-          x.2.2 = some y.response ∧ Returned y ∧
-          (∀ z ∈ history H runs[k].1 runs[k].2, z.request = x.1 → z = y) ∧
-          (x.1.seq > 0 → ∀ j : Fin runs.length, j ≠ k →
-            x.1 ∉ (history H runs[j].1 runs[j].2).map (·.request))) ∧
-      (x.2.1 = .notRun →
+          y.request = x.request ∧ Executed y ∧
+          x.response = some y.response ∧ Returned y ∧
+          (∀ z ∈ history H runs[k].1 runs[k].2, z.request = x.request → z = y) ∧
+          (x.request.seq > 0 → ∀ j : Fin runs.length, j ≠ k →
+            x.request ∉ (history H runs[j].1 runs[j].2).map (·.request))) ∧
+      (x.verdict = .notRun →
         ∀ k : Fin runs.length, ∀ y ∈ history H runs[k].1 runs[k].2,
-          y.request = x.1 → ¬ Executed y)
+          y.request = x.request → ¬ Executed y)
 
 /-- Every further input sequence preserves the exact prefix. Terminal histories are fixed. -/
 def HistoryPrefix : Prop :=
@@ -266,12 +268,14 @@ def unexpected (c : Client) : Client :=
   match c.pending with
   | none => c
   | some r => if c.binding.lossy then c else
-      { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, none)] }
+      { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .unknown, none⟩] }
 
 /-- No new send overwrites a pending request or revives an ended client.
-A mismatched frame is ignored on lossy bindings and ends a pending stream call. -/
+A mismatched frame is ignored on lossy bindings and ends a pending stream call.
+An ended client with no pending request is absorbing. Every reachable ended
+client has that form, so the entire state stays fixed on every suffix. -/
 def ClientGuards : Prop :=
-  ∀ (H : Frame → Id) (c : Client),
+  (∀ (H : Frame → Id) (c : Client),
     (∀ op body, c.pending.isSome ∨ c.ended = true → clientStep H c (.send op body) = c) ∧
     (∀ p, (∀ r, c.pending = some r →
       ¬ (p.session = r.session ∧ p.seq = r.seq ∧ p.request = H (.req r))) →
@@ -280,17 +284,21 @@ def ClientGuards : Prop :=
     clientStep H c .closed =
       match c.pending with
       | none => { c with ended := true }
-      | some r => { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, none)] }
+      | some r => { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .unknown, none⟩] }) ∧
+  (∀ H (c : Client), c.ended = true → c.pending = none → ∀ events, clientRun H c events = c) ∧
+  ∀ H session cfg events,
+    let c := clientRun H { session, binding := cfg } events
+    c.ended = true → c.pending = none ∧ ∀ more, clientRun H c more = c
 
 /-- Independent description of the named response rules. Only a successful open needs
 the modeled bound and nonce. A malformed one gives no acknowledgement. -/
 def replyState (H : Frame → Id) (c : Client) (r : Request) (p : Response) : Client :=
   let finish := fun v =>
     { c with pending := none, ended := true,
-             verdicts := c.verdicts ++ [(r, v, some p)] }
+             verdicts := c.verdicts ++ [⟨r, v, some p⟩] }
   let advance := fun v =>
     { c with pending := none, seq := p.seq, ack := some (H (.resp p)),
-             verdicts := c.verdicts ++ [(r, v, some p)] }
+             verdicts := c.verdicts ++ [⟨r, v, some p⟩] }
   match p.outcome with
   | .ok =>
     match r.op, p.body with
@@ -300,7 +308,7 @@ def replyState (H : Frame → Id) (c : Client) (r : Request) (p : Response) : Cl
   | .declined => advance .notRun
   | .rejected =>
     if r.op = .openSession then
-      { c with pending := none, verdicts := c.verdicts ++ [(r, .rejected, some p)] }
+      { c with pending := none, verdicts := c.verdicts ++ [⟨r, .rejected, some p⟩] }
     else finish .unknown
   | .ended =>
     match p.code with
@@ -318,25 +326,25 @@ them, if it is keepable (including a decline or owner failure), the exact pair o
 once in the history and persists under extension. -/
 def ClientReceipts : Prop :=
   ∀ (H : Frame → Id) (s : Nat) (cfg : Binding) (events : List ClientEvent),
-    ∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts, ∀ p, x.2.2 = some p →
-      p ∈ received events ∧ p.session = x.1.session ∧ p.seq = x.1.seq ∧ p.request = H (.req x.1) ∧
+    ∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts, ∀ p, x.response = some p →
+      p ∈ received events ∧ p.session = x.request.session ∧ p.seq = x.request.seq ∧ p.request = H (.req x.request) ∧
       ∀ (app : App) (inputs more : List Input), p ∈ responses H app {} inputs → Keepable p →
-        (∀ q ∈ requests inputs, H (.req q) = H (.req x.1) → q = x.1) →
-        ∃ y ∈ history H app (inputs ++ more), y.request = x.1 ∧ x.2.2 = some y.response ∧
-          ∀ z ∈ history H app (inputs ++ more), z.request = x.1 → z = y
+        (∀ q ∈ requests inputs, H (.req q) = H (.req x.request) → q = x.request) →
+        ∃ y ∈ history H app (inputs ++ more), y.request = x.request ∧ x.response = some y.response ∧
+          ∀ z ∈ history H app (inputs ++ more), z.request = x.request → z = y
 
 /-- A rejected open has a real rejecting step in each run that sent that response.
 A stale rejection can follow admission of a previous copy. No other run is constrained. -/
 def RejectedOpenEvidence : Prop :=
   ∀ (H : Frame → Id) (s : Nat) (cfg : Binding) (events : List ClientEvent),
-    ∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts, x.2.1 = .rejected →
-      x.1.op = .openSession ∧ ∃ p ∈ received events, x.2.2 = some p ∧ p.outcome = .rejected ∧
+    ∀ x ∈ (clientRun H { session := s, binding := cfg } events).verdicts, x.verdict = .rejected →
+      x.request.op = .openSession ∧ ∃ p ∈ received events, x.response = some p ∧ p.outcome = .rejected ∧
       ∀ (app : App) (inputs : List Input), p ∈ responses H app {} inputs →
-        (∀ q ∈ requests inputs, H (.req q) = H (.req x.1) → q = x.1) →
-        ∃ pre b post, inputs = pre ++ .req x.1 b :: post ∧
+        (∀ q ∈ requests inputs, H (.req q) = H (.req x.request) → q = x.request) →
+        ∃ pre b post, inputs = pre ++ .req x.request b :: post ∧
           let o := run H app {} pre
-          step H app o x.1 b = (o, p) ∧
-            (p.code ≠ some .seqStale → x.1 ∉ o.log.map (·.request))
+          step H app o x.request b = (o, p) ∧
+            (p.code ≠ some .seqStale → x.request ∉ o.log.map (·.request))
 
 /-- The nonempty admitted projection of one opening, independent of any owner run. -/
 def TranscriptSound : Prop :=
@@ -377,7 +385,7 @@ def ExecutionOutcomes : Prop :=
 
 /-- Both directions of the chain check. No acknowledgement means no negative verdict. -/
 def NamelessReplaySafe : Prop :=
-  ∀ (H : Frame → Id) (c : Client) (n : Notice),
+  (∀ (H : Frame → Id) (c : Client) (n : Notice),
     clientStep H c (.nameless n) =
       match c.pending with
       | none => c
@@ -386,11 +394,14 @@ def NamelessReplaySafe : Prop :=
         let v := if (n.code = .shutdown ∨ n.code = .badFrame) ∧
             n.session = some r.session ∧ (∃ k, r.ack = some k ∧ n.kept = some k)
           then Verdict.notRun else .unknown
-        { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, v, none)] }
+        { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, v, none⟩] }) ∧
+  ∀ H (c : Client), c.binding.lossy = true → ∀ events : List ClientEvent,
+    clientRun H c (events.filter keepNamedEvents) = clientRun H c events
 
-/-- Sending starts at one. Only the send counter changes on a retry. -/
+/-- A send starts at one. A retry changes only the send counter. Until a
+matching reply, each prefix either keeps the exact request or ends the call. -/
 def RetryIdentical : Prop :=
-  ∀ (H : Frame → Id) (c : Client),
+  (∀ (H : Frame → Id) (c : Client),
     (∀ op body, c.pending = none → (clientStep H c (.send op body)).pending.isSome →
       (clientStep H c (.send op body)).sends = 1) ∧
     clientStep H c .timeout =
@@ -398,15 +409,32 @@ def RetryIdentical : Prop :=
       | none => c
       | some r =>
         if c.binding.lossy ∧ c.sends ≤ c.binding.retries then { c with sends := c.sends + 1 }
-        else { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, none)] }
+        else { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .unknown, none⟩] }) ∧
+  (∀ H session (cfg : Binding) events,
+    let c := clientRun H { session, binding := cfg } events
+    c.pending.isSome → 1 ≤ c.sends ∧ c.sends ≤ cfg.retries + 1 ∧
+      (cfg.lossy = false → c.sends = 1)) ∧
+  ∀ H (c : Client) request, c.pending = some request → ∀ events : List ClientEvent,
+    (∀ event ∈ events, Unanswered H request event) →
+    let after := clientRun H c events
+    (after.pending = some request ∧ after.verdicts = c.verdicts) ∨
+      (after.pending = none ∧ after.ended = true)
 
 open Lockstep
 
+/-- Quantify over the reader actually issued after any prefix. Its nonce
+stays excluded even after a restart removes the opening from the live list. -/
 def LockstepOpenReadOnly : Prop :=
-  ∀ (w : World) reader,
+  (∀ (w : World) reader,
     let (z, o, report, term) := observe w reader
     z.clock = w.clock ∧ z.term = w.term ∧ z.holder = w.holder ∧
-      report = w.clock ∧ term = w.term ∧ o = ⟨w.nextNonce, reader⟩ ∧ o ∈ z.live
+      report = w.clock ∧ term = w.term ∧ o = ⟨w.nextNonce, reader⟩ ∧ o ∈ z.live) ∧
+  ∀ tick state limit before more,
+    let w := Lockstep.run (initial tick state limit) before
+    let (opened, reader, _, _) := observe w true
+    let z := Lockstep.run opened more
+    reader.reader = true ∧ z.holder ≠ some reader.nonce ∧
+      ∀ request result, execute z reader request result = none
 
 /-- Each successful take increments the checked term. Throughout an epoch,
 two observations at the same term always have the same holder. -/
@@ -422,23 +450,35 @@ def LockstepTermMonotonic : Prop :=
 /-- Rule 5.7 refutes historical holder uniqueness indexed by history and term alone. -/
 def LockstepTermReuse : Prop :=
   let (a, b) := reuseTrace
-  a.clock = b.clock ∧ a.term = 1 ∧ b.term = 1 ∧ a.holder = some 0 ∧ b.holder = some 1 ∧
+  SafeRestarts (initial 0 none none) (reusePrefix ++ reuseSuffix a) ∧
+    a.clock = b.clock ∧ a.term = 1 ∧ b.term = 1 ∧ a.holder = some 0 ∧ b.holder = some 1 ∧
     a.epoch < b.epoch ∧ b.starts = []
 
+/-- Every prefix satisfies the step guards. Ticks are monotone between
+restarts. Even after rollback, starts exceed the initial tick. -/
 def LockstepStepGuard : Prop :=
-  ∀ (w : World) (o : Opening) (r : Step) result,
+  (∀ (w : World) (o : Opening) (r : Step) result,
     execute w o r result =
     if o ∈ w.live ∧ o.reader = false ∧ w.holder = some o.nonce ∧ room w w.clock.tick ∧
        r.tick = w.clock.tick + 1 ∧ r.ack = w.clock.state then
       some { w with clock := ⟨w.clock.tick + 1, result, some r.identity, w.clock.history⟩,
                     starts := w.starts ++ [(w.clock.tick + 1, r.identity)] }
-    else none
+    else none) ∧
+  ∀ tick state limit before,
+    let w := Lockstep.run (initial tick state limit) before
+    (∀ more, let z := Lockstep.run w more
+             w.epoch = z.epoch → w.clock.tick ≤ z.clock.tick) ∧
+    (∀ started identity, (started, identity) ∈ w.starts → tick < started) ∧
+    ∀ (opening : Opening) request result, opening.reader = true ∨ w.holder ≠ some opening.nonce →
+      execute w opening request result = none
 
 /-- Any saved observation, after any number of steps or restores. Recovery uses a
 successful take. A positive verdict has a matching start. A negative verdict has
-all four clock fields and exactly the original start count. -/
+all four clock fields and exactly the original start count.
+Rule 5.7 is an operational precondition. The caller must establish SafeRestarts.
+Restore follows the caller's choice without checking the ghost start count. -/
 def LockstepJudgeTruthful : Prop :=
-  ∀ tick state limit events,
+  ∀ tick state limit events, SafeRestarts (initial tick state limit) events →
     let w := Lockstep.run (initial tick state limit) events
     ∀ p ∈ w.saved, ∀ o t z, take w o t = some z → ∀ target id,
       let v := judge p.known target id z.clock
@@ -490,7 +530,7 @@ def RoundsFailureFinal : Prop :=
 /-- A valid reservation installs its identity and blocks close. The deadline
 cannot bypass the barrier. A ready close produces exactly one batch. -/
 def RoundsBarrier : Prop :=
-  ∀ (s : State),
+  (∀ (s : State),
     (∀ q : Submission, s.expired = false → s.failed = false → q.agent ∈ s.active →
       compatible s q → q.round = s.closed + 1 → s.slots q.agent = none →
       let z := reserve s q
@@ -498,9 +538,19 @@ def RoundsBarrier : Prop :=
     (ready s = true ↔ s.failed = false ∧ s.arrivals ≠ [] ∧ s.waiting = [] ∧
       (s.expired = true ∨ ∀ m ∈ s.active, (s.slots m).isSome)) ∧
     (∀ f, batches s [.close f] = if ready s then [(s, f)] else []) ∧
-    (∀ f, ¬ ready s → Rounds.transition s (.close f) = s)
+    (∀ f, ¬ ready s → Rounds.transition s (.close f) = s) ∧
+    (∀ f, ready s → (Rounds.transition s (.close f)).expired = false)) ∧
+  ∀ (roster : Roster) events,
+    let s := after (start roster) events
+    (∀ first ∈ s.bound, ∀ second ∈ s.bound, first.1 = second.1 ↔ first.2 = second.2) ∧
+    (∀ agent ∈ s.waiting, agent ∈ s.active ∧ (s.slots agent).isSome) ∧
+    ∀ (batch : State) failure, (batch, failure) ∈ batches (start roster) events →
+      batch.failed = false ∧ batch.arrivals ≠ [] ∧ batch.waiting = [] ∧
+        (batch.expired = true ∨ ∀ agent ∈ batch.active, (batch.slots agent).isSome)
 
 def LockstepFence : Prop :=
+  (∀ (w : World) p, p ∈ w.saved → ∀ keepHistory keepTerm,
+    (restore w p keepHistory keepTerm).holder = none) ∧
   ∀ (w : World) o t z, take w o t = some z → ∀ old : Opening, old.nonce ≠ o.nonce →
     ∀ events, (∀ a u, Lockstep.Event.takeover a u ∈ events → a.nonce ≠ old.nonce) →
       ∀ r result, execute (Lockstep.run z events) old r result = none

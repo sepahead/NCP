@@ -58,7 +58,7 @@ def expected (s seq : Nat) (ack : Option Id) : List Turn → List Exchange
 
 /-- For nonterminal exchanges and a successful close. -/
 def receipt (x : Exchange) : Record :=
-  (x.request, if x.response.outcome = .declined then .notRun else .ran, some x.response)
+  ⟨x.request, if x.response.outcome = .declined then .notRun else .ran, some x.response⟩
 
 def Completed (result : Option (Client × Owner)) (xs : List Exchange) : Prop :=
   ∃ c o, result = some (c, o) ∧ o.log = xs ∧ c.verdicts = xs.map receipt ∧
@@ -83,7 +83,7 @@ def terminalDelivery (H : Frame → Id) (app : App) (s bd : Nat) (k : Exchange)
   let c := readyClient H s k xs
   Executed x ∧ (Returned x ↔ v = .ran) ∧
     deliver H app c (readyOwner s bd k xs) t =
-      some ({ c with ended := true, verdicts := c.verdicts ++ [(x.request, v, some x.response)] },
+      some ({ c with ended := true, verdicts := c.verdicts ++ [⟨x.request, v, some x.response⟩] },
             { readyOwner s bd x (xs ++ [x]) with ended := true })
 
 /-- Original owner-only schedule for the operation and body projection. -/

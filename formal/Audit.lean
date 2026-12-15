@@ -153,25 +153,62 @@ theorem stoppedBeforeOpen : StoppedBeforeOpen := by
   simp [step, openStep, reject, hs, stop, prot, op, seq, ack, accept]
 
 theorem terminalCalls : TerminalCalls := by
-  intro H app s bd k xs name body b known valid
-  have hn : ¬ k.request.seq + 1 ≤ k.request.seq := by omega
+  intro H app session bound previous log name body behavior known valid
+  have nextSeq := Nat.not_succ_le_self previous.request.seq
+  have delivered (code : Code) (payload : Body) (verdict : Verdict)
+      (answerForCall : ∀ request : Request, request.op = .call name →
+        answer H app bound request behavior = reply H request .ended (some code) payload)
+      (classification : (code = .ownerFailure ∧ verdict = .unknown) ∨
+        (code = .resultTooLarge ∧ verdict = .ran)) :
+      terminalDelivery H app session bound previous log name body behavior code payload verdict := by
+    let request : Request := ⟨2, session, previous.request.seq + 1, .call name,
+      some (H (.resp previous.response)), body⟩
+    have ending := answerForCall request rfl
+    dsimp only [request] at ending
+    unfold terminalDelivery
+    refine ⟨?_, ?_, ?_⟩
+    · rcases classification with ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> simp [Executed, expectedExchange]
+    · rcases classification with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [Returned, expectedExchange]
+    · simp [deliver, readyClient, readyOwner, clientStep, step, checkThenAdmit, nextSeq,
+        ending, admit, expectedExchange, Ends, reply]
+      rcases classification with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rfl
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  all_goals
-    intros
-    simp [Invoked, terminalDelivery, expectedExchange, Executed, Returned, deliver, readyClient,
-      readyOwner, clientStep, step, checkThenAdmit, answer, admit, reply, Ends, verdictOf, *]
+  · intro error
+    refine ⟨⟨known, valid, by simp [error]⟩, delivered _ _ _ ?_ (.inl ⟨rfl, rfl⟩)⟩
+    intro request operation
+    simp [answer, operation, known, valid, error]
+  · intro size tooLarge
+    refine ⟨⟨known, valid, by simp [tooLarge]⟩, delivered _ _ _ ?_ (.inr ⟨rfl, rfl⟩)⟩
+    intro request operation
+    simp [answer, operation, known, valid, tooLarge]
+  · intro checkFailure
+    refine ⟨fun invoked => ?_, delivered _ _ _ ?_ (.inl ⟨rfl, rfl⟩)⟩
+    · obtain ⟨_, _, passed⟩ := invoked
+      exact passed checkFailure
+    · intro request operation
+      simp [answer, operation, known, valid, checkFailure]
+  · intro invalid
+    refine ⟨⟨known, valid, by simp [invalid]⟩, delivered _ _ _ ?_ (.inl ⟨rfl, rfl⟩)⟩
+    intro request operation
+    simp [answer, operation, known, valid, invalid]
+  · intro size jsonLimit
+    refine ⟨⟨known, valid, by simp [jsonLimit]⟩, delivered _ _ _ ?_ (.inr ⟨rfl, rfl⟩)⟩
+    intro request operation
+    simp [answer, operation, known, valid, jsonLimit]
 
 theorem clientGuards : ClientGuards := by
-  intro H c
-  constructor
-  · intro op body h
-    simp [clientStep, h.symm]
-  · constructor
-    · intro p h
-      cases hp : c.pending with
-      | none => simp [clientStep, hp, unexpected]
-      | some r => simp [clientStep, hp, unexpected, h r hp]
-    · exact ⟨rfl, rfl⟩
+  refine ⟨?_, fun _ _ ended idle => ended_client_run ended idle, ?_⟩
+  · intro H c
+    refine ⟨?_, ?_, rfl, rfl⟩
+    · intro operation body blocked
+      simp [clientStep, blocked.symm]
+    · intro response mismatch
+      cases pending : c.pending with
+      | none => simp [clientStep, pending, unexpected]
+      | some request => simp [clientStep, pending, unexpected, mismatch request pending]
+  · intro H session cfg events client ended
+    have idle := (initial_client_valid (H := H) session cfg events).cleared ended
+    exact ⟨idle, ended_client_run ended idle⟩
 
 theorem clientReplies : ClientReplies := by
   intro H c r p pending session seq req
@@ -207,10 +244,7 @@ theorem clientReceipts : ClientReceipts := by
 theorem rejectedOpenEvidence : RejectedOpenEvidence := by
   intro H s cfg events x hx rej
   obtain ⟨p, ret, req, hv, arrived⟩ := certain_record s cfg events x hx (by simp [rej]) (by simp [rej])
-  have outcome : p.outcome = .rejected := by
-    rw [rej] at hv
-    unfold verdictOf at hv
-    split at hv <;> simp_all
+  have outcome := verdictOf_rejected (hv.trans rej)
   refine ⟨rejectedOnlyForOpen H s cfg events x hx rej, p, arrived, ret, outcome, ?_⟩
   intro app inputs hp hinj
   obtain ⟨pre, r, b, post, rfl, he⟩ := response_step inputs hp
@@ -250,93 +284,179 @@ theorem transcriptCommitment : TranscriptCommitment := by
   exact diff ((scan_sound hx).1.unique (scan_sound hy).1 inj eq)
 
 theorem executionOutcomes : ExecutionOutcomes := by
-  intro H app inputs x hx
-  obtain ⟨y, _, verify⟩ := transcriptComplete H app inputs (List.ne_nil_of_mem hx)
-  obtain ⟨_, _, _, _, shape⟩ := (scan_sound verify).2 x hx
-  unfold admittedBody at shape
-  split at shape <;> simp_all [Returned, Executed, verdictOf]
+  intro H app inputs entry logged
+  obtain ⟨last, _, verified⟩ := transcriptComplete H app inputs (List.ne_nil_of_mem logged)
+  obtain ⟨_, _, _, _, shape⟩ := (scan_sound verified).2 entry logged
+  cases outcome : entry.response.outcome with
+  | ok => exact Or.inl ⟨Or.inl outcome, by simp [Executed, outcome], by simp [verdictOf, outcome]⟩
+  | declined =>
+    refine Or.inr (Or.inl ⟨rfl, ?_, ?_, ?_⟩)
+    · simp [Executed, outcome]
+    · simp [Returned, outcome]
+    · simp [verdictOf, outcome]
+  | rejected =>
+    cases entry.request.op <;> simp [admittedBody, outcome] at shape
+  | ended =>
+    have codes : entry.response.code = some .ownerFailure ∨
+        entry.response.code = some .resultTooLarge := by
+      unfold admittedBody at shape
+      rw [outcome] at shape
+      split at shape
+      next opening => contradiction
+      next ping => contradiction
+      next close => contradiction
+      next successfulCall => contradiction
+      next unknownOperation => contradiction
+      next invalidBody => contradiction
+      next conflict => contradiction
+      next failureCode empty => exact Or.inl failureCode
+      next failureCode detail => exact Or.inl failureCode
+      next oversizedCode jsonLimit => exact Or.inr oversizedCode
+      next oversizedCode frameLimit => exact Or.inr oversizedCode
+      next invalid => contradiction
+    rcases codes with failure | oversized
+    · refine Or.inr (Or.inr ⟨rfl, failure, ?_, ?_, ?_⟩)
+      · simp [Executed, outcome]
+      · simp [Returned, outcome, failure]
+      · simp [verdictOf, outcome, failure]
+    · exact Or.inl ⟨Or.inr ⟨outcome, oversized⟩, by simp [Executed, outcome],
+        by simp [verdictOf, outcome, oversized]⟩
 
 theorem namelessReplaySafe : NamelessReplaySafe := by
-  intro H c n
-  cases h : c.pending with
-  | none => simp [clientStep, h]
-  | some r =>
-    cases n with
-    | mk code session kept =>
-      cases code <;> cases kept <;> cases ha : r.ack <;>
-        simp [clientStep, h, ha]
+  refine ⟨?_, fun _ _ lossy => discard_notices lossy⟩
+  intro H client notice
+  cases pending : client.pending with
+  | none => simp [clientStep, pending]
+  | some request =>
+    have recognized : notice.code ≠ .other ↔ notice.code = .shutdown ∨ notice.code = .badFrame := by
+      cases notice.code with
+      | shutdown | badFrame | other => simp
+    have bound : notice.kept.isSome ∧ notice.kept = request.ack ↔
+        ∃ identity, request.ack = some identity ∧ notice.kept = some identity := by
+      constructor
+      · rintro ⟨present, same⟩
+        obtain ⟨identity, kept⟩ := Option.isSome_iff_exists.mp present
+        exact ⟨identity, same.symm.trans kept, kept⟩
+      · rintro ⟨identity, ack, kept⟩
+        exact ⟨Option.isSome_iff_exists.mpr ⟨identity, kept⟩, kept.trans ack.symm⟩
+    simp only [clientStep, pending, recognized, bound]
 
 theorem retryIdentical : RetryIdentical := by
-  intro H c
-  constructor
-  · intro op body hp
-    simp only [clientStep, hp]
-    repeat' split
-    all_goals simp [hp]
-  · rfl
+  refine ⟨?_, ?_, fun _ _ _ pending => unanswered_run pending⟩
+  · intro H client
+    refine ⟨?_, rfl⟩
+    intro operation body idle
+    cases ended : client.ended with
+    | true => simp [clientStep, idle, ended]
+    | false =>
+      cases operation with
+      | openSession =>
+        cases opened : client.opened with
+        | true => simp [clientStep, idle, ended, opened]
+        | false => simp [clientStep, idle, ended, opened]
+      | close | ping | call _ =>
+        cases opened : client.opened with
+        | true => simp [clientStep, idle, ended, opened]
+        | false => simp [clientStep, idle, ended, opened]
+  · intro H session cfg events
+    exact send_bound_run (H := H) (c := { session, binding := cfg }) (by simp [SendBound]) events
 
 open Lockstep
 
 theorem lockstepOpenReadOnly : LockstepOpenReadOnly := by
-  intro w reader
-  simp [observe]
+  constructor
+  · intro world reader
+    simp [observe]
+  · intro tick state limit before more
+    obtain ⟨allocated, _⟩ := reachable tick state limit before
+    have protectedReader := reader_run allocated more
+    refine ⟨rfl, protectedReader.excluded, ?_⟩
+    intro request result
+    simp [execute]
 
 theorem lockstepTermMonotonic : LockstepTermMonotonic := by
-  refine ⟨?_, later_run⟩
-  intro w o t
-  unfold take
-  split
-  · rename_i h
-    rw [h.2.2.1]
-  · rfl
+  constructor
+  · intro world opening term
+    unfold take
+    split
+    next guards =>
+      obtain ⟨_, _, current, _⟩ := guards
+      rw [current]
+    next refused => rfl
+  · intro world events
+    obtain ⟨epoch, within⟩ := later_run world events
+    refine ⟨epoch, ?_⟩
+    intro sameEpoch
+    obtain ⟨_, term, holder⟩ := within sameEpoch
+    exact ⟨term, holder⟩
 
 theorem lockstepTermReuse : LockstepTermReuse := by
-  unfold LockstepTermReuse
-  decide
+  refine ⟨?_, rfl, rfl, rfl, rfl, rfl, Nat.lt_succ_self _, rfl⟩
+  -- The sole history-retaining restart immediately follows the save.
+  exact ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩
 
 theorem lockstepStepGuard : LockstepStepGuard := by
-  intro w o r result
-  unfold execute
-  split
-  · rename_i h
-    rw [h.2.2.2.2.1]
-  · rfl
+  constructor
+  · intro world opening request result
+    unfold execute
+    split
+    next guards =>
+      obtain ⟨_, _, _, _, nextTick, _⟩ := guards
+      rw [nextTick]
+    next refused => rfl
+  · intro tick state limit before world
+    obtain ⟨_, floor⟩ := reachable tick state limit before
+    refine ⟨?_, floor.starts, ?_⟩
+    · intro more later sameEpoch
+      obtain ⟨monotone, _, _⟩ := (later_run world more).within sameEpoch
+      exact monotone
+    · intro opening request result forbidden
+      rcases forbidden with reader | notHolder
+      · simp [execute, reader]
+      · simp [execute, notHolder]
 
 theorem lockstepJudgeTruthful : LockstepJudgeTruthful := by
-  intro tick state limit events w p hp o t z ht target id
-  have good : Valid w := valid_run tick state limit events
-  unfold take at ht
-  split at ht
-  · cases ht
+  intro tick state limit events safe world saved archived opening term taken takeover target identity
+  have valid : Valid world := valid_run tick state limit events safe
+  unfold take at takeover
+  split at takeover
+  next accepted =>
+    cases takeover
     simp only [judge]
     split
-    · rename_i h
-      obtain ⟨i, rfl⟩ := Option.isSome_iff_exists.mp h.2.1
-      refine ⟨fun _ => ⟨i, rfl, h.2.2, h.1, ?_⟩, by simp, by simp, ?_⟩
-      · rw [← h.1]
-        exact good.current.2 i h.2.2
-      · intro same
-        have := congrArg Known.tick same
+    next ran =>
+      obtain ⟨atTarget, present, named⟩ := ran
+      obtain ⟨request, rfl⟩ := Option.isSome_iff_exists.mp present
+      obtain ⟨_, origin⟩ := valid.current
+      refine ⟨fun _ => ⟨request, rfl, named, atTarget, ?_⟩, nofun, fun _ _ _ => rfl, ?_⟩
+      · rw [← atTarget]
+        exact origin request named
+      · intro sameClock nextTick
+        have sameTick := congrArg Known.tick sameClock
         omega
-    · split
-      · rename_i h
-        obtain ⟨a, b, c, d, e⟩ := h
-        have line := good.line p hp d.symm
-        simp only [snapshot, a, Nat.add_left_cancel_iff] at line
-        refine ⟨by simp, (fun _ => ⟨?_, e, line⟩), by omega, by simp⟩
-        exact Known.mk.injEq _ _ _ _ _ _ _ _ |>.mpr ⟨a, b, c, d⟩
-      · rename_i hn hm
-        refine ⟨by simp, by simp, ?_, ?_⟩
-        · exact fun a b c => absurd ⟨a, b, c⟩ hn
-        · intro same tickEq
-          exact absurd (by simp [same, tickEq]) hm
-  · contradiction
+    next noMatch =>
+      split
+      next unchanged =>
+        obtain ⟨sameTick, sameState, sameRequest, sameHistory, nextTick⟩ := unchanged
+        have aligned := valid.line saved archived sameHistory.symm
+        simp only [snapshot, sameTick, Nat.add_left_cancel_iff] at aligned
+        have sameClock : world.clock = saved.known := by
+          exact Known.ext sameTick sameState sameRequest sameHistory
+        refine ⟨nofun, fun _ => ⟨sameClock, nextTick, aligned⟩, ?_, fun _ _ => rfl⟩
+        exact fun atTarget present named => absurd ⟨atTarget, present, named⟩ noMatch
+      next changed =>
+        refine ⟨nofun, nofun, ?_, ?_⟩
+        · exact fun atTarget present named => absurd ⟨atTarget, present, named⟩ noMatch
+        · intro sameClock nextTick
+          exact absurd (by simp [sameClock, nextTick]) changed
+  next refused => contradiction
 
 open Rounds
 
 theorem roundsDeterministicOrder : RoundsDeterministicOrder := by
   intro r es b hb
-  have sub := (applied_sub b.1).trans (batch_facts _ _ b hb).2.1
+  obtain ⟨_, activeRoster, _⟩ := batch_facts _ _ b hb
+  have sub := (applied_sub b.1).trans activeRoster
   rw [inputs_agents]
   refine ⟨sub, r.distinct.sublist sub, inputs_exact _, ?_⟩
   intro t ha hs
@@ -344,9 +464,10 @@ theorem roundsDeterministicOrder : RoundsDeterministicOrder := by
 
 theorem roundsRecordAgreement : RoundsRecordAgreement := by
   intro r es b hb recd
-  have nd := r.distinct.sublist (batch_facts _ _ b hb).2.1
-  obtain ⟨a, d, p⟩ := partition _ nd
-  refine ⟨rfl, rfl, rfl, a, d, p, ?_, ?_⟩
+  obtain ⟨_, activeRoster, _⟩ := batch_facts _ _ b hb
+  have nd := r.distinct.sublist activeRoster
+  obtain ⟨appliedOnce, missingOnce, coverage⟩ := partition _ nd
+  refine ⟨rfl, rfl, rfl, appliedOnce, missingOnce, coverage, ?_, ?_⟩
   · intro m fits
     simp [result, recd, record, inputs_agents]
   · intro c hc m n fm fn x y hx hy eq
@@ -355,53 +476,71 @@ theorem roundsRecordAgreement : RoundsRecordAgreement := by
     rw [same]
 
 theorem roundsExclusionPermanent : RoundsExclusionPermanent := by
-  intro s f hr m hm events
-  simp only [Rounds.transition, hr, ↓reduceIte]
-  have absent : m ∉ (finish s f).active := by
-    have empty := (List.mem_filter.mp hm).2
-    intro mem
-    have full := (List.mem_filter.mp mem).2
-    cases h : s.slots m <;> simp_all
-  have later : m ∉ (after (finish s f) events).active :=
-    fun h => absent ((after_sub _ events).subset h)
-  refine ⟨later, ?_, ?_, ?_⟩
-  · have occ := occupied_after (s := finish s f) (by simp [Occupied, finish]) events
-    cases h : (after (finish s f) events).slots m with
+  intro state failure permitted agent missingMember events
+  simp only [Rounds.transition, permitted, ↓reduceIte]
+  have excluded : agent ∉ (finish state failure).active := by
+    obtain ⟨_, empty⟩ := List.mem_filter.mp missingMember
+    intro appliedMember
+    obtain ⟨_, occupied⟩ := List.mem_filter.mp appliedMember
+    cases slot : state.slots agent with
+    | none => simp [slot] at occupied
+    | some request => simp [slot] at empty
+  have absent : agent ∉ (after (finish state failure) events).active :=
+    fun member => excluded ((after_sub _ events).subset member)
+  refine ⟨absent, ?_, ?_, ?_⟩
+  · have occupied := occupied_after (s := finish state failure) (by simp [Occupied, finish]) events
+    cases slot : (after (finish state failure) events).slots agent with
     | none => rfl
-    | some id => exact absurd (occ _ _ h) later
-  · intro q hq
-    simp [reserve, hq, later]
-  · intro b hb
+    | some request => exact absurd (occupied agent request slot) absent
+  · intro submission sameAgent
+    simp [reserve, sameAgent, absent]
+  · intro batch member
+    obtain ⟨_, activeRoster, _⟩ := batch_facts _ _ batch member
     rw [record, inputs_agents]
-    exact fun h => absent (((applied_sub _).trans (batch_facts _ _ b hb).2.1).subset h)
+    intro appliedMember
+    exact excluded (activeRoster.subset ((applied_sub _).subset appliedMember))
 
 theorem roundsFailureFinal : RoundsFailureFinal := by
-  intro s hr events
-  simp only [Rounds.transition, hr, ↓reduceIte]
-  obtain ⟨⟨f, a, w, slots⟩, eq, empty⟩ :=
-    stopped_after (s := finish s true) (by simp [Stopped, finish]) events
-  exact ⟨f, eq, a, w, slots, empty⟩
+  intro state permitted events
+  simp only [Rounds.transition, permitted, ↓reduceIte]
+  obtain ⟨⟨failed, noArrivals, noWaiters, slots⟩, closed, empty⟩ :=
+    stopped_after (s := finish state true) (by simp [Stopped, finish]) events
+  exact ⟨failed, closed, noArrivals, noWaiters, slots, empty⟩
 
 theorem roundsBarrier : RoundsBarrier := by
-  intro s
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro q e f a b k h
-    simp [reserve, e, f, a, b, k, h, ready]
-  · simp [ready, and_assoc]
-  · intro f
-    simp [batches]
-  · intro f h
-    simp [Rounds.transition, h]
+  constructor
+  · intro state
+    refine ⟨?_, ready_iff state, ?_, ?_, ?_⟩
+    · intro submission onTime live eligible compatiblePair nextRound vacant
+      simp [reserve, onTime, live, eligible, compatiblePair, nextRound, vacant, ready]
+    · intro failure
+      simp [batches]
+    · intro failure blocked
+      simp [Rounds.transition, blocked]
+    · intro failure permitted
+      simp [Rounds.transition, permitted, finish]
+  · intro roster events state
+    have initialBarrier : Barrier (start roster) :=
+      ⟨fun _ => nofun, fun _ => nofun⟩
+    have current := barrier_after initialBarrier events
+    refine ⟨current.paired, current.reserved, ?_⟩
+    intro batch failure member
+    obtain ⟨_, _, permitted⟩ := batch_facts _ _ (batch, failure) member
+    exact (ready_iff batch).mp permitted
 
 theorem lockstepFence : LockstepFence := by
-  intro w o t z ht old different events abandoned r result
-  have off : z.holder ≠ some old.nonce := by
-    unfold take at ht
-    split at ht
-    · cases ht
-      exact fun he => different (Option.some.inj he.symm)
-    · contradiction
-  simp [execute, fenced z old.nonce events off abandoned]
+  constructor
+  · intro world saved archived keepHistory keepTerm
+    simp [restore, archived]
+  · intro world opening term taken takeover old different events abandoned request result
+    have displaced : taken.holder ≠ some old.nonce := by
+      unfold take at takeover
+      split at takeover
+      next accepted =>
+        cases takeover
+        exact fun same => different (Option.some.inj same.symm)
+      next refused => contradiction
+    simp [execute, fenced taken old.nonce events displaced abandoned]
 
 theorem roundsReachable : RoundsReachable := by
   intro r m member k

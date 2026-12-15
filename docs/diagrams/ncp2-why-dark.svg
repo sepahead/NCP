@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="1093" viewBox="0 0 1600 1093" role="img" aria-labelledby="ncp2-why-title ncp2-why-desc">
 <title id="ncp2-why-title">Why NCP 2 exists: built-in guarantees and fast calls</title>
-<desc id="ncp2-why-desc">A table compares NCP 2 with gRPC, ZeroMQ, Zenoh, and HTTP/1.1. NCP 2 builds in four guarantees that the others do not. Its small call is the fastest in Rust and as fast as the fastest other tool in Python. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
+<desc id="ncp2-why-desc">A table compares NCP 2 with gRPC, ZeroMQ, Zenoh, and HTTP/1.1. NCP 2 builds in four guarantees that the others do not. Its small call is the fastest of the five in both Rust and Python. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
 <pattern id="ncp2-why-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#D8AA45" stroke-width="3"/></pattern>
@@ -68,35 +68,35 @@
 <text x="512" y="421" class="s" font-size="25" fill="#6FC1BD" font-weight="700">Built in</text>
 <text x="762" y="421" class="s" font-size="25" fill="#6FC1BD" font-weight="700">Built in</text>
 <text x="1012" y="421" class="s" font-size="25" fill="#6FC1BD" font-weight="700">Built in</text>
-<text x="1262" y="421" class="s" font-size="25" fill="#ECE5D5" font-weight="600">9.9 µs · 52.4 µs</text>
+<text x="1262" y="421" class="s" font-size="25" fill="#ECE5D5" font-weight="600">9.7 µs · 34.5 µs</text>
 <text x="66" y="491" class="s" font-size="25" fill="#ECE5D5" font-weight="600">gRPC</text>
 <text x="262" y="491" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="512" y="491" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="762" y="491" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="1012" y="491" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
-<text x="1262" y="491" class="s" font-size="25" fill="#ECE5D5" font-weight="600">34.7 µs · 112.1 µs</text>
+<text x="1262" y="491" class="s" font-size="25" fill="#ECE5D5" font-weight="600">35.1 µs · 113.9 µs</text>
 <text x="66" y="561" class="s" font-size="25" fill="#ECE5D5" font-weight="600">ZeroMQ</text>
 <text x="262" y="561" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="512" y="561" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="762" y="561" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="1012" y="561" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
-<text x="1262" y="561" class="s" font-size="25" fill="#ECE5D5" font-weight="600">not measured · 52.9 µs</text>
+<text x="1262" y="561" class="s" font-size="25" fill="#ECE5D5" font-weight="600">not measured · 56.4 µs</text>
 <text x="66" y="631" class="s" font-size="25" fill="#ECE5D5" font-weight="600">Zenoh</text>
 <text x="262" y="631" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="512" y="631" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="762" y="631" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="1012" y="631" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
-<text x="1262" y="631" class="s" font-size="25" fill="#ECE5D5" font-weight="600">56.7 µs · 62.8 µs</text>
+<text x="1262" y="631" class="s" font-size="25" fill="#ECE5D5" font-weight="600">57.4 µs · 62.9 µs</text>
 <text x="66" y="701" class="s" font-size="25" fill="#ECE5D5" font-weight="600">HTTP/1.1</text>
 <text x="262" y="701" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="512" y="701" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="762" y="701" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
 <text x="1012" y="701" class="s" font-size="25" fill="#AAB7BE" font-weight="600">Not built in</text>
-<text x="1262" y="701" class="s" font-size="25" fill="#ECE5D5" font-weight="600">not measured · 75.2 µs</text>
+<text x="1262" y="701" class="s" font-size="25" fill="#ECE5D5" font-weight="600">not measured · 76.8 µs</text>
 <text x="84" y="796" class="s" font-size="24" fill="#AAB7BE" font-weight="600">HOW TO READ IT</text>
-<text x="84" y="834" class="r" font-size="25" fill="#ECE5D5">Medians of comparison protocol 5 on one laptop, 19 November 2026, with no spikes: NCP 2 over a pipe, gRPC over a Unix</text>
+<text x="84" y="834" class="r" font-size="25" fill="#ECE5D5">Medians of comparison protocol 6 on one laptop, 15 December 2026, with no spikes: NCP 2 over a pipe, gRPC over a Unix</text>
 <text x="84" y="867" class="r" font-size="25" fill="#ECE5D5">socket, ZeroMQ over ipc, Zenoh and HTTP/1.1 over TCP. With the same SHA-256 check added to every system, NCP 2 was the</text>
-<text x="84" y="900" class="r" font-size="25" fill="#ECE5D5">fastest at every size in Rust, and in Python at 0 and 1788 spikes and at 1 MiB.</text>
+<text x="84" y="900" class="r" font-size="25" fill="#ECE5D5">fastest at every size in Rust and in Python (pipe for 0 to 1788 spikes, Unix socket for 1 MiB).</text>
 <text x="84" y="933" class="r" font-size="25" fill="#ECE5D5">The others have what NCP 2 lacks: gRPC has typed interfaces with code generation, streaming calls, and deadlines. gRPC,</text>
 <text x="84" y="966" class="r" font-size="25" fill="#ECE5D5">ZeroMQ, and Zenoh authenticate peers without a shared key. The comparison document lists each difference with its source.</text>
 <text x="84" y="999" class="r" font-size="25" fill="#ECE5D5">MUSIC, with which NEST exchanges spikes with other simulators, needs all of them in one MPI job. In this NEST build, it</text>

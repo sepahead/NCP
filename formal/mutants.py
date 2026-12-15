@@ -78,8 +78,8 @@ MUTANTS = (
      "        { c with sends := c.sends + 1 }\n      else { c with pending := none, ended := false,",
      "UnknownIsLast"),
     ("rejected_call_not_run", "ClientModel",
-     "            { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .unknown, some p)] }",
-     "            { c with pending := none, ended := true, verdicts := c.verdicts ++ [(r, .notRun, some p)] }",
+     "            { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .unknown, some p⟩] }",
+     "            { c with pending := none, ended := true, verdicts := c.verdicts ++ [⟨r, .notRun, some p⟩] }",
      "ClientTruthfulAcrossRestarts"),
     ("stopped_opens", "Model",
      "if o.stopped then (o, reject H r .refused)",
@@ -102,16 +102,16 @@ MUTANTS = (
      "if c.ended then c",
      "ClientGuards"),
     ("ignores_request_id", "ClientModel",
-     "p.seq = r.seq ∧ p.request = H (.req r)",
-     "p.seq = r.seq",
+     "p.seq = r.seq ∧ p.request = H (.req r) then",
+     "p.seq = r.seq then",
      "ClientGuards"),
     ("malformed_open_ok", "ClientModel",
      "| .opened _ _ => true",
      "| .opened _ _ | .empty => true",
      "ClientReplies"),
     ("changes_client_body", "ClientModel",
-     "[(r, .ran, some p)]",
-     "[(r, .ran, some { p with body := .empty })]",
+     "[⟨r, .ran, some p⟩]",
+     "[⟨r, .ran, some { p with body := .empty }⟩]",
      "ClientReceipts"),
     ("decline_keeps_old_ack", "ClientModel",
      "| .declined => { c with pending := none, seq := r.seq, ack := some (H (.resp p)),",
@@ -191,9 +191,17 @@ MUTANTS = (
      "",
      "LockstepJudgeTruthful"),
     ("restore_reuses_history", "Lockstep",
-     "keepHistory && p.count == w.starts.length",
-     "keepHistory",
+     "p.count = w.starts.length",
+     "p.count ≤ w.starts.length",
      "LockstepJudgeTruthful"),
+    ("restore_keeps_holder", "Lockstep",
+     "live := [], holder := none,",
+     "live := [], holder := w.holder,",
+     "LockstepFence"),
+    ("reader_takes_holder", "Lockstep",
+     "o.reader = false ∧ term = w.term",
+     "term = w.term",
+     "LockstepOpenReadOnly"),
     ("take_ignores_term", "Lockstep",
      "term = w.term ∧ room",
      "(let _ := term; True) ∧ room",
@@ -217,6 +225,14 @@ MUTANTS = (
     ("rounds_skip_barrier", "Rounds",
      "s.waiting.isEmpty &&",
      "true &&",
+     "RoundsBarrier"),
+    ("rounds_keep_expired", "Rounds",
+     "failed := failure, bound := s.bound",
+     "failed := failure, bound := s.bound, expired := s.expired",
+     "RoundsBarrier"),
+    ("rounds_rebind_session", "Rounds",
+     "q.agent ∈ s.active ∧ compatible s q ∧",
+     "q.agent ∈ s.active ∧",
      "RoundsBarrier"),
     ("rounds_drop_ids", "Rounds",
      "(inputs s).map Prod.snd, missing s",
@@ -264,13 +280,17 @@ LABELS = {
     "retry_off_by_one": "retry off by one",
     "open_takes_holder": "open takes holder",
     "judge_ignores_history": "judge skips history",
-    "restore_reuses_history": "restore reuses history",
+    "restore_reuses_history": "permit stale history",
+    "restore_keeps_holder": "restore keeps holder",
+    "reader_takes_holder": "reader takes holder",
     "take_ignores_term": "take skips term",
     "step_ignores_holder": "step skips holder",
     "rounds_ignore_exclusion": "excluded member enters",
     "rounds_arrival_order": "arrival order",
     "rounds_after_failure": "reserve after failure",
     "rounds_skip_barrier": "skips reservations",
+    "rounds_keep_expired": "expiry survives close",
+    "rounds_rebind_session": "reuse bound session",
     "rounds_drop_ids": "drops identities",
 }
 TABLE_BEGIN = "<!-- mutant-table:begin -->"
@@ -286,6 +306,7 @@ EXTRA_TARGETS = {
     "close_continues": {"ClientReplies"},
     "failure_as_ran": {"ClientReplies", "ExecutionOutcomes"},
     "stopped_opens": {"NothingAfterStop"},
+    "rounds_keep_expired": {"RoundsReachable"},
 }
 STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
@@ -379,7 +400,7 @@ def experiment(temporary: str, claims: list[str], mutant: tuple[str, ...]) -> li
         print(f"mutant {name:28} anchor not found exactly once", file=sys.stderr)
         return None
     work = Path(temporary) / name
-    shutil.copytree(FORMAL, work, ignore=shutil.ignore_patterns("mutants.py", "__pycache__"))
+    shutil.copytree(FORMAL, work, ignore=shutil.ignore_patterns("mutants.py", "__pycache__", "ncp2-mutants-*"))
     (work / "NCP2" / f"{module}.lean").write_text(model.replace(old, new, 1), encoding="utf-8")
     compiled = run(["lake", "build", "--wfail", f"NCP2.{module}"], work)
     if compiled.returncode != 0:
@@ -438,7 +459,7 @@ def main() -> int:
     claims = CLAIM.findall((FORMAL / "Statements.lean").read_text(encoding="utf-8"))
     lost_by_mutant: dict[str, list[str]] = {}
     failures = 0
-    with tempfile.TemporaryDirectory(prefix="ncp2-mutants-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ncp2-mutants-", dir=FORMAL) as temporary:
         # Distinct directories isolate the Lake builds. Report results in declaration order.
         with ThreadPoolExecutor(max_workers=4) as pool:
             jobs = [pool.submit(experiment, temporary, claims, mutant) for mutant in MUTANTS]

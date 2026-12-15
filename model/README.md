@@ -1,13 +1,15 @@
 # Model checks of NCP 2
 
-Three programs check the reference SDKs against the exchange rules of [section 7](../spec/NCP-2.md) and the [lockstep profile](../spec/NCP-2-LOCKSTEP.md).
-They complement the Lean proofs in [`../formal`](../formal/README.md). The proofs cover a model of the rules for all inputs. These programs cover the real code for many inputs.
+Five programs check the reference SDKs against the exchange rules of [section 7](../spec/NCP-2.md), the [lockstep profile](../spec/NCP-2-LOCKSTEP.md), and the [rounds profile](../spec/NCP-2-ROUNDS.md).
+They complement the 48 Lean 4 proofs in [`../formal`](../formal/README.md). The proofs cover a model of the rules for all inputs. These programs cover the real code for bounded exhaustive fault spaces and random differential traces.
 
 | Program | What it checks | Against |
 | --- | --- | --- |
-| [`simulate.py`](simulate.py) | The Python client and owner together, in every reachable state of bounded runs with faults | The eight properties of section 7.7, and progress without faults |
-| [`lockstep.py`](lockstep.py) | The Python owner with the lockstep profile and a stepping client, in every reachable state of bounded runs with faults | Seven safety properties, a stable holder, and progress without faults |
-| [`conformance.py`](conformance.py) | The Python and Rust owners, on random traces | The Lean model of the owner, compiled into an oracle |
+| [`simulate.py`](simulate.py) | The Python client and owner together, in every reachable state of bounded runs with faults (5,150,954 states, 13/13 mutants) | The eight properties of section 7.7, and progress without faults |
+| [`lockstep.py`](lockstep.py) | The Python owner with the lockstep profile and a stepping client, in every reachable state of bounded runs with faults (565,424 worlds in gate / 13.6M outside, 17/17 mutants) | Seven safety properties, a stable holder, and progress without faults |
+| [`rounds.py`](rounds.py) | The Python owner with the rounds profile across multi-agent submissions, deadlines, exclusions, and failures (1,862 worlds, 3,603 transitions, 12/12 mutants) | Nine properties (R1–R9): roster order, record agreement, permanent exclusion, failure finality, barrier, and progress |
+| [`../rust/examples/rust_model_check.rs`](../rust/examples/rust_model_check.rs) | The compiled Rust `owner::step`, `client::{request, receive, time_out, closed}`, `Lockstep`, and `Rounds` across adversarial fault worlds (5,507 worlds at `f <= 2`; 36,352 worlds / 137,406 transitions at `f <= 3`, 3/3 mutants) | Section 7.7 core safety, lockstep fencing/verdicts, and rounds agreement directly on compiled Rust SDK code |
+| [`conformance.py`](conformance.py) & [`../formal/test_oracle.py`](../formal/test_oracle.py) | The Python and Rust owners on 20,000 random traces (10/10 defects caught), plus focused Python & Rust client and transcript checks (24 notices, retries, declines, transcripts) | The compiled Lean 4 model oracle (`ncp2-oracle`) |
 
 ## simulate.py: an exhaustive check of the client and owner
 
@@ -101,19 +103,29 @@ An external owner program speaks a command protocol on its standard input and ou
 
 `--self-test` runs the Python owner with ten known defects, one at a time, and the traces must detect each.
 
+## rounds.py and rust_model_check.rs
+
+[`rounds.py`](rounds.py) exhaustively explores the real Python `Rounds` implementation across bounded multi-agent worlds with concurrent reservations, additions, deadlines, exclusions, and application failures (1,862 reachable worlds, 3,603 transitions, properties R1–R9, `--self-test` catches 12/12 injected defects).
+
+[`../rust/examples/rust_model_check.rs`](../rust/examples/rust_model_check.rs) drives the compiled Rust SDK (`owner::step`, `client::{request, receive, time_out, closed}`, `Lockstep`, and `Rounds`) directly over 4 adversarial scripts with loss, duplication, delayed replay, stops, and restarts: 5,507 reachable worlds at `--faults 2` (0.17 s), 36,352 reachable worlds / 137,406 transitions at `--faults 3` (0.59 s), and `--self-test` catches 3/3 injected defects.
+
 ## Commands
 
 From the repository root:
 
 ```text
-python3 model/simulate.py --faults 2                 # the exhaustive check
-python3 model/simulate.py --faults 2 --self-test     # its mutation test
-python3 model/lockstep.py --faults 1                 # the lockstep profile
-python3 model/lockstep.py --faults 1 --self-test     # its mutation test
-python3 model/lockstep.py --faults 2 --max-worlds 20000000   # outside the gate: two faults
+python3 model/simulate.py --faults 2                 # the exhaustive Python core check
+python3 model/simulate.py --faults 2 --self-test     # its mutation test (13/13)
+python3 model/lockstep.py --faults 1                 # the Python lockstep profile check
+python3 model/lockstep.py --faults 1 --self-test     # its mutation test (17/17)
+python3 model/rounds.py                              # the Python rounds profile check
+python3 model/rounds.py --self-test                  # its mutation test (12/12)
+cargo run --manifest-path rust/Cargo.toml --release --example rust_model_check -- 3
+cargo run --manifest-path rust/Cargo.toml --release --example rust_model_check -- --self-test
 python3 model/conformance.py --traces 20000 --oracle formal/.lake/build/bin/ncp2-oracle \
     --owner rust/target/release/examples/model_owner
 python3 model/conformance.py --traces 20000 --self-test --oracle formal/.lake/build/bin/ncp2-oracle
+python3 -I formal/test_oracle.py
 ```
 
-[`../scripts/check_ncp2.sh`](../scripts/check_ncp2.sh) runs the six gate commands.
+[`../scripts/check_ncp2.sh`](../scripts/check_ncp2.sh) runs these gate commands automatically.

@@ -68,11 +68,10 @@ def execute (w : World) (o : Opening) (r : Step) (result : Option Id) : Option W
   else none
 
 /-- Rule 5.7 permits resetting the term independently of retaining the history.
-The start log, archive and fresh name counters survive as ghost state. -/
+The caller chooses history retention. Only the proof checks the start count. -/
 def restore (w : World) (p : Snapshot) (keepHistory keepTerm : Bool) : World :=
   if p ∈ w.saved then
-    let reuse := keepHistory && p.count == w.starts.length
-    { w with clock := { p.known with history := if reuse then p.known.history else w.fresh },
+    { w with clock := { p.known with history := if keepHistory then p.known.history else w.fresh },
              term := if keepTerm then p.term else 0, live := [], holder := none,
              epoch := w.epoch + 1, fresh := w.fresh + 1 }
   else w
@@ -93,6 +92,16 @@ def transition (w : World) : Event → World
 
 def run (w : World) (events : List Event) : World := events.foldl transition w
 
+/-- Rule 5.7 is an obligation on the operator. Every request to retain history
+must refer to an observation with no subsequent starts, even across restarts. -/
+def SafeRestart (w : World) : Event → Prop
+  | .restart p true _ => p.count = w.starts.length
+  | _ => True
+
+def SafeRestarts (w : World) : List Event → Prop
+  | [] => True
+  | event :: rest => SafeRestart w event ∧ SafeRestarts (transition w event) rest
+
 /-- Rust judge compares Known, which omits term. Recovery must use a later successful take. -/
 def judge (known : Known) (tick : Nat) (identity : Option Id) (taken : Known) : Verdict :=
   if taken.tick = tick ∧ identity.isSome ∧ taken.request = identity then .ran
@@ -101,8 +110,13 @@ def judge (known : Known) (tick : Nat) (identity : Option Id) (taken : Known) : 
   else .unknown
 
 /-- A concrete trace permitted by rule 5.7. No step intervenes. -/
+def reusePrefix : List Event := [.openSession false, .takeover ⟨0, false⟩ 0, .save]
+
+def reuseSuffix (saved : World) : List Event :=
+  [.restart (snapshot saved) true false, .openSession false, .takeover ⟨1, false⟩ 0]
+
 def reuseTrace : World × World :=
-  let a := run (initial 0 none none) [.openSession false, .takeover ⟨0, false⟩ 0, .save]
-  (a, run a [.restart (snapshot a) true false, .openSession false, .takeover ⟨1, false⟩ 0])
+  let saved := run (initial 0 none none) reusePrefix
+  (saved, run saved (reuseSuffix saved))
 
 end NCP2.Lockstep

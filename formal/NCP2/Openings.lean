@@ -21,26 +21,17 @@ theorem step_head {o : Owner} (hinv : Inv H o) (hempty : o.log = []) (r : Reques
     rcases hinv with ⟨hs, _, _⟩ | ⟨s, y, _, hc, _⟩
     · exact hs
     · exact absurd hempty hc.ne_nil
-  unfold step at hx
-  split at hx
-  · simp [hempty] at hx
-  rw [hnone] at hx
-  simp only at hx
-  unfold openStep at hx
-  split at hx
-  · split at hx
-    · split at hx
-      · simp [hempty] at hx
-      · split at hx
-        · split at hx
-          · simp [hempty] at hx
-          · simp only [List.head?_cons, Option.some.injEq] at hx
-            subst hx
-            rename_i hop _ _ bd _ _
-            exact ⟨rfl, hop, bd, rfl⟩
-        all_goals simp [hempty] at hx
-    · simp [hempty] at hx
-  · simp [hempty] at hx
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected | expired | replay | shutdown => simp [hempty] at hx
+  | admitted _ _ session =>
+    rw [hnone] at session
+    contradiction
+  | opened bound _ _ _ opening =>
+    simp only [List.head?_cons, Option.some.injEq] at hx
+    subst x
+    exact ⟨rfl, opening, bound, rfl⟩
 
 /-- The first exchange of a history either was there before, or is the acceptance of an `open`
 input whose nonce its response carries. -/
@@ -146,10 +137,10 @@ theorem shutdown_across_restarts {app₁ app₂ : App} (in₁ in₂ : List Input
   · rw [e₁] at hz; cases hz
   rcases run_chain (H := H) (app := app₂) in₂ with e₂ | ⟨y₂, hc₂⟩
   · simp [e₂]
-  have hp₁ : 0 < (run H app₁ {} in₁).log.length := by
-    have := hc₁.ne_nil; cases h : (run H app₁ {} in₁).log <;> simp_all
-  have hp₂ : 0 < (run H app₂ {} in₂).log.length := by
-    have := hc₂.ne_nil; cases h : (run H app₂ {} in₂).log <;> simp_all
+  have hp₁ : 0 < (run H app₁ {} in₁).log.length :=
+    List.length_pos_iff.mpr hc₁.ne_nil
+  have hp₂ : 0 < (run H app₂ {} in₂).log.length :=
+    List.length_pos_iff.mpr hc₂.ne_nil
   have h₁ : (run H app₁ {} in₁).log.head? = some ((run H app₁ {} in₁).log[0]'hp₁) := by
     rw [List.head?_eq_getElem?, List.getElem?_eq_getElem hp₁]
   have h₂ : (run H app₂ {} in₂).log.head? = some ((run H app₂ {} in₂).log[0]'hp₂) := by

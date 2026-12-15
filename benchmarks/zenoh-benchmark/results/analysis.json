@@ -1,0 +1,1327 @@
+{
+  "schedule": {
+    "protocol": "PROTOCOL.md",
+    "protocol_sha256": "7a945e54fe4d43e7d5d4fe94861b62072af158299ef6fbd1d5fa5894f95fb235",
+    "commit": "c07127c9e5ca0b1f4c1d83125601e4d5f1496c8e",
+    "worktree_clean": true,
+    "python": "3.15.0",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "blocks": 3
+  },
+  "configs": {
+    "ncp2-tcp-python-python-n0": {
+      "arm": "ncp2-tcp-python-python",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 43.708,
+          "p95_us": 57.458,
+          "p99_us": 70.041,
+          "mean_us": 45.67459633333333
+        },
+        "1": {
+          "median_us": 47.125,
+          "p95_us": 66.0,
+          "p99_us": 90.792,
+          "mean_us": 50.24472733333334
+        },
+        "2": {
+          "median_us": 44.625,
+          "p95_us": 62.083,
+          "p99_us": 76.625,
+          "mean_us": 47.45409466666667
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 44.625,
+      "min_block_median_us": 43.708,
+      "max_block_median_us": 47.125,
+      "p95_us": 62.083,
+      "p99_us": 76.625
+    },
+    "ncp2-tcp-python-python-n127": {
+      "arm": "ncp2-tcp-python-python",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 67.25,
+          "p95_us": 78.209,
+          "p99_us": 92.833,
+          "mean_us": 68.544941
+        },
+        "1": {
+          "median_us": 65.667,
+          "p95_us": 73.292,
+          "p99_us": 83.167,
+          "mean_us": 66.93563166666667
+        },
+        "2": {
+          "median_us": 66.167,
+          "p95_us": 77.25,
+          "p99_us": 87.25,
+          "mean_us": 67.85136966666667
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 66.167,
+      "min_block_median_us": 65.667,
+      "max_block_median_us": 67.25,
+      "p95_us": 77.25,
+      "p99_us": 87.25
+    },
+    "ncp2-tcp-python-python-n1788": {
+      "arm": "ncp2-tcp-python-python",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 80.083,
+          "p95_us": 103.583,
+          "p99_us": 124.916,
+          "mean_us": 84.72351433333334
+        },
+        "1": {
+          "median_us": 84.625,
+          "p95_us": 107.458,
+          "p99_us": 133.083,
+          "mean_us": 87.92200866666667
+        },
+        "2": {
+          "median_us": 78.75,
+          "p95_us": 104.625,
+          "p99_us": 148.292,
+          "mean_us": 81.53203766666667
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 80.083,
+      "min_block_median_us": 78.75,
+      "max_block_median_us": 84.625,
+      "p95_us": 104.625,
+      "p99_us": 133.083
+    },
+    "ncp2-tcp-python-python-n87381": {
+      "arm": "ncp2-tcp-python-python",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 892.791,
+          "p95_us": 930.5,
+          "p99_us": 955.583,
+          "mean_us": 895.9389933333332
+        },
+        "1": {
+          "median_us": 889.084,
+          "p95_us": 940.375,
+          "p99_us": 980.292,
+          "mean_us": 894.3020566666668
+        },
+        "2": {
+          "median_us": 890.583,
+          "p95_us": 923.208,
+          "p99_us": 1048.041,
+          "mean_us": 895.3276033333334
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 890.583,
+      "min_block_median_us": 889.084,
+      "max_block_median_us": 892.791,
+      "p95_us": 930.5,
+      "p99_us": 980.292
+    },
+    "ncp2-tcp-rust-rust-n0": {
+      "arm": "ncp2-tcp-rust-rust",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 25.75,
+          "p95_us": 50.75,
+          "p99_us": 59.125,
+          "mean_us": 27.644449999999996
+        },
+        "1": {
+          "median_us": 26.75,
+          "p95_us": 56.042,
+          "p99_us": 61.583,
+          "mean_us": 28.435752666666698
+        },
+        "2": {
+          "median_us": 27.166,
+          "p95_us": 39.792,
+          "p99_us": 62.166000000000004,
+          "mean_us": 28.458492333333343
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 26.75,
+      "min_block_median_us": 25.75,
+      "max_block_median_us": 27.166,
+      "p95_us": 50.75,
+      "p99_us": 61.583
+    },
+    "ncp2-tcp-rust-rust-n127": {
+      "arm": "ncp2-tcp-rust-rust",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 30.750000000000004,
+          "p95_us": 51.709,
+          "p99_us": 56.083,
+          "mean_us": 32.397221333333356
+        },
+        "1": {
+          "median_us": 30.958,
+          "p95_us": 59.5,
+          "p99_us": 63.41700000000001,
+          "mean_us": 33.00032966666664
+        },
+        "2": {
+          "median_us": 31.0,
+          "p95_us": 37.958,
+          "p99_us": 64.04100000000001,
+          "mean_us": 32.58477266666671
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 30.958,
+      "min_block_median_us": 30.750000000000004,
+      "max_block_median_us": 31.0,
+      "p95_us": 51.709,
+      "p99_us": 63.41700000000001
+    },
+    "ncp2-tcp-rust-rust-n1788": {
+      "arm": "ncp2-tcp-rust-rust",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 51.75,
+          "p95_us": 58.375,
+          "p99_us": 81.667,
+          "mean_us": 51.67139333333324
+        },
+        "1": {
+          "median_us": 51.709,
+          "p95_us": 57.75,
+          "p99_us": 76.166,
+          "mean_us": 51.29982733333348
+        },
+        "2": {
+          "median_us": 51.625,
+          "p95_us": 58.291999999999994,
+          "p99_us": 81.917,
+          "mean_us": 51.36546733333336
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 51.709,
+      "min_block_median_us": 51.625,
+      "max_block_median_us": 51.75,
+      "p95_us": 58.291999999999994,
+      "p99_us": 81.667
+    },
+    "ncp2-tcp-rust-rust-n87381": {
+      "arm": "ncp2-tcp-rust-rust",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 971.9159999999999,
+          "p95_us": 1305.5420000000001,
+          "p99_us": 1495.125,
+          "mean_us": 1013.6884566666674
+        },
+        "1": {
+          "median_us": 962.542,
+          "p95_us": 1058.333,
+          "p99_us": 1100.75,
+          "mean_us": 973.1748566666672
+        },
+        "2": {
+          "median_us": 957.667,
+          "p95_us": 1076.625,
+          "p99_us": 1112.916,
+          "mean_us": 971.67637
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 962.542,
+      "min_block_median_us": 957.667,
+      "max_block_median_us": 971.9159999999999,
+      "p95_us": 1076.625,
+      "p99_us": 1112.916
+    },
+    "ncp2-zenoh-python-python-n0": {
+      "arm": "ncp2-zenoh-python-python",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 137.375,
+          "p95_us": 155.167,
+          "p99_us": 168.167,
+          "mean_us": 138.07031833333335
+        },
+        "1": {
+          "median_us": 137.5,
+          "p95_us": 158.875,
+          "p99_us": 197.25,
+          "mean_us": 139.60967966666666
+        },
+        "2": {
+          "median_us": 144.375,
+          "p95_us": 194.541,
+          "p99_us": 245.25,
+          "mean_us": 149.75204733333334
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 137.5,
+      "min_block_median_us": 137.375,
+      "max_block_median_us": 144.375,
+      "p95_us": 158.875,
+      "p99_us": 197.25
+    },
+    "ncp2-zenoh-python-python-n127": {
+      "arm": "ncp2-zenoh-python-python",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 167.25,
+          "p95_us": 244.041,
+          "p99_us": 308.417,
+          "mean_us": 175.7125333333333
+        },
+        "1": {
+          "median_us": 157.209,
+          "p95_us": 180.625,
+          "p99_us": 204.25,
+          "mean_us": 159.23834266666665
+        },
+        "2": {
+          "median_us": 161.25,
+          "p95_us": 187.125,
+          "p99_us": 232.166,
+          "mean_us": 163.68044633333332
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 161.25,
+      "min_block_median_us": 157.209,
+      "max_block_median_us": 167.25,
+      "p95_us": 187.125,
+      "p99_us": 232.166
+    },
+    "ncp2-zenoh-python-python-n1788": {
+      "arm": "ncp2-zenoh-python-python",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 176.708,
+          "p95_us": 212.125,
+          "p99_us": 264.709,
+          "mean_us": 180.655599
+        },
+        "1": {
+          "median_us": 170.083,
+          "p95_us": 199.25,
+          "p99_us": 243.916,
+          "mean_us": 172.79640066666667
+        },
+        "2": {
+          "median_us": 182.667,
+          "p95_us": 243.209,
+          "p99_us": 300.083,
+          "mean_us": 189.923611
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 176.708,
+      "min_block_median_us": 170.083,
+      "max_block_median_us": 182.667,
+      "p95_us": 212.125,
+      "p99_us": 264.709
+    },
+    "ncp2-zenoh-python-python-n87381": {
+      "arm": "ncp2-zenoh-python-python",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 887.375,
+          "p95_us": 932.916,
+          "p99_us": 1117.25,
+          "mean_us": 895.6762333333334
+        },
+        "1": {
+          "median_us": 886.25,
+          "p95_us": 923.0,
+          "p99_us": 1055.417,
+          "mean_us": 891.87114
+        },
+        "2": {
+          "median_us": 883.375,
+          "p95_us": 908.417,
+          "p99_us": 921.709,
+          "mean_us": 884.40045
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 886.25,
+      "min_block_median_us": 883.375,
+      "max_block_median_us": 887.375,
+      "p95_us": 923.0,
+      "p99_us": 1055.417
+    },
+    "ncp2-zenoh-python-rust-n0": {
+      "arm": "ncp2-zenoh-python-rust",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 105.375,
+          "p95_us": 124.292,
+          "p99_us": 155.542,
+          "mean_us": 107.82018466666666
+        },
+        "1": {
+          "median_us": 103.875,
+          "p95_us": 118.291,
+          "p99_us": 126.5,
+          "mean_us": 105.15221966666667
+        },
+        "2": {
+          "median_us": 106.625,
+          "p95_us": 137.833,
+          "p99_us": 188.958,
+          "mean_us": 111.89174299999999
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 105.375,
+      "min_block_median_us": 103.875,
+      "max_block_median_us": 106.625,
+      "p95_us": 124.292,
+      "p99_us": 155.542
+    },
+    "ncp2-zenoh-python-rust-n127": {
+      "arm": "ncp2-zenoh-python-rust",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 119.875,
+          "p95_us": 137.042,
+          "p99_us": 170.542,
+          "mean_us": 121.98037199999999
+        },
+        "1": {
+          "median_us": 123.833,
+          "p95_us": 146.917,
+          "p99_us": 196.25,
+          "mean_us": 127.14749566666667
+        },
+        "2": {
+          "median_us": 120.459,
+          "p95_us": 136.541,
+          "p99_us": 154.25,
+          "mean_us": 121.88891
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 120.459,
+      "min_block_median_us": 119.875,
+      "max_block_median_us": 123.833,
+      "p95_us": 137.042,
+      "p99_us": 170.542
+    },
+    "ncp2-zenoh-python-rust-n1788": {
+      "arm": "ncp2-zenoh-python-rust",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 140.083,
+          "p95_us": 152.834,
+          "p99_us": 166.25,
+          "mean_us": 141.17065933333333
+        },
+        "1": {
+          "median_us": 149.583,
+          "p95_us": 186.875,
+          "p99_us": 250.75,
+          "mean_us": 155.16677733333333
+        },
+        "2": {
+          "median_us": 143.209,
+          "p95_us": 168.958,
+          "p99_us": 221.542,
+          "mean_us": 146.79708599999998
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 143.209,
+      "min_block_median_us": 140.083,
+      "max_block_median_us": 149.583,
+      "p95_us": 168.958,
+      "p99_us": 221.542
+    },
+    "ncp2-zenoh-python-rust-n87381": {
+      "arm": "ncp2-zenoh-python-rust",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 1162.209,
+          "p95_us": 2366.75,
+          "p99_us": 2495.292,
+          "mean_us": 1434.59223
+        },
+        "1": {
+          "median_us": 1175.667,
+          "p95_us": 2383.417,
+          "p99_us": 2879.459,
+          "mean_us": 1461.53277
+        },
+        "2": {
+          "median_us": 1204.75,
+          "p95_us": 2379.5,
+          "p99_us": 2505.375,
+          "mean_us": 1432.78529
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 1175.667,
+      "min_block_median_us": 1162.209,
+      "max_block_median_us": 1204.75,
+      "p95_us": 2379.5,
+      "p99_us": 2505.375
+    },
+    "ncp2-zenoh-rust-python-n0": {
+      "arm": "ncp2-zenoh-rust-python",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 83.958,
+          "p95_us": 96.666,
+          "p99_us": 117.583,
+          "mean_us": 83.21012666666678
+        },
+        "1": {
+          "median_us": 83.666,
+          "p95_us": 95.5,
+          "p99_us": 102.584,
+          "mean_us": 84.44673366666657
+        },
+        "2": {
+          "median_us": 84.875,
+          "p95_us": 99.0,
+          "p99_us": 112.0,
+          "mean_us": 86.2056426666667
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 83.958,
+      "min_block_median_us": 83.666,
+      "max_block_median_us": 84.875,
+      "p95_us": 96.666,
+      "p99_us": 112.0
+    },
+    "ncp2-zenoh-rust-python-n127": {
+      "arm": "ncp2-zenoh-rust-python",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 93.958,
+          "p95_us": 108.5,
+          "p99_us": 122.084,
+          "mean_us": 95.24854500000001
+        },
+        "1": {
+          "median_us": 93.04100000000001,
+          "p95_us": 106.875,
+          "p99_us": 117.0,
+          "mean_us": 94.02037766666663
+        },
+        "2": {
+          "median_us": 97.041,
+          "p95_us": 122.958,
+          "p99_us": 178.25,
+          "mean_us": 100.52169900000003
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 93.958,
+      "min_block_median_us": 93.04100000000001,
+      "max_block_median_us": 97.041,
+      "p95_us": 108.5,
+      "p99_us": 122.084
+    },
+    "ncp2-zenoh-rust-python-n1788": {
+      "arm": "ncp2-zenoh-rust-python",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 114.583,
+          "p95_us": 128.333,
+          "p99_us": 135.833,
+          "mean_us": 115.3320003333333
+        },
+        "1": {
+          "median_us": 113.542,
+          "p95_us": 125.12499999999999,
+          "p99_us": 132.583,
+          "mean_us": 114.26141166666665
+        },
+        "2": {
+          "median_us": 117.20899999999999,
+          "p95_us": 142.792,
+          "p99_us": 193.75,
+          "mean_us": 120.14792633333322
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 114.583,
+      "min_block_median_us": 113.542,
+      "max_block_median_us": 117.20899999999999,
+      "p95_us": 128.333,
+      "p99_us": 135.833
+    },
+    "ncp2-zenoh-rust-python-n87381": {
+      "arm": "ncp2-zenoh-rust-python",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 1092.584,
+          "p95_us": 2291.75,
+          "p99_us": 2354.9170000000004,
+          "mean_us": 1328.7955633333336
+        },
+        "1": {
+          "median_us": 1083.5,
+          "p95_us": 2284.0,
+          "p99_us": 2326.25,
+          "mean_us": 1327.61598
+        },
+        "2": {
+          "median_us": 1096.0,
+          "p95_us": 2301.0,
+          "p99_us": 2356.709,
+          "mean_us": 1332.0998933333333
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 1092.584,
+      "min_block_median_us": 1083.5,
+      "max_block_median_us": 1096.0,
+      "p95_us": 2291.75,
+      "p99_us": 2354.9170000000004
+    },
+    "ncp2-zenoh-rust-rust-n0": {
+      "arm": "ncp2-zenoh-rust-rust",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 65.5,
+          "p95_us": 82.333,
+          "p99_us": 111.25,
+          "mean_us": 67.96787866666664
+        },
+        "1": {
+          "median_us": 65.125,
+          "p95_us": 80.583,
+          "p99_us": 103.167,
+          "mean_us": 67.03906399999994
+        },
+        "2": {
+          "median_us": 64.875,
+          "p95_us": 74.458,
+          "p99_us": 96.5,
+          "mean_us": 66.24873433333325
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 65.125,
+      "min_block_median_us": 64.875,
+      "max_block_median_us": 65.5,
+      "p95_us": 80.583,
+      "p99_us": 103.167
+    },
+    "ncp2-zenoh-rust-rust-n127": {
+      "arm": "ncp2-zenoh-rust-rust",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 69.75,
+          "p95_us": 80.584,
+          "p99_us": 97.542,
+          "mean_us": 70.88425500000004
+        },
+        "1": {
+          "median_us": 70.708,
+          "p95_us": 83.25,
+          "p99_us": 96.75,
+          "mean_us": 71.82635866666664
+        },
+        "2": {
+          "median_us": 69.917,
+          "p95_us": 81.625,
+          "p99_us": 103.291,
+          "mean_us": 71.7254290000001
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 69.917,
+      "min_block_median_us": 69.75,
+      "max_block_median_us": 70.708,
+      "p95_us": 81.625,
+      "p99_us": 97.542
+    },
+    "ncp2-zenoh-rust-rust-n1788": {
+      "arm": "ncp2-zenoh-rust-rust",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 94.375,
+          "p95_us": 110.0,
+          "p99_us": 132.708,
+          "mean_us": 96.36648266666671
+        },
+        "1": {
+          "median_us": 92.08300000000001,
+          "p95_us": 100.625,
+          "p99_us": 122.24999999999999,
+          "mean_us": 92.98024833333339
+        },
+        "2": {
+          "median_us": 93.167,
+          "p95_us": 102.417,
+          "p99_us": 110.834,
+          "mean_us": 93.81122700000003
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 93.167,
+      "min_block_median_us": 92.08300000000001,
+      "max_block_median_us": 94.375,
+      "p95_us": 102.417,
+      "p99_us": 122.24999999999999
+    },
+    "ncp2-zenoh-rust-rust-n87381": {
+      "arm": "ncp2-zenoh-rust-rust",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 1127.708,
+          "p95_us": 2298.5420000000004,
+          "p99_us": 2315.083,
+          "mean_us": 1357.5132000000006
+        },
+        "1": {
+          "median_us": 1125.4170000000001,
+          "p95_us": 2312.709,
+          "p99_us": 2349.541,
+          "mean_us": 1382.663166666667
+        },
+        "2": {
+          "median_us": 1131.125,
+          "p95_us": 2311.0409999999997,
+          "p99_us": 2335.167,
+          "mean_us": 1420.3444300000006
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 1127.708,
+      "min_block_median_us": 1125.4170000000001,
+      "max_block_median_us": 1131.125,
+      "p95_us": 2311.0409999999997,
+      "p99_us": 2335.167
+    },
+    "raw-zenoh-python-n0": {
+      "arm": "raw-zenoh-python",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 63.167,
+          "p95_us": 80.625,
+          "p99_us": 107.583,
+          "mean_us": 65.561312
+        },
+        "1": {
+          "median_us": 62.5,
+          "p95_us": 77.542,
+          "p99_us": 103.5,
+          "mean_us": 65.27139633333334
+        },
+        "2": {
+          "median_us": 62.375,
+          "p95_us": 73.75,
+          "p99_us": 81.416,
+          "mean_us": 63.58521700000001
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 62.5,
+      "min_block_median_us": 62.375,
+      "max_block_median_us": 63.167,
+      "p95_us": 77.542,
+      "p99_us": 103.5
+    },
+    "raw-zenoh-python-n127": {
+      "arm": "raw-zenoh-python",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 63.166,
+          "p95_us": 73.542,
+          "p99_us": 82.0,
+          "mean_us": 64.30849733333334
+        },
+        "1": {
+          "median_us": 62.375,
+          "p95_us": 73.375,
+          "p99_us": 83.25,
+          "mean_us": 64.21697166666667
+        },
+        "2": {
+          "median_us": 61.958,
+          "p95_us": 73.25,
+          "p99_us": 80.416,
+          "mean_us": 63.05110166666667
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 62.375,
+      "min_block_median_us": 61.958,
+      "max_block_median_us": 63.166,
+      "p95_us": 73.375,
+      "p99_us": 82.0
+    },
+    "raw-zenoh-python-n1788": {
+      "arm": "raw-zenoh-python",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 64.083,
+          "p95_us": 76.166,
+          "p99_us": 85.25,
+          "mean_us": 65.843444
+        },
+        "1": {
+          "median_us": 66.834,
+          "p95_us": 85.625,
+          "p99_us": 121.417,
+          "mean_us": 70.050342
+        },
+        "2": {
+          "median_us": 65.792,
+          "p95_us": 80.625,
+          "p99_us": 109.083,
+          "mean_us": 68.36286633333333
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 65.792,
+      "min_block_median_us": 64.083,
+      "max_block_median_us": 66.834,
+      "p95_us": 80.625,
+      "p99_us": 109.083
+    },
+    "raw-zenoh-python-n87381": {
+      "arm": "raw-zenoh-python",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 143.625,
+          "p95_us": 195.542,
+          "p99_us": 288.709,
+          "mean_us": 162.37542
+        },
+        "1": {
+          "median_us": 145.625,
+          "p95_us": 184.75,
+          "p99_us": 202.333,
+          "mean_us": 151.74962666666667
+        },
+        "2": {
+          "median_us": 148.583,
+          "p95_us": 178.708,
+          "p99_us": 189.583,
+          "mean_us": 151.08184333333332
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 145.625,
+      "min_block_median_us": 143.625,
+      "max_block_median_us": 148.583,
+      "p95_us": 184.75,
+      "p99_us": 202.333
+    },
+    "raw-zenoh-python-sha256-n0": {
+      "arm": "raw-zenoh-python-sha256",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 64.209,
+          "p95_us": 75.75,
+          "p99_us": 82.625,
+          "mean_us": 66.106828
+        },
+        "1": {
+          "median_us": 65.083,
+          "p95_us": 80.959,
+          "p99_us": 115.5,
+          "mean_us": 67.729889
+        },
+        "2": {
+          "median_us": 65.875,
+          "p95_us": 89.333,
+          "p99_us": 124.25,
+          "mean_us": 69.043537
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 65.083,
+      "min_block_median_us": 64.209,
+      "max_block_median_us": 65.875,
+      "p95_us": 80.959,
+      "p99_us": 115.5
+    },
+    "raw-zenoh-python-sha256-n127": {
+      "arm": "raw-zenoh-python-sha256",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 68.708,
+          "p95_us": 87.709,
+          "p99_us": 129.417,
+          "mean_us": 72.279004
+        },
+        "1": {
+          "median_us": 69.375,
+          "p95_us": 83.667,
+          "p99_us": 102.875,
+          "mean_us": 71.114561
+        },
+        "2": {
+          "median_us": 67.417,
+          "p95_us": 79.875,
+          "p99_us": 89.0,
+          "mean_us": 69.11265
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 68.708,
+      "min_block_median_us": 67.417,
+      "max_block_median_us": 69.375,
+      "p95_us": 83.667,
+      "p99_us": 102.875
+    },
+    "raw-zenoh-python-sha256-n1788": {
+      "arm": "raw-zenoh-python-sha256",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 86.416,
+          "p95_us": 103.541,
+          "p99_us": 143.167,
+          "mean_us": 87.71792466666666
+        },
+        "1": {
+          "median_us": 84.625,
+          "p95_us": 98.75,
+          "p99_us": 113.0,
+          "mean_us": 86.63154733333333
+        },
+        "2": {
+          "median_us": 88.125,
+          "p95_us": 103.959,
+          "p99_us": 131.916,
+          "mean_us": 91.17210399999999
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 86.416,
+      "min_block_median_us": 84.625,
+      "max_block_median_us": 88.125,
+      "p95_us": 103.541,
+      "p99_us": 131.916
+    },
+    "raw-zenoh-python-sha256-n87381": {
+      "arm": "raw-zenoh-python-sha256",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 805.75,
+          "p95_us": 828.041,
+          "p99_us": 842.0,
+          "mean_us": 805.4402266666667
+        },
+        "1": {
+          "median_us": 812.458,
+          "p95_us": 900.041,
+          "p99_us": 936.208,
+          "mean_us": 821.3378666666666
+        },
+        "2": {
+          "median_us": 800.708,
+          "p95_us": 825.5,
+          "p99_us": 833.25,
+          "mean_us": 799.1645533333334
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 805.75,
+      "min_block_median_us": 800.708,
+      "max_block_median_us": 812.458,
+      "p95_us": 828.041,
+      "p99_us": 842.0
+    },
+    "raw-zenoh-rust-n0": {
+      "arm": "raw-zenoh-rust",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 51.833000000000006,
+          "p95_us": 64.833,
+          "p99_us": 78.5,
+          "mean_us": 53.58880499999989
+        },
+        "1": {
+          "median_us": 53.25,
+          "p95_us": 74.125,
+          "p99_us": 93.625,
+          "mean_us": 55.86180433333338
+        },
+        "2": {
+          "median_us": 52.5,
+          "p95_us": 67.167,
+          "p99_us": 82.08300000000001,
+          "mean_us": 54.35478433333334
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 52.5,
+      "min_block_median_us": 51.833000000000006,
+      "max_block_median_us": 53.25,
+      "p95_us": 67.167,
+      "p99_us": 82.08300000000001
+    },
+    "raw-zenoh-rust-n127": {
+      "arm": "raw-zenoh-rust",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 52.75,
+          "p95_us": 68.25,
+          "p99_us": 81.334,
+          "mean_us": 54.91122633333333
+        },
+        "1": {
+          "median_us": 54.125,
+          "p95_us": 70.417,
+          "p99_us": 92.625,
+          "mean_us": 56.47330200000005
+        },
+        "2": {
+          "median_us": 53.917,
+          "p95_us": 71.25,
+          "p99_us": 87.5,
+          "mean_us": 56.17727033333334
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 53.917,
+      "min_block_median_us": 52.75,
+      "max_block_median_us": 54.125,
+      "p95_us": 70.417,
+      "p99_us": 87.5
+    },
+    "raw-zenoh-rust-n1788": {
+      "arm": "raw-zenoh-rust",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 56.333,
+          "p95_us": 69.125,
+          "p99_us": 83.70800000000001,
+          "mean_us": 57.29693133333342
+        },
+        "1": {
+          "median_us": 56.167,
+          "p95_us": 70.042,
+          "p99_us": 92.167,
+          "mean_us": 58.35874400000001
+        },
+        "2": {
+          "median_us": 57.625,
+          "p95_us": 69.375,
+          "p99_us": 78.333,
+          "mean_us": 58.432995666666656
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 56.333,
+      "min_block_median_us": 56.167,
+      "max_block_median_us": 57.625,
+      "p95_us": 69.375,
+      "p99_us": 83.70800000000001
+    },
+    "raw-zenoh-rust-n87381": {
+      "arm": "raw-zenoh-rust",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 366.91700000000003,
+          "p95_us": 1545.1670000000001,
+          "p99_us": 1565.625,
+          "mean_us": 643.0089966666667
+        },
+        "1": {
+          "median_us": 364.958,
+          "p95_us": 1535.542,
+          "p99_us": 1566.958,
+          "mean_us": 600.2815000000003
+        },
+        "2": {
+          "median_us": 370.791,
+          "p95_us": 1552.9579999999999,
+          "p99_us": 1585.041,
+          "mean_us": 600.7857066666668
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 366.91700000000003,
+      "min_block_median_us": 364.958,
+      "max_block_median_us": 370.791,
+      "p95_us": 1545.1670000000001,
+      "p99_us": 1566.958
+    },
+    "raw-zenoh-rust-sha256-n0": {
+      "arm": "raw-zenoh-rust-sha256",
+      "spikes": 0,
+      "blocks": {
+        "0": {
+          "median_us": 52.625,
+          "p95_us": 66.625,
+          "p99_us": 90.125,
+          "mean_us": 55.03667466666663
+        },
+        "1": {
+          "median_us": 52.667,
+          "p95_us": 71.917,
+          "p99_us": 96.667,
+          "mean_us": 55.83903199999994
+        },
+        "2": {
+          "median_us": 52.458,
+          "p95_us": 75.708,
+          "p99_us": 96.709,
+          "mean_us": 55.34182633333343
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 52.625,
+      "min_block_median_us": 52.458,
+      "max_block_median_us": 52.667,
+      "p95_us": 71.917,
+      "p99_us": 96.667
+    },
+    "raw-zenoh-rust-sha256-n127": {
+      "arm": "raw-zenoh-rust-sha256",
+      "spikes": 127,
+      "blocks": {
+        "0": {
+          "median_us": 54.833999999999996,
+          "p95_us": 70.583,
+          "p99_us": 89.708,
+          "mean_us": 56.328645333333355
+        },
+        "1": {
+          "median_us": 53.666,
+          "p95_us": 66.167,
+          "p99_us": 78.584,
+          "mean_us": 54.6210223333333
+        },
+        "2": {
+          "median_us": 55.5,
+          "p95_us": 66.0,
+          "p99_us": 74.458,
+          "mean_us": 56.17918166666667
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 54.833999999999996,
+      "min_block_median_us": 53.666,
+      "max_block_median_us": 55.5,
+      "p95_us": 66.167,
+      "p99_us": 78.584
+    },
+    "raw-zenoh-rust-sha256-n1788": {
+      "arm": "raw-zenoh-rust-sha256",
+      "spikes": 1788,
+      "blocks": {
+        "0": {
+          "median_us": 77.708,
+          "p95_us": 94.375,
+          "p99_us": 137.333,
+          "mean_us": 80.5614039999999
+        },
+        "1": {
+          "median_us": 76.625,
+          "p95_us": 89.084,
+          "p99_us": 106.834,
+          "mean_us": 78.52865066666692
+        },
+        "2": {
+          "median_us": 76.959,
+          "p95_us": 85.125,
+          "p99_us": 106.25,
+          "mean_us": 78.04898466666653
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 76.959,
+      "min_block_median_us": 76.625,
+      "max_block_median_us": 77.708,
+      "p95_us": 89.084,
+      "p99_us": 106.834
+    },
+    "raw-zenoh-rust-sha256-n87381": {
+      "arm": "raw-zenoh-rust-sha256",
+      "spikes": 87381,
+      "blocks": {
+        "0": {
+          "median_us": 1091.625,
+          "p95_us": 2282.625,
+          "p99_us": 2342.375,
+          "mean_us": 1288.6480866666668
+        },
+        "1": {
+          "median_us": 1090.209,
+          "p95_us": 2292.208,
+          "p99_us": 2444.5840000000003,
+          "mean_us": 1338.8880833333328
+        },
+        "2": {
+          "median_us": 1098.583,
+          "p95_us": 2300.5,
+          "p99_us": 2357.792,
+          "mean_us": 1373.2487766666666
+        }
+      },
+      "failed_blocks": [],
+      "complete": true,
+      "median_us": 1091.625,
+      "min_block_median_us": 1090.209,
+      "max_block_median_us": 1098.583,
+      "p95_us": 2292.208,
+      "p99_us": 2357.792
+    }
+  },
+  "overhead": {
+    "0": {
+      "rust_ncp2_over_raw_zenoh_sha256": {
+        "ratio": 1.2375,
+        "delta_us": 12.5
+      },
+      "rust_zenoh_over_tcp": {
+        "ratio": 2.4346,
+        "delta_us": 38.38
+      },
+      "python_ncp2_over_raw_zenoh_sha256": {
+        "ratio": 2.1127,
+        "delta_us": 72.42
+      },
+      "python_zenoh_over_tcp": {
+        "ratio": 3.0812,
+        "delta_us": 92.88
+      }
+    },
+    "127": {
+      "rust_ncp2_over_raw_zenoh_sha256": {
+        "ratio": 1.2751,
+        "delta_us": 15.08
+      },
+      "rust_zenoh_over_tcp": {
+        "ratio": 2.2584,
+        "delta_us": 38.96
+      },
+      "python_ncp2_over_raw_zenoh_sha256": {
+        "ratio": 2.3469,
+        "delta_us": 92.54
+      },
+      "python_zenoh_over_tcp": {
+        "ratio": 2.437,
+        "delta_us": 95.08
+      }
+    },
+    "1788": {
+      "rust_ncp2_over_raw_zenoh_sha256": {
+        "ratio": 1.2106,
+        "delta_us": 16.21
+      },
+      "rust_zenoh_over_tcp": {
+        "ratio": 1.8018,
+        "delta_us": 41.46
+      },
+      "python_ncp2_over_raw_zenoh_sha256": {
+        "ratio": 2.0449,
+        "delta_us": 90.29
+      },
+      "python_zenoh_over_tcp": {
+        "ratio": 2.2066,
+        "delta_us": 96.62
+      }
+    },
+    "87381": {
+      "rust_ncp2_over_raw_zenoh_sha256": {
+        "ratio": 1.0331,
+        "delta_us": 36.08
+      },
+      "rust_zenoh_over_tcp": {
+        "ratio": 1.1716,
+        "delta_us": 165.17
+      },
+      "python_ncp2_over_raw_zenoh_sha256": {
+        "ratio": 1.0999,
+        "delta_us": 80.5
+      },
+      "python_zenoh_over_tcp": {
+        "ratio": 0.9951,
+        "delta_us": -4.33
+      }
+    }
+  }
+}

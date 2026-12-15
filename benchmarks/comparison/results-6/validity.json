@@ -1,0 +1,787 @@
+{
+ "rust_tests": {
+  "returncode": 0,
+  "tail": [
+   "running 0 tests",
+   "",
+   "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+  ]
+ },
+ "python_tests": {
+  "returncode": 0,
+  "tail": [
+   "Ran 139 tests in 3.621s",
+   "",
+   "OK"
+  ]
+ },
+ "python_conformance_vectors": {
+  "returncode": 0,
+  "tail": [
+   "Ran 9 tests in 0.024s",
+   "",
+   "OK"
+  ]
+ },
+ "model_conformance_python_owner": {
+  "returncode": 0,
+  "tail": [
+   "conformance: 20000 traces, 159841 requests; the Python owner answer like the Python owner; no request executed twice; 21 outcomes and codes reached"
+  ]
+ },
+ "model_conformance_rust_owner": {
+  "returncode": 0,
+  "tail": [
+   "conformance: 20000 traces, 159841 requests; the Python owner and model_owner answer like the Python owner; no request executed twice; 21 outcomes and codes reached"
+  ]
+ },
+ "differential_fuzzing": {
+  "returncode": 0,
+  "tail": [
+   "fuzz: 200000 frames, 73067 accepted by Python (3809 requests, 3026 responses, 3832 stream messages, 235 requests of another protocol version), 0 differences"
+  ]
+ },
+ "smoke_runs": {
+  "returncode": 0,
+  "runs": {
+   "grpc-python-tcp-n0": {
+    "returncode": 0,
+    "median_us": 158.458,
+    "tail": []
+   },
+   "grpc-python-tcp-n127": {
+    "returncode": 0,
+    "median_us": 174.541,
+    "tail": []
+   },
+   "grpc-python-tcp-n1788": {
+    "returncode": 0,
+    "median_us": 186.541,
+    "tail": []
+   },
+   "grpc-python-tcp-n87381": {
+    "returncode": 0,
+    "median_us": 343.959,
+    "tail": []
+   },
+   "grpc-python-tcp-sha256-n0": {
+    "returncode": 0,
+    "median_us": 190.042,
+    "tail": []
+   },
+   "grpc-python-tcp-sha256-n127": {
+    "returncode": 0,
+    "median_us": 188.584,
+    "tail": []
+   },
+   "grpc-python-tcp-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 192.292,
+    "tail": []
+   },
+   "grpc-python-tcp-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 988.625,
+    "tail": []
+   },
+   "grpc-python-unix-n0": {
+    "returncode": 0,
+    "median_us": 122.042,
+    "tail": []
+   },
+   "grpc-python-unix-n127": {
+    "returncode": 0,
+    "median_us": 128.333,
+    "tail": []
+   },
+   "grpc-python-unix-n1788": {
+    "returncode": 0,
+    "median_us": 182.625,
+    "tail": []
+   },
+   "grpc-python-unix-n87381": {
+    "returncode": 0,
+    "median_us": 3775.834,
+    "tail": []
+   },
+   "grpc-python-unix-sha256-n0": {
+    "returncode": 0,
+    "median_us": 130.458,
+    "tail": []
+   },
+   "grpc-python-unix-sha256-n127": {
+    "returncode": 0,
+    "median_us": 134.833,
+    "tail": []
+   },
+   "grpc-python-unix-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 210.084,
+    "tail": []
+   },
+   "grpc-python-unix-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 4421.333,
+    "tail": []
+   },
+   "grpc-rust-tcp-n0": {
+    "returncode": 0,
+    "median_us": 100.042,
+    "tail": []
+   },
+   "grpc-rust-tcp-n127": {
+    "returncode": 0,
+    "median_us": 110.709,
+    "tail": []
+   },
+   "grpc-rust-tcp-n1788": {
+    "returncode": 0,
+    "median_us": 115.5,
+    "tail": []
+   },
+   "grpc-rust-tcp-n87381": {
+    "returncode": 0,
+    "median_us": 264.166,
+    "tail": []
+   },
+   "grpc-rust-tcp-sha256-n0": {
+    "returncode": 0,
+    "median_us": 49.666000000000004,
+    "tail": []
+   },
+   "grpc-rust-tcp-sha256-n127": {
+    "returncode": 0,
+    "median_us": 50.375,
+    "tail": []
+   },
+   "grpc-rust-tcp-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 75.875,
+    "tail": []
+   },
+   "grpc-rust-tcp-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 972.292,
+    "tail": []
+   },
+   "grpc-rust-unix-n0": {
+    "returncode": 0,
+    "median_us": 35.416000000000004,
+    "tail": []
+   },
+   "grpc-rust-unix-n127": {
+    "returncode": 0,
+    "median_us": 37.0,
+    "tail": []
+   },
+   "grpc-rust-unix-n1788": {
+    "returncode": 0,
+    "median_us": 66.083,
+    "tail": []
+   },
+   "grpc-rust-unix-n87381": {
+    "returncode": 0,
+    "median_us": 1229.459,
+    "tail": []
+   },
+   "grpc-rust-unix-sha256-n0": {
+    "returncode": 0,
+    "median_us": 37.5,
+    "tail": []
+   },
+   "grpc-rust-unix-sha256-n127": {
+    "returncode": 0,
+    "median_us": 39.25,
+    "tail": []
+   },
+   "grpc-rust-unix-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 82.375,
+    "tail": []
+   },
+   "grpc-rust-unix-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 1944.083,
+    "tail": []
+   },
+   "http-python-tcp-n0": {
+    "returncode": 0,
+    "median_us": 106.833,
+    "tail": []
+   },
+   "http-python-tcp-n127": {
+    "returncode": 0,
+    "median_us": 108.25,
+    "tail": []
+   },
+   "http-python-tcp-n1788": {
+    "returncode": 0,
+    "median_us": 100.625,
+    "tail": []
+   },
+   "http-python-tcp-n87381": {
+    "returncode": 0,
+    "median_us": 216.5,
+    "tail": []
+   },
+   "http-python-tcp-sha256-n0": {
+    "returncode": 0,
+    "median_us": 99.042,
+    "tail": []
+   },
+   "http-python-tcp-sha256-n127": {
+    "returncode": 0,
+    "median_us": 109.542,
+    "tail": []
+   },
+   "http-python-tcp-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 126.083,
+    "tail": []
+   },
+   "http-python-tcp-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 865.125,
+    "tail": []
+   },
+   "ncp1-python-python-pipe-n0": {
+    "returncode": 0,
+    "median_us": 478.04194036871195,
+    "tail": []
+   },
+   "ncp1-python-python-pipe-n127": {
+    "returncode": 0,
+    "median_us": 1292.5410410389304,
+    "tail": []
+   },
+   "ncp1-python-python-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 11686.624959111214,
+    "tail": []
+   },
+   "ncp1-python-rust-pipe-n0": {
+    "returncode": 0,
+    "median_us": 417.1669716015458,
+    "tail": []
+   },
+   "ncp1-python-rust-pipe-n127": {
+    "returncode": 0,
+    "median_us": 639.6250100806355,
+    "tail": []
+   },
+   "ncp1-python-rust-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 5466.250004246831,
+    "tail": []
+   },
+   "ncp1-rust-python-pipe-n0": {
+    "returncode": 0,
+    "median_us": 217.375,
+    "tail": []
+   },
+   "ncp1-rust-python-pipe-n127": {
+    "returncode": 0,
+    "median_us": 672.0,
+    "tail": []
+   },
+   "ncp1-rust-python-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 6438.542,
+    "tail": []
+   },
+   "ncp1-rust-rust-pipe-n0": {
+    "returncode": 0,
+    "median_us": 39.125,
+    "tail": []
+   },
+   "ncp1-rust-rust-pipe-n127": {
+    "returncode": 0,
+    "median_us": 71.25,
+    "tail": []
+   },
+   "ncp1-rust-rust-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 434.16700000000003,
+    "tail": []
+   },
+   "ncp2-python-python-pipe-n0": {
+    "returncode": 0,
+    "median_us": 37.75,
+    "tail": []
+   },
+   "ncp2-python-python-pipe-n127": {
+    "returncode": 0,
+    "median_us": 51.375,
+    "tail": []
+   },
+   "ncp2-python-python-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 77.0,
+    "tail": []
+   },
+   "ncp2-python-python-pipe-n87381": {
+    "returncode": 0,
+    "median_us": 863.875,
+    "tail": []
+   },
+   "ncp2-python-python-pipe-nocheck-n0": {
+    "returncode": 0,
+    "median_us": 39.958,
+    "tail": []
+   },
+   "ncp2-python-python-pipe-nocheck-n127": {
+    "returncode": 0,
+    "median_us": 62.959,
+    "tail": []
+   },
+   "ncp2-python-python-pipe-nocheck-n1788": {
+    "returncode": 0,
+    "median_us": 63.083,
+    "tail": []
+   },
+   "ncp2-python-python-pipe-nocheck-n87381": {
+    "returncode": 0,
+    "median_us": 549.75,
+    "tail": []
+   },
+   "ncp2-python-python-tcp-n0": {
+    "returncode": 0,
+    "median_us": 76.041,
+    "tail": []
+   },
+   "ncp2-python-python-tcp-n127": {
+    "returncode": 0,
+    "median_us": 89.375,
+    "tail": []
+   },
+   "ncp2-python-python-tcp-n1788": {
+    "returncode": 0,
+    "median_us": 104.458,
+    "tail": []
+   },
+   "ncp2-python-python-tcp-n87381": {
+    "returncode": 0,
+    "median_us": 898.5,
+    "tail": []
+   },
+   "ncp2-python-python-unix-n0": {
+    "returncode": 0,
+    "median_us": 34.125,
+    "tail": []
+   },
+   "ncp2-python-python-unix-n127": {
+    "returncode": 0,
+    "median_us": 56.333,
+    "tail": []
+   },
+   "ncp2-python-python-unix-n1788": {
+    "returncode": 0,
+    "median_us": 77.416,
+    "tail": []
+   },
+   "ncp2-python-python-unix-n87381": {
+    "returncode": 0,
+    "median_us": 739.417,
+    "tail": []
+   },
+   "ncp2-python-rust-pipe-n0": {
+    "returncode": 0,
+    "median_us": 19.417,
+    "tail": []
+   },
+   "ncp2-python-rust-pipe-n127": {
+    "returncode": 0,
+    "median_us": 29.667,
+    "tail": []
+   },
+   "ncp2-python-rust-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 49.917,
+    "tail": []
+   },
+   "ncp2-python-rust-pipe-n87381": {
+    "returncode": 0,
+    "median_us": 887.292,
+    "tail": []
+   },
+   "ncp2-rust-python-pipe-n0": {
+    "returncode": 0,
+    "median_us": 19.042,
+    "tail": []
+   },
+   "ncp2-rust-python-pipe-n127": {
+    "returncode": 0,
+    "median_us": 28.291,
+    "tail": []
+   },
+   "ncp2-rust-python-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 41.708,
+    "tail": []
+   },
+   "ncp2-rust-python-pipe-n87381": {
+    "returncode": 0,
+    "median_us": 854.9169999999999,
+    "tail": []
+   },
+   "ncp2-rust-rust-pipe-n0": {
+    "returncode": 0,
+    "median_us": 10.042,
+    "tail": []
+   },
+   "ncp2-rust-rust-pipe-n127": {
+    "returncode": 0,
+    "median_us": 15.291999999999998,
+    "tail": []
+   },
+   "ncp2-rust-rust-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 35.709,
+    "tail": []
+   },
+   "ncp2-rust-rust-pipe-n87381": {
+    "returncode": 0,
+    "median_us": 905.167,
+    "tail": []
+   },
+   "ncp2-rust-rust-pipe-nocheck-n0": {
+    "returncode": 0,
+    "median_us": 10.208,
+    "tail": []
+   },
+   "ncp2-rust-rust-pipe-nocheck-n127": {
+    "returncode": 0,
+    "median_us": 15.042,
+    "tail": []
+   },
+   "ncp2-rust-rust-pipe-nocheck-n1788": {
+    "returncode": 0,
+    "median_us": 27.166999999999998,
+    "tail": []
+   },
+   "ncp2-rust-rust-pipe-nocheck-n87381": {
+    "returncode": 0,
+    "median_us": 545.917,
+    "tail": []
+   },
+   "ncp2-rust-rust-tcp-n0": {
+    "returncode": 0,
+    "median_us": 67.91699999999999,
+    "tail": []
+   },
+   "ncp2-rust-rust-tcp-n127": {
+    "returncode": 0,
+    "median_us": 62.834,
+    "tail": []
+   },
+   "ncp2-rust-rust-tcp-n1788": {
+    "returncode": 0,
+    "median_us": 78.125,
+    "tail": []
+   },
+   "ncp2-rust-rust-tcp-n87381": {
+    "returncode": 0,
+    "median_us": 952.5,
+    "tail": []
+   },
+   "ncp2-rust-rust-unix-n0": {
+    "returncode": 0,
+    "median_us": 10.541,
+    "tail": []
+   },
+   "ncp2-rust-rust-unix-n127": {
+    "returncode": 0,
+    "median_us": 15.667000000000002,
+    "tail": []
+   },
+   "ncp2-rust-rust-unix-n1788": {
+    "returncode": 0,
+    "median_us": 33.667,
+    "tail": []
+   },
+   "ncp2-rust-rust-unix-n87381": {
+    "returncode": 0,
+    "median_us": 805.0419999999999,
+    "tail": []
+   },
+   "raw-python-pipe-n0": {
+    "returncode": 0,
+    "median_us": 8.75,
+    "tail": []
+   },
+   "raw-python-pipe-n127": {
+    "returncode": 0,
+    "median_us": 9.209,
+    "tail": []
+   },
+   "raw-python-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 11.583,
+    "tail": []
+   },
+   "raw-python-pipe-n87381": {
+    "returncode": 0,
+    "median_us": 188.792,
+    "tail": []
+   },
+   "raw-python-pipe-sha256-n0": {
+    "returncode": 0,
+    "median_us": 8.917,
+    "tail": []
+   },
+   "raw-python-pipe-sha256-n127": {
+    "returncode": 0,
+    "median_us": 10.625,
+    "tail": []
+   },
+   "raw-python-pipe-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 30.0,
+    "tail": []
+   },
+   "raw-python-pipe-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 805.666,
+    "tail": []
+   },
+   "raw-rust-pipe-n0": {
+    "returncode": 0,
+    "median_us": 4.625,
+    "tail": []
+   },
+   "raw-rust-pipe-n127": {
+    "returncode": 0,
+    "median_us": 8.084,
+    "tail": []
+   },
+   "raw-rust-pipe-n1788": {
+    "returncode": 0,
+    "median_us": 8.625,
+    "tail": []
+   },
+   "raw-rust-pipe-n87381": {
+    "returncode": 0,
+    "median_us": 152.292,
+    "tail": []
+   },
+   "raw-rust-pipe-sha256-n0": {
+    "returncode": 0,
+    "median_us": 5.125,
+    "tail": []
+   },
+   "raw-rust-pipe-sha256-n127": {
+    "returncode": 0,
+    "median_us": 9.125,
+    "tail": []
+   },
+   "raw-rust-pipe-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 23.0,
+    "tail": []
+   },
+   "raw-rust-pipe-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 871.75,
+    "tail": []
+   },
+   "zenoh-python-tcp-n0": {
+    "returncode": 0,
+    "median_us": 97.042,
+    "tail": []
+   },
+   "zenoh-python-tcp-n127": {
+    "returncode": 0,
+    "median_us": 101.75,
+    "tail": []
+   },
+   "zenoh-python-tcp-n1788": {
+    "returncode": 0,
+    "median_us": 108.416,
+    "tail": []
+   },
+   "zenoh-python-tcp-n87381": {
+    "returncode": 0,
+    "median_us": 169.125,
+    "tail": []
+   },
+   "zenoh-python-tcp-sha256-n0": {
+    "returncode": 0,
+    "median_us": 100.791,
+    "tail": []
+   },
+   "zenoh-python-tcp-sha256-n127": {
+    "returncode": 0,
+    "median_us": 105.375,
+    "tail": []
+   },
+   "zenoh-python-tcp-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 124.584,
+    "tail": []
+   },
+   "zenoh-python-tcp-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 824.583,
+    "tail": []
+   },
+   "zenoh-rust-tcp-n0": {
+    "returncode": 0,
+    "median_us": 92.167,
+    "tail": []
+   },
+   "zenoh-rust-tcp-n127": {
+    "returncode": 0,
+    "median_us": 93.667,
+    "tail": []
+   },
+   "zenoh-rust-tcp-n1788": {
+    "returncode": 0,
+    "median_us": 97.166,
+    "tail": []
+   },
+   "zenoh-rust-tcp-n87381": {
+    "returncode": 0,
+    "median_us": 366.41700000000003,
+    "tail": []
+   },
+   "zenoh-rust-tcp-sha256-n0": {
+    "returncode": 0,
+    "median_us": 95.208,
+    "tail": []
+   },
+   "zenoh-rust-tcp-sha256-n127": {
+    "returncode": 0,
+    "median_us": 98.04100000000001,
+    "tail": []
+   },
+   "zenoh-rust-tcp-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 114.041,
+    "tail": []
+   },
+   "zenoh-rust-tcp-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 1094.0,
+    "tail": []
+   },
+   "zmq-python-ipc-n0": {
+    "returncode": 0,
+    "median_us": 55.875,
+    "tail": []
+   },
+   "zmq-python-ipc-n127": {
+    "returncode": 0,
+    "median_us": 57.5,
+    "tail": []
+   },
+   "zmq-python-ipc-n1788": {
+    "returncode": 0,
+    "median_us": 82.625,
+    "tail": []
+   },
+   "zmq-python-ipc-n87381": {
+    "returncode": 0,
+    "median_us": 1012.125,
+    "tail": []
+   },
+   "zmq-python-ipc-sha256-n0": {
+    "returncode": 0,
+    "median_us": 59.875,
+    "tail": []
+   },
+   "zmq-python-ipc-sha256-n127": {
+    "returncode": 0,
+    "median_us": 63.375,
+    "tail": []
+   },
+   "zmq-python-ipc-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 100.125,
+    "tail": []
+   },
+   "zmq-python-ipc-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 1621.042,
+    "tail": []
+   },
+   "zmq-python-tcp-n0": {
+    "returncode": 0,
+    "median_us": 104.833,
+    "tail": []
+   },
+   "zmq-python-tcp-n127": {
+    "returncode": 0,
+    "median_us": 110.0,
+    "tail": []
+   },
+   "zmq-python-tcp-n1788": {
+    "returncode": 0,
+    "median_us": 134.083,
+    "tail": []
+   },
+   "zmq-python-tcp-n87381": {
+    "returncode": 0,
+    "median_us": 294.875,
+    "tail": []
+   },
+   "zmq-python-tcp-sha256-n0": {
+    "returncode": 0,
+    "median_us": 110.584,
+    "tail": []
+   },
+   "zmq-python-tcp-sha256-n127": {
+    "returncode": 0,
+    "median_us": 122.959,
+    "tail": []
+   },
+   "zmq-python-tcp-sha256-n1788": {
+    "returncode": 0,
+    "median_us": 147.792,
+    "tail": []
+   },
+   "zmq-python-tcp-sha256-n87381": {
+    "returncode": 0,
+    "median_us": 913.708,
+    "tail": []
+   }
+  }
+ },
+ "environment": {
+  "computer": "Mac16,5",
+  "chip": "Apple M4 Max",
+  "cores": "16",
+  "memory_bytes": "137438953472",
+  "os": "26.5.1",
+  "kernel": "25.5.0",
+  "power": "Now drawing from 'AC Power'",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+  "python": "3.15.0",
+  "python_packages": [
+   "contourpy==1.4.0",
+   "cycler==0.12.1",
+   "eclipse-zenoh==1.10.1",
+   "fonttools==4.67.0",
+   "grpcio==1.84.1",
+   "kiwisolver==1.5.1",
+   "matplotlib==3.11.2",
+   "numpy==2.5.4",
+   "packaging==26.3",
+   "pillow==13.0.0",
+   "pyparsing==3.3.3",
+   "python-dateutil==3.0.0",
+   "pyzmq==27.2.0",
+   "six==1.17.0",
+   "typing_extensions==4.16.0",
+   "tzdata==2026.5"
+  ],
+  "ncp2_commit": "c07127c9e5ca0b1f4c1d83125601e4d5f1496c8e",
+  "ncp2_worktree_clean": true,
+  "ncp1_commit": "unavailable",
+  "cargo_lock_sha256": {
+   "ncp2": "8ff79a3517c1b1aa33ff361b646c944a3d8e018dbf9a9152b41d1bbc84707c2e",
+   "harness": "8226dd6488e6464b49727b6336f4277b98dcd0656105e8ee5bce958254c94af4",
+   "ncp1_harness": "a3ba8bec39dfe1285d1b598b5c03d19f91b02eebb2366ecc4f59a470485f18a2"
+  }
+ }
+}

@@ -110,10 +110,14 @@ NCP checks the integrity of every message; Zenoh's TLS and access control decide
 - mutual TLS admits a client whose certificate the CA signed and refuses a client of another CA; the owner's access control admits only the named client, and the same refused client is admitted without it; the client's access control admits only the named owner, so an impostor with a certificate of the same CA gets no query, and the same impostor answers without it;
 - a Python client against the Rust owner and a Rust client against the Python owner, each with a lost reply.
 
+## Measured latency and fault behavior
+
+- **Latency ([Zenoh binding benchmark](../../benchmarks/zenoh-benchmark/README.md), commit `c07127c`, 120 runs on one Apple M4 Max host over loopback TCP peer mode):** Rust NCP 2 over Zenoh takes **65.1 µs** (`N = 0`), **69.9 µs** (`N = 127`), **93.2 µs** (`N = 1,788`), and **1,127.7 µs** (`1 MiB`) — **+12.5 µs (1.24x)** over raw Zenoh + SHA-256 at `N = 0` and **+36.1 µs (1.03x)** at 1 MiB. Cross-language Rust-to-Python takes **84.0–1,092.6 µs**, Python-to-Rust **105.4–1,175.7 µs**, and Python-to-Python **137.5–886.3 µs** (1.00x of Python NCP 2 TCP at 1 MiB).
+- **Faults ([fault campaign protocol 11](../../benchmarks/fault-campaign/README.md#results-of-protocols-10-and-11), commit `c07127c`):** 960 trials across Rust and Python owners covering dropped queries/replies, duplicates, delays, replays, two simultaneous faults, and killed/restarted owners: 0 wrong results, 0 false verdicts, and 840/840 network-only trials completed cleanly (E1–E4, Z1–Z2 hold).
+
 ## What this does not show
 
-- No measurement of time yet: the binding has not run in a benchmark protocol.
-- Two Zenoh sessions on one computer, over the loopback interface, without a router and without a real network.
+- Two Zenoh sessions on one computer, over the loopback interface, without a router and without a real multi-host network.
 - The certificates of the TLS tests are made by `openssl` for the test, with an elliptic-curve key and a lifetime of 30 days.
 - The Rust lockfile holds `lz4_flex` 0.10.0, because `zenoh-transport` 1.10.2 depends on it; the advisory GHSA-vvp9-7p8x-rfvv (RUSTSEC-2026-0041) concerns its decompression, which Zenoh uses only with the `transport_compression` feature. This binding does not enable that feature. A program that enables it, through any of its dependencies, compiles the affected code.
 - `scripts/check_ncp2_advisories.sh` checks the Rust lockfile against the RustSec database, with the policy `scripts/ncp2-deny-zenoh.toml`. Its exceptions are the advisory above, which holds only while the policy refuses `transport_compression`, and four maintenance notices without a vulnerability that Zenoh 1.10.2 brings: `paste`, `unsafe-libyaml`, `rustls-pemfile`, and `humantime`. Zenoh 1.10.2 is the latest 1.x release, so no fix is available to the binding. The workflow `NCP 2 advisories` runs the check on each change and every week.

@@ -161,6 +161,26 @@ The second run took place on 19 November 2026, with the runner at commit `47a61a
 - **The Rust changes have no measurable effect on one call.** The Rust changes remove copies of strings and of the response body, and the events that the default observer drops. Over a pipe, their effect is below the spread of the runs.
 - The absolute times are lower than in the first run in both languages. Both runs were on the power adapter. The median one-minute load average before a run was 3.8, against 4.9 in the first run. The steps between commits agree.
 
+### Third run
+
+The third run took place on 15 December 2026 with `run_bisection.py` at commit `c07127c` across all 10 commits (20 randomized rounds per commit, 400 runs total, 0 disturbed). [`results-3/summary.md`](results-3/summary.md) holds the full table.
+
+| Commit | SDKs | Rust median (µs) | Step | Python median (µs) | Step | Python calls per exchange |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `c701f56` | Protocol 2 | 9.0 | | 39.0 | | 190 |
+| `5300f70` | Revision 1 | 9.1 | +0.1 | 34.5 | −4.5 | 193 |
+| `8940721` | Revision 2 | 9.0 | −0.0 | 34.8 | +0.3 | 193 |
+| `9f58e7a` | **Revision 3** | **9.7** | **+0.7** | **59.1** | **+24.2** | **284** |
+| `2e24ef5` | Revision 4 | 9.8 | +0.0 | 63.8 | +4.8 | 290 |
+| `7edc3f9` | Revision 5 | 9.8 | +0.0 | 64.2 | +0.3 | 288 |
+| `28fb8cc` | Revision 6 | 9.7 | −0.0 | 60.6 | −3.5 | 290 |
+| `727289e` | Revision 7 | 9.7 | +0.0 | 64.1 | +3.5 | 292 |
+| `9df6b71` | Speed changes (Nov 2026) | 9.7 | −0.1 | 54.9 | −9.2 | 248 |
+| `3d9e213` | **Dec 2026 opt+hardening** | **9.5** | **−0.1** | **35.6** | **−19.3** | **162** |
+
+- **Full Python recovery:** `3d9e213` cuts 19.3 µs over `9df6b71` and 28.5 µs over revision 7 (`727289e`), bringing Python to **0.913x** of pre-revision-1 protocol 2 (35.6 vs 39.0 µs) and reducing function calls per exchange from 292 to **162** (below protocol 2's 190) while keeping pure immutable state machines intact.
+- **Rust:** `3d9e213` measures **9.5 µs** (−0.1 µs vs `9df6b71`, 1.062x of protocol 2).
+
 ### Ratios against the comparison benchmark
 
 This diagnostic finds revision 7 1.11 times slower in Rust and 1.60 times slower in Python than

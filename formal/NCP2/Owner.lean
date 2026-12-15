@@ -41,15 +41,148 @@ theorem Chain.last_seq {xs : List Exchange} {y : Exchange} (hc : Chain H xs y) :
 theorem Chain.last_mem {xs : List Exchange} {y : Exchange} (hc : Chain H xs y) : y ∈ xs := by
   cases hc <;> simp
 
+theorem answer_fields (bound : Nat) (r : Request) (b : Behavior) :
+    (answer H app bound r b).request = H (.req r) ∧ Keepable (answer H app bound r b) := by
+  cases operation : r.op with
+  | openSession | ping | close => simp [answer, operation, reply, Keepable]
+  | call name =>
+    simp only [answer, operation]
+    split
+    next unknown => simp [reply, Keepable]
+    next known =>
+      split
+      next declined =>
+        cases b.conflict <;> simp [reply, Keepable]
+      next valid =>
+        cases b.result with
+        | result _ | error | checkFailure | invalidResult | jsonTooLarge _ | tooLarge _ =>
+          simp [reply, Keepable]
+
 theorem answer_request (bound : Nat) (r : Request) (b : Behavior) :
-    (answer H app bound r b).request = H (.req r) := by
-  unfold answer; repeat' split
-  all_goals rfl
+    (answer H app bound r b).request = H (.req r) :=
+  (answer_fields bound r b).1
 
 theorem answer_keepable (bound : Nat) (r : Request) (b : Behavior) :
-    Keepable (answer H app bound r b) := by
-  unfold answer Keepable; repeat' split
-  all_goals simp [reply]
+    Keepable (answer H app bound r b) :=
+  (answer_fields bound r b).2
+
+/-- Classify the actual pair returned by step. Only opening and admission
+change the owner. A replay refers to the current kept pair. -/
+inductive OwnerEffect (H : Frame → Id) (app : App) (o : Owner) (r : Request) (b : Behavior) :
+    Owner × Response → Prop where
+  | rejected (code : Code) (ordinary : code ≠ .shutdown) :
+      OwnerEffect H app o r b (o, reject H r code)
+  | expired : OwnerEffect H app o r b (o, reply H r .ended (some .sessionExpired) .empty)
+  | replay (last : Exchange) (kept : o.kept = some last) :
+      OwnerEffect H app o r b (o, last.response)
+  | shutdown (last : Exchange) (kept : o.kept = some last) (stopped : o.stopped = true)
+      (nextSeq : r.seq = o.high + 1) (ack : r.ack = some (H (.resp last.response))) :
+      OwnerEffect H app o r b (o, reply H r .ended (some .shutdown) .empty)
+  | opened (bound : Nat) (fresh : o.session = none) (running : o.stopped = false)
+      (protocol : r.protocol = 2) (operation : r.op = .openSession) (zero : r.seq = 0)
+      (ack : r.ack = none) :
+      OwnerEffect H app o r b
+        (let p := reply H r .ok none (.opened bound b.nonce)
+         ({ o with session := some r.session, bound, high := 0, kept := some ⟨r, p⟩,
+                   ended := false, log := [⟨r, p⟩] }, p))
+  | admitted (last : Exchange) (kept : o.kept = some last) (session : o.session = some r.session)
+      (running : o.stopped = false) (live : o.ended = false) (protocol : r.protocol = 2)
+      (nextSeq : r.seq = o.high + 1) (ack : r.ack = some (H (.resp last.response)))
+      (operation : r.op ≠ .openSession) :
+      OwnerEffect H app o r b (admit o r (answer H app o.bound r b))
+
+theorem open_effect {o : Owner} {r : Request} (b : Behavior) (fresh : o.session = none)
+    (protocol : r.protocol = 2) : OwnerEffect H app o r b (openStep H app o r b) := by
+  unfold openStep
+  split
+  next zero =>
+    split
+    next opening =>
+      split
+      next hasAck => exact .rejected _ (by decide)
+      next noAck =>
+        cases app.opening r.body with
+        | accept bound =>
+          dsimp only
+          split
+          next stopped => exact .rejected _ (by decide)
+          next running =>
+            exact .opened bound fresh (by simpa using running) protocol opening zero
+              (by simpa using noAck)
+        | bodyInvalid | contractMismatch | boundUnacceptable | refused =>
+          exact .rejected _ (by decide)
+    next notOpen => exact .rejected _ (by decide)
+  next positive => exact .expired
+
+theorem check_effect {o : Owner} {r : Request} (b : Behavior) (session : o.session = some r.session)
+    (protocol : r.protocol = 2) :
+    OwnerEffect H app o r b
+      (checkThenAdmit H app o (o.kept.map fun last => H (.resp last.response)) r b) := by
+  unfold checkThenAdmit
+  split
+  next stale => exact .rejected _ (by decide)
+  next newer =>
+    split
+    next gap => exact .rejected _ (by decide)
+    next noGap =>
+      have nextSeq : r.seq = o.high + 1 := by omega
+      split
+      next ended => exact .rejected _ (by decide)
+      next live =>
+        cases ack : r.ack with
+        | none => exact .rejected _ (by decide)
+        | some identity =>
+          dsimp only
+          split
+          next mismatch => exact .rejected _ (by decide)
+          next matched =>
+            obtain ⟨last, kept, named⟩ := Option.map_eq_some_iff.mp (Decidable.of_not_not matched)
+            have link : r.ack = some (H (.resp last.response)) := by rw [ack, named]
+            split
+            next alreadyOpen => exact .rejected _ (by decide)
+            next operation =>
+              split
+              next stopped => exact .shutdown last kept stopped nextSeq link
+              next running =>
+                exact .admitted last kept session (by simpa using running) (by simpa using live)
+                  protocol nextSeq link operation
+
+theorem step_effect (H : Frame → Id) (app : App) (o : Owner) (r : Request) (b : Behavior) :
+    OwnerEffect H app o r b (step H app o r b) := by
+  unfold step
+  split
+  next foreign => exact .rejected _ (by decide)
+  next localProtocol =>
+    have protocol : r.protocol = 2 := Decidable.of_not_not localProtocol
+    cases session : o.session with
+    | none => exact open_effect b session protocol
+    | some number =>
+      dsimp only
+      split
+      next wrongSession => exact .rejected _ (by decide)
+      next sameSession =>
+        have current : o.session = some r.session := by rw [Decidable.of_not_not sameSession, session]
+        have checked := check_effect (H := H) (app := app) b current protocol
+        cases kept : o.kept with
+        | none => rw [kept] at checked; exact checked
+        | some last =>
+          dsimp only
+          split
+          next sameSeq =>
+            split
+            next sameIdentity => exact .replay last kept
+            next conflict => exact .rejected _ (by decide)
+          next differentSeq => rw [kept] at checked; exact checked
+
+theorem kept_facts {o : Owner} {last : Exchange} (valid : Inv H o) (kept : o.kept = some last) :
+    Chain H o.log last ∧ o.high = last.request.seq ∧ Keepable last.response := by
+  rcases valid with ⟨_, _, empty, _⟩ | ⟨_, previous, _, chain, current, high, _, entries⟩
+  · rw [empty] at kept
+    contradiction
+  rw [current] at kept
+  cases kept
+  obtain ⟨_, _, keepable⟩ := entries _ chain.last_mem
+  exact ⟨chain, high, keepable⟩
 
 /-- Stopping changes only the `stopped` flag, so it keeps the invariant. -/
 theorem inv_stop {o : Owner} (hinv : Inv H o) : Inv H { o with stopped := true } := by
@@ -76,84 +209,30 @@ theorem inv_admit {o : Owner} {s : Nat} {y : Exchange} {r : Request} {b : Behavi
     · exact hl x hx
     · exact ⟨hsess, hprot, answer_keepable _ _ _⟩
 
-/-- The checks of rules 7.3.6 to 7.3.10 keep the invariant. -/
-theorem inv_checkThenAdmit {o : Owner} {s : Nat} {y : Exchange} {r : Request} {b : Behavior}
-    (hs : o.session = some s) (hc : Chain H o.log y)
-    (hh : o.high = y.request.seq) (he : o.ended = decide (Ends y))
-    (hl : ∀ x ∈ o.log, x.request.session = s ∧ x.request.protocol = 2 ∧ Keepable x.response)
-    (hsess : r.session = s) (hprot : r.protocol = 2) (hinv : Inv H o) :
-    Inv H (checkThenAdmit H app o (some (H (.resp y.response))) r b).1 := by
-  unfold checkThenAdmit
-  split
-  · exact hinv
-  split
-  · exact hinv
-  split
-  · exact hinv
-  rename_i hlt hgt hend
-  split
-  · exact hinv
-  rename_i ack h_ack
-  split
-  · exact hinv
-  rename_i hmatch
-  have h_ack' : r.ack = some (H (.resp y.response)) := by
-    rw [h_ack]; simp at hmatch; rw [hmatch]
-  have hseq : r.seq = o.high + 1 := by omega
-  have hlive : o.ended = false := by simpa using hend
-  split
-  · exact hinv
-  rename_i hop
-  split
-  · exact hinv
-  · exact inv_admit hs hc hh he hl hseq h_ack' hop hlive hsess hprot
-
 /-- Every step keeps the invariant. -/
 theorem inv_step {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior) :
     Inv H (step H app o r b).1 := by
-  unfold step
-  split
-  · exact hinv
-  rename_i hprot
-  have hprot : r.protocol = 2 := by simpa using hprot
-  split
-  · -- no session: section 7.1 and rule 7.3.3
-    unfold openStep
-    split
-    · rename_i hseq0
-      split
-      · rename_i hopen
-        split
-        · exact hinv
-        rename_i h_ack
-        split
-        · rename_i bd _
-          split
-          · exact hinv
-          · refine Or.inr ⟨r.session, _, rfl, ?_, rfl, ?_, ?_, ?_⟩
-            · exact Chain.start _ hopen (by simpa using h_ack) hseq0 rfl
-            · simp [hseq0]
-            · simp [Ends, reply, hopen]
-            · intro x hx; simp at hx; subst hx; exact ⟨rfl, hprot, by simp [Keepable, reply]⟩
-        all_goals exact hinv
-      · exact hinv
-    · exact hinv
-  · rename_i s hs
-    split
-    · exact hinv
-    rename_i hsess
-    have hsess : r.session = s := by simpa using hsess
-    rcases hinv with ⟨hn, _, _⟩ | ⟨s', y, hs', hc, hk, hh, he, hl⟩
-    · rw [hn] at hs; cases hs
-    rw [hs] at hs'; cases hs'
-    have hinv : Inv H o := Or.inr ⟨s, y, hs, hc, hk, hh, he, hl⟩
-    split
-    · rename_i k hk'
-      rw [hk] at hk'; cases hk'
-      split
-      · split <;> exact hinv
-      · exact inv_checkThenAdmit hs hc hh he hl hsess hprot hinv
-    · rename_i hk'; rw [hk] at hk'; cases hk'
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected | expired | replay | shutdown => exact hinv
+  | opened bound _ _ protocol opening zero ack =>
+    refine Or.inr ⟨r.session, _, rfl, ?_, rfl, ?_, ?_, ?_⟩
+    · exact Chain.start _ opening ack zero rfl
+    · exact zero.symm
+    · simp [Ends, reply, opening]
+    · intro entry member
+      obtain rfl := List.mem_singleton.mp member
+      exact ⟨rfl, protocol, by simp [Keepable, reply]⟩
+  | admitted last kept session _ live protocol nextSeq ack operation =>
+    rcases hinv with ⟨fresh, _⟩ | ⟨number, previous, current, chain, saved, high, ended, entries⟩
+    · rw [fresh] at session
+      contradiction
+    rw [saved] at kept
+    cases kept
+    rw [current] at session
+    exact inv_admit current chain high ended entries nextSeq ack operation live
+      (Option.some.inj session.symm) protocol
 
 theorem inv_apply {o : Owner} (hinv : Inv H o) (i : Input) : Inv H (apply H app o i) := by
   cases i with
@@ -189,33 +268,12 @@ theorem run_at_most_once (inputs : List Input) :
 theorem step_rejected {o : Owner} {r : Request} {b : Behavior}
     (h : (step H app o r b).2.outcome = .rejected) :
     (step H app o r b).1 = o := by
-  revert h
-  unfold step
-  split
-  · intro; rfl
-  split
-  · unfold openStep
-    repeat' split
-    all_goals first
-      | intro; rfl
-      | intro h; simp [reply] at h
-  · split
-    · intro; rfl
-    split
-    · split
-      · split <;> intro <;> rfl
-      · unfold checkThenAdmit admit
-        repeat' split
-        all_goals first
-          | intro; rfl
-          | intro h; exact absurd h (answer_keepable _ _ _).1
-          | intro h; simp [reply] at h
-    · unfold checkThenAdmit admit
-      repeat' split
-      all_goals first
-        | intro; rfl
-        | intro h; exact absurd h (answer_keepable _ _ _).1
-        | intro h; simp [reply] at h
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected | expired | replay | shutdown => rfl
+  | opened => contradiction
+  | admitted => exact absurd h (answer_keepable _ _ _).1
 
 /-- Rule 7.3.5: the kept request, sent again, gets the kept response again and changes nothing. -/
 theorem step_retransmit {o : Owner} {k : Exchange} (hinv : Inv H o) (hk : o.kept = some k)
@@ -230,30 +288,11 @@ theorem step_retransmit {o : Owner} {k : Exchange} (hinv : Inv H o) (hk : o.kept
 /-- Once the owner stops, it stays stopped and admits nothing: every later state keeps the log. -/
 theorem stopped_step {o : Owner} (hstop : o.stopped = true) (r : Request) (b : Behavior) :
     (step H app o r b).1.stopped = true ∧ (step H app o r b).1.log = o.log := by
-  unfold step
-  split
-  · exact ⟨hstop, rfl⟩
-  split
-  · unfold openStep
-    repeat' split
-    all_goals first
-      | exact ⟨hstop, rfl⟩
-      | simp_all
-  · split
-    · exact ⟨hstop, rfl⟩
-    split
-    · split
-      · split <;> exact ⟨hstop, rfl⟩
-      · unfold checkThenAdmit
-        repeat' split
-        all_goals first
-          | exact ⟨hstop, rfl⟩
-          | simp_all
-    · unfold checkThenAdmit
-      repeat' split
-      all_goals first
-        | exact ⟨hstop, rfl⟩
-        | simp_all
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected | expired | replay | shutdown => exact ⟨hstop, rfl⟩
+  | opened _ _ running | admitted _ _ _ running => exact absurd hstop (by simp [running])
 
 theorem stopped_run {o : Owner} (hstop : o.stopped = true) (inputs : List Input) :
     (run H app o inputs).stopped = true ∧ (run H app o inputs).log = o.log := by

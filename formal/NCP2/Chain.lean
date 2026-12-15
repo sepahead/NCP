@@ -65,7 +65,11 @@ theorem Chain.requests_nodup {xs : List Exchange} {y : Exchange} (hc : Chain H x
 
 private theorem exchange_eq {x y : Exchange} (hq : x.request = y.request)
     (hp : x.response = y.response) : x = y := by
-  cases x; cases y; simp_all
+  cases x
+  cases y
+  cases hq
+  cases hp
+  rfl
 
 /-- Property 8: the identity of the last response commits to the whole accepted history. If `H`
 has no collision among the frames of two histories, equal identities of their last responses
@@ -125,7 +129,7 @@ theorem Chain.ack_index {xs : List Exchange} {y : Exchange} (hc : Chain H xs y) 
       exact ih i hi
     · have hi' : i + 1 = xs.length := by omega
       have hlast : xs[i]'(by omega) = y := by
-        have := hc.getElem_last (by have := hc.ne_nil; cases xs <;> simp_all)
+        have := hc.getElem_last (by omega)
         simpa [show xs.length - 1 = i by omega] using this
       have e1 : (xs ++ [x])[i + 1] = x := by simp [hi']
       have e2 : (xs ++ [x])[i] = y := by rw [List.getElem_append_left (by omega)]; exact hlast
@@ -143,7 +147,7 @@ theorem Chain.live_index {xs : List Exchange} {y : Exchange} (hc : Chain H xs y)
     by_cases hi : i + 1 < xs.length
     · exact ih i hi
     · have hlast : xs[i]'(by omega) = y := by
-        have := hc.getElem_last (by have := hc.ne_nil; cases xs <;> simp_all)
+        have := hc.getElem_last (by omega)
         simpa [show xs.length - 1 = i by omega] using this
       rw [hlast]; exact hlive
 
@@ -220,11 +224,11 @@ theorem Chain.shared_prefix {xs ys : List Exchange} {x y : Exchange}
 
 /-- The first exchange of a chain is an `open` with no acknowledgement. -/
 theorem Chain.head_ack_none {xs : List Exchange} {x : Exchange} (hc : Chain H xs x) :
-    (xs[0]'(by have := hc.ne_nil; cases xs <;> simp_all)).request.ack = none := by
+    (xs[0]'(List.length_pos_iff.mpr hc.ne_nil)).request.ack = none := by
   induction hc with
   | start _ _ h_ack _ _ => exact h_ack
   | extend xs y x hc _ _ _ _ _ ih =>
-    have hpos : 0 < xs.length := by have := hc.ne_nil; cases xs <;> simp_all
+    have hpos : 0 < xs.length := List.length_pos_iff.mpr hc.ne_nil
     rw [List.getElem_append_left hpos]
     exact ih
 
@@ -233,8 +237,8 @@ first response differs, if `H` has no collision among the frames of the two chai
 theorem Chain.ack_disjoint {xs ys : List Exchange} {x y : Exchange}
     (hx : Chain H xs x) (hy : Chain H ys y)
     (hinj : ∀ f ∈ frames xs, ∀ g ∈ frames ys, H f = H g → f = g)
-    (hhead : (xs[0]'(by have := hx.ne_nil; cases xs <;> simp_all)).response ≠
-      (ys[0]'(by have := hy.ne_nil; cases ys <;> simp_all)).response)
+    (hhead : (xs[0]'(List.length_pos_iff.mpr hx.ne_nil)).response ≠
+      (ys[0]'(List.length_pos_iff.mpr hy.ne_nil)).response)
     {r : Request} {z : Exchange} (hz : z ∈ xs) (h_ack : r.ack = some (H (.resp z.response))) :
     r ∉ ys.map (·.request) := by
   intro hmem

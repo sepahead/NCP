@@ -39,27 +39,16 @@ theorem run_append (o : Owner) (a b : List Input) :
 /-- The admitted history only grows: every step keeps it as a prefix. -/
 theorem step_log_prefix {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior) :
     o.log <+: (step H app o r b).1.log := by
-  unfold step
-  split
-  · exact List.prefix_refl _
-  split
-  · rename_i hnone
-    rcases hinv with ⟨_, hl, _⟩ | ⟨s, _, hs, _⟩
-    · unfold openStep
-      repeat' split
-      all_goals first | exact List.prefix_refl _ | simp [hl]
-    · rw [hs] at hnone; cases hnone
-  · split
-    · exact List.prefix_refl _
-    split
-    · split
-      · split <;> exact List.prefix_refl _
-      · unfold checkThenAdmit
-        repeat' split
-        all_goals first | exact List.prefix_refl _ | simp [admit]
-    · unfold checkThenAdmit
-      repeat' split
-      all_goals first | exact List.prefix_refl _ | simp [admit]
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected | expired | replay | shutdown => exact List.prefix_refl _
+  | opened _ fresh =>
+    rcases hinv with ⟨_, empty, _⟩ | ⟨_, _, current, _⟩
+    · simp [empty]
+    · rw [fresh] at current
+      contradiction
+  | admitted => exact ⟨_, rfl⟩
 
 theorem apply_log_prefix {o : Owner} (hinv : Inv H o) (i : Input) :
     o.log <+: (apply H app o i).log := by
@@ -77,38 +66,15 @@ theorem run_log_prefix {o : Owner} (hinv : Inv H o) (inputs : List Input) :
 theorem step_response_logged {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior)
     (h : Keepable (step H app o r b).2) :
     ∃ x ∈ (step H app o r b).1.log, x.response = (step H app o r b).2 := by
-  revert h
-  unfold step
-  split
-  · intro h; simp [Keepable, reject, reply] at h
-  split
-  · unfold openStep
-    repeat' split
-    all_goals first
-      | (intro _; exact ⟨_, List.mem_singleton_self _, rfl⟩)
-      | (intro h; simp [Keepable, reject, reply] at h; done)
-  · rename_i s' hs'
-    rcases hinv with ⟨hn, _, _⟩ | ⟨s, y, hs, hc, hk, _⟩
-    · rw [hn] at hs'; cases hs'
-    split
-    · intro h; simp [Keepable, reject, reply] at h
-    split
-    · rename_i k hk'
-      rw [hk] at hk'; cases hk'
-      split
-      · split
-        · intro; exact ⟨y, hc.last_mem, rfl⟩
-        · intro h; simp [Keepable, reject, reply] at h
-      · unfold checkThenAdmit admit
-        repeat' split
-        all_goals first
-          | (intro _; exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl⟩)
-          | (intro h; simp [Keepable, reject, reply] at h; done)
-    · unfold checkThenAdmit admit
-      repeat' split
-      all_goals first
-        | (intro _; exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl⟩)
-        | (intro h; simp [Keepable, reject, reply] at h; done)
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected | expired | shutdown => simp [Keepable, reject, reply] at h
+  | replay last kept =>
+    obtain ⟨chain, _, _⟩ := kept_facts hinv kept
+    exact ⟨last, chain.last_mem, rfl⟩
+  | opened => exact ⟨_, List.mem_singleton_self _, rfl⟩
+  | admitted => exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl⟩
 
 /-- Every keepable response that the owner sends belongs to an exchange in the history at every
 later time. -/
@@ -131,36 +97,15 @@ besides rejections. -/
 theorem step_keepable {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior)
     (h : (step H app o r b).2.outcome = .ok ∨ (step H app o r b).2.outcome = .declined) :
     Keepable (step H app o r b).2 := by
-  revert h
-  unfold step
-  split
-  · simp [reject, reply]
-  split
-  · unfold openStep
-    repeat' split
-    all_goals simp [reject, reply, Keepable]
-  · rename_i s₀ hs₀
-    rcases hinv with ⟨hn, _, _⟩ | ⟨s, y, hs, hc, hk, _, _, hl⟩
-    · rw [hn] at hs₀; cases hs₀
-    split
-    · simp [reject, reply]
-    split
-    · rename_i k hk'
-      rw [hk] at hk'; cases hk'
-      split
-      · split
-        · intro; exact (hl y hc.last_mem).2.2
-        · simp [reject, reply]
-      · unfold checkThenAdmit admit
-        repeat' split
-        all_goals first
-          | (intro; exact answer_keepable _ _ _)
-          | simp [reject, reply]
-    · unfold checkThenAdmit admit
-      repeat' split
-      all_goals first
-        | (intro; exact answer_keepable _ _ _)
-        | simp [reject, reply]
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected | expired | shutdown => simp [reject, reply] at h
+  | replay last kept =>
+    obtain ⟨_, _, keepable⟩ := kept_facts hinv kept
+    exact keepable
+  | opened => simp [Keepable, reply]
+  | admitted => exact answer_keepable _ _ _
 
 theorem responses_keepable {o : Owner} (hinv : Inv H o) (inputs : List Input) {p : Response}
     (hp : p ∈ responses H app o inputs) (h : p.outcome = .ok ∨ p.outcome = .declined) :
@@ -198,18 +143,16 @@ theorem step_rejected_not_logged {o : Owner} (hinv : Inv H o) (r : Request) (a :
     unfold step; simp [hprot, hs, hsess, hk]
   rw [hstep] at hrej hcode
   split at hrej
-  · rename_i heq
+  next sameSeq =>
     split at hrej
-    · exact (hl y hc.last_mem).2.2.1 hrej
-    · rename_i hne
-      have hxy : x = y := mem_eq_of_nodup_map hc.seq_nodup hx hc.last_mem (by simp [heq, hh])
-      exact hne (by rw [hxy])
-  · rename_i hne
-    simp only [hne, ↓reduceIte] at hcode
-    unfold checkThenAdmit at hcode
-    split at hcode
-    · simp [reject, reply] at hcode
-    · rename_i hlt; omega
+    next sameIdentity =>
+      obtain ⟨_, _, notRejected, _, _⟩ := hl y hc.last_mem
+      exact notRejected hrej
+    next differentIdentity =>
+      have sameEntry := mem_eq_of_nodup_map hc.seq_nodup hx hc.last_mem (by simp [sameSeq, hh])
+      exact differentIdentity (by rw [sameEntry])
+  next differentSeq =>
+    simp [differentSeq, checkThenAdmit, hseqle, reject, reply] at hcode
 
 /-- For every digest `H`, a delayed copy of an executed request is rejected with `seq_stale` once a
 later request has executed. So `seq_stale` says that this frame executed nothing, not that the
@@ -234,38 +177,20 @@ theorem seqStale_after_execution (H : Frame → Id) :
 /-- A step adds to the history only the request that it handles. -/
 theorem step_log_sub {o : Owner} (r : Request) (b : Behavior) :
     ∀ x ∈ (step H app o r b).1.log, x ∈ o.log ∨ x.request = r := by
-  unfold step
-  split
-  · intro x hx; exact Or.inl hx
-  split
-  · unfold openStep
-    repeat' split
-    all_goals first
-      | (intro x hx; exact Or.inl hx)
-      | (intro x hx; simp at hx; subst hx; exact Or.inr rfl)
-  · split
-    · intro x hx; exact Or.inl hx
-    split
-    · split
-      · split <;> (intro x hx; exact Or.inl hx)
-      · unfold checkThenAdmit
-        repeat' split
-        all_goals first
-          | (intro x hx; exact Or.inl hx)
-          | (intro x hx
-             simp only [admit, List.mem_append, List.mem_singleton] at hx
-             rcases hx with hx | rfl
-             · exact Or.inl hx
-             · exact Or.inr rfl)
-    · unfold checkThenAdmit
-      repeat' split
-      all_goals first
-        | (intro x hx; exact Or.inl hx)
-        | (intro x hx
-           simp only [admit, List.mem_append, List.mem_singleton] at hx
-           rcases hx with hx | rfl
-           · exact Or.inl hx
-           · exact Or.inr rfl)
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected | expired | replay | shutdown => exact fun _ member => Or.inl member
+  | opened =>
+    intro entry member
+    obtain rfl := List.mem_singleton.mp member
+    exact Or.inr rfl
+  | admitted =>
+    intro entry member
+    rcases List.mem_append.mp member with earlier | latest
+    · exact Or.inl earlier
+    · obtain rfl := List.mem_singleton.mp latest
+      exact Or.inr rfl
 
 /-- The history contains only requests that the owner received. -/
 theorem run_log_sub {o : Owner} (inputs : List Input) :
@@ -338,59 +263,39 @@ theorem declined_is_final {o : Owner} (hinv : Inv H o) (inputs more : List Input
   rw [huniq x hx hxr]
   simp [Executed, hyp, hd]
 
-/-- The `shutdown` branch: the owner stops, admits nothing, has not admitted the request, and the
-response names it. -/
+/-- A shutdown is possible only for the next sequence with the kept acknowledgement. -/
+theorem shutdown_facts {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior)
+    (h : (step H app o r b).2.code = some .shutdown) :
+    o.stopped = true ∧ (step H app o r b).1 = o ∧
+    (step H app o r b).2.request = H (.req r) ∧ r.seq = o.high + 1 ∧
+    ∃ last, o.kept = some last ∧ r.ack = some (H (.resp last.response)) := by
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected code ordinary => exact absurd (Option.some.inj h) ordinary
+  | expired | opened => simp [reply] at h
+  | replay last kept =>
+    obtain ⟨_, _, _, _, noShutdown⟩ := kept_facts hinv kept
+    exact absurd h noShutdown
+  | admitted =>
+    obtain ⟨_, _, noShutdown⟩ := answer_keepable (H := H) (app := app) o.bound r b
+    exact absurd h noShutdown
+  | shutdown last kept stopped nextSeq ack => exact ⟨stopped, rfl, rfl, nextSeq, last, kept, ack⟩
+
 theorem step_shutdown {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior)
     (h : (step H app o r b).2.code = some .shutdown) :
     o.stopped = true ∧ (step H app o r b).1 = o ∧ r ∉ o.log.map (·.request) ∧
       (step H app o r b).2.request = H (.req r) := by
-  revert h
-  unfold step
-  split
-  · simp [reject, reply]
-  split
-  · unfold openStep
-    repeat' split
-    all_goals simp [reject, reply]
-  · rename_i s₀ hs₀
-    rcases hinv with ⟨hn, _, _⟩ | ⟨s, y, hs, hc, hk, hh, _, hl⟩
-    · rw [hn] at hs₀; cases hs₀
-    split
-    · simp [reject, reply]
-    split
-    · rename_i k hk'
-      rw [hk] at hk'; cases hk'
-      split
-      · split
-        · intro h; exact ((hl y hc.last_mem).2.2.2.2 h).elim
-        · simp [reject, reply]
-      · unfold checkThenAdmit
-        split
-        · simp [reject, reply]
-        split
-        · simp [reject, reply]
-        split
-        · simp [reject, reply]
-        rename_i hlt hgt _
-        split
-        · simp [reject, reply]
-        split
-        · simp [reject, reply]
-        split
-        · simp [reject, reply]
-        split
-        · rename_i hstop
-          intro _
-          refine ⟨hstop, rfl, ?_, rfl⟩
-          intro hmem
-          obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hmem
-          have hin : x.request.seq ∈ List.range o.log.length := by
-            rw [← hc.seqs]; exact List.mem_map_of_mem hx
-          have := hc.last_seq
-          simp at hin; omega
-        · intro h
-          exact ((answer_keepable (H := H) (app := app) o.bound r b).2.2 (by simpa [admit] using h)).elim
-    · rename_i hk'; rw [hk] at hk'; cases hk'
+  obtain ⟨stopped, unchanged, named, nextSeq, last, kept, _⟩ := shutdown_facts hinv r b h
+  obtain ⟨chain, high, _⟩ := kept_facts hinv kept
+  refine ⟨stopped, unchanged, ?_, named⟩
+  intro admitted
+  obtain ⟨entry, member, rfl⟩ := List.mem_map.mp admitted
+  have earlier : entry.request.seq ∈ List.range o.log.length := by
+    rw [← chain.seqs]
+    exact List.mem_map_of_mem member
+  rw [List.mem_range, ← chain.last_seq, ← high, nextSeq] at earlier
+  exact Nat.lt_irrefl _ earlier
 
 /-- Property 5: a request that got `shutdown` is never admitted, at any later time, if no other
 request among the inputs shares its identity. -/
@@ -421,49 +326,9 @@ history. -/
 theorem step_shutdown_ack {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior)
     (h : (step H app o r b).2.code = some .shutdown) :
     ∃ y ∈ o.log, r.ack = some (H (.resp y.response)) := by
-  revert h
-  unfold step
-  split
-  · simp [reject, reply]
-  split
-  · unfold openStep
-    repeat' split
-    all_goals simp [reject, reply]
-  · rename_i s₀ hs₀
-    rcases hinv with ⟨hn, _, _⟩ | ⟨s, y, hs, hc, hk, hh, _, hl⟩
-    · rw [hn] at hs₀; cases hs₀
-    split
-    · simp [reject, reply]
-    split
-    · rename_i k hk'
-      rw [hk] at hk'; cases hk'
-      split
-      · split
-        · intro h; exact ((hl y hc.last_mem).2.2.2.2 h).elim
-        · simp [reject, reply]
-      · unfold checkThenAdmit
-        split
-        · simp [reject, reply]
-        split
-        · simp [reject, reply]
-        split
-        · simp [reject, reply]
-        split
-        · simp [reject, reply]
-        rename_i ack h_ack
-        split
-        · simp [reject, reply]
-        rename_i hmatch
-        split
-        · simp [reject, reply]
-        split
-        · intro _
-          have heq : some (H (.resp y.response)) = some ack := Classical.byContradiction hmatch
-          injection heq with hid
-          exact ⟨y, hc.last_mem, by rw [h_ack, hid]⟩
-        · intro h
-          exact ((answer_keepable (H := H) (app := app) o.bound r b).2.2 (by simpa [admit] using h)).elim
-    · rename_i hk'; rw [hk] at hk'; cases hk'
+  obtain ⟨_, _, _, _, last, kept, ack⟩ := shutdown_facts hinv r b h
+  obtain ⟨chain, _, _⟩ := kept_facts hinv kept
+  exact ⟨last, chain.last_mem, ack⟩
 
 /-- A request that got `shutdown` during a run acknowledged a response in that run's history. -/
 theorem responses_shutdown_ack {o : Owner} (hinv : Inv H o) (inputs : List Input)
@@ -510,19 +375,15 @@ theorem response_step {o : Owner} (inputs : List Input) {p : Response}
 theorem step_rejection_names {o : Owner} (hinv : Inv H o) (r : Request) (b : Behavior)
     (h : (step H app o r b).2.outcome = .rejected) :
     (step H app o r b).2.request = H (.req r) := by
-  have kept (k : Exchange) (hk : o.kept = some k) : k.response.outcome ≠ .rejected := by
-    rcases hinv with ⟨_, _, he, _⟩ | ⟨_, y, _, hc, he, _, _, hl⟩
-    · simp [he] at hk
-    rw [he] at hk
-    cases hk
-    exact (hl _ hc.last_mem).2.2.1
-  revert h
-  unfold step
-  repeat' first | split | unfold openStep | unfold checkThenAdmit
-  all_goals first
-    | (intro; rfl)
-    | (intro hr; exact absurd hr (kept _ (by assumption)))
-    | (intro hr; exact absurd hr (answer_keepable _ _ _).1)
+  have effect := step_effect H app o r b
+  generalize step H app o r b = result at *
+  cases effect with
+  | rejected => rfl
+  | expired | shutdown | opened => contradiction
+  | replay last kept =>
+    obtain ⟨_, _, notRejected, _, _⟩ := kept_facts hinv kept
+    exact absurd h notRejected
+  | admitted => exact absurd h (answer_keepable _ _ _).1
 
 /-- An owner with a session and the end flag keeps its history even through further stops. -/
 theorem ended_run {o : Owner} {s : Nat} (hs : o.session = some s)
@@ -534,9 +395,12 @@ theorem ended_run {o : Owner} {s : Nat} (hs : o.session = some s)
     | stop => exact ih (o := { o with stopped := true }) hs he
     | req r b =>
       have same : (step H app o r b).1 = o := by
-        simp only [step, hs, checkThenAdmit, he, ↓reduceIte]
-        repeat' split
-        all_goals rfl
+        have effect := step_effect H app o r b
+        generalize step H app o r b = result at *
+        cases effect with
+        | rejected | expired | replay | shutdown => rfl
+        | opened _ fresh => rw [hs] at fresh; contradiction
+        | admitted _ _ _ _ live => rw [he] at live; contradiction
       simp only [run, apply, same]
       exact ih hs he
 
