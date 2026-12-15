@@ -163,7 +163,14 @@ The second run took place on 19 November 2026, with the runner at commit `47a61a
 
 ### Third run
 
-The third run took place on 15 December 2026 with `run_bisection.py` at commit `c07127c` across all 10 commits (20 randomized rounds per commit, 400 runs total, 0 disturbed). [`results-3/summary.md`](results-3/summary.md) holds the full table.
+The third run took place on 15 December 2026 with `run_bisection.py` at commit `c07127c` across all 10 commits (20 randomized rounds per commit, 400 runs total, 0 disturbed, 0 spikes per call / ~16 B over pipes). [`results-3/summary.md`](results-3/summary.md) holds the full table.
+
+<a href="../../../docs/figures/ncp2/ncp2-speed-evolution-light.svg">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../../docs/figures/ncp2/ncp2-speed-evolution-dark.svg">
+  <img src="../../../docs/figures/ncp2/ncp2-speed-evolution-light.svg" alt="Ten-commit speed bisection (Panel A) and Protocol 6 pipe latency share breakdown (Panel B) on commit c07127c." width="860">
+</picture>
+</a>
 
 | Commit | SDKs | Rust median (µs) | Step | Python median (µs) | Step | Python calls per exchange |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

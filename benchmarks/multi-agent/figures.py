@@ -23,56 +23,76 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.ticker import FixedLocator, FuncFormatter, LogLocator, NullFormatter  # noqa: E402
 
-# The themes of ../comparison/analyze.py and ../nest-campaign/figures.py.
+# Unified NCP 2.0 publication palette (matches scripts/gen_ncp2_figures.py and benchmarks/comparison/analyze.py).
 THEMES = {
     "light": {
         "surface": "#fcfcfb",
-        "ink": "#0b0b0b",
-        "ink2": "#52514e",
-        "muted": "#898781",
-        "grid": "#e1e0d9",
-        "axis": "#c3c2b7",
-        "accent": "#2a78d6",
-        "other": "#898781",
-        "floor": "#c3c2b7",
+        "card": "#f4f3ee",
+        "border": "#d6d4ca",
+        "ink": "#111110",
+        "ink2": "#454440",
+        "muted": "#6e6c66",
+        "grid": "#e5e3db",
+        "axis": "#bdbbb0",
+        "blue": "#1f64bf",
+        "orange": "#d95724",
+        "teal": "#0d8574",
+        "purple": "#6d48c4",
+        "gold": "#a8740e",
+        "green": "#1b7c4a",
+        "slate": "#5f646d",
+        "red": "#c43838",
+        "accent": "#1f64bf",
+        "other": "#5f646d",
+        "floor": "#5f646d",
     },
     "dark": {
         "surface": "#1a1a19",
-        "ink": "#f0efec",
-        "ink2": "#c3c2b7",
-        "muted": "#898781",
-        "grid": "#2c2c2a",
-        "axis": "#383835",
-        "accent": "#3987e5",
-        "other": "#898781",
-        "floor": "#52514e",
+        "card": "#232321",
+        "border": "#3c3c38",
+        "ink": "#f2f1ed",
+        "ink2": "#cbc9c0",
+        "muted": "#95938b",
+        "grid": "#2d2d2a",
+        "axis": "#4a4a44",
+        "blue": "#549dff",
+        "orange": "#f47e4e",
+        "teal": "#2ec7b0",
+        "purple": "#ae8eff",
+        "gold": "#eab848",
+        "green": "#45c983",
+        "slate": "#9ba1ab",
+        "red": "#f26b6b",
+        "accent": "#549dff",
+        "other": "#9ba1ab",
+        "floor": "#9ba1ab",
     },
 }
 SESSIONS = (1, 4, 16, 64, 256)
 # Mode, label, colour role, marker, filled, line style. Colour, shape, fill, and line together
 # identify a mode, so the figure does not depend on colour alone.
 MODES = [
-    ("all", "call_all (one thread)", "accent", "o", True, "-"),
-    ("split", "8 threads, each with call_all", "accent", "^", False, "--"),
-    ("pool", "one thread for each session", "other", "s", True, "-"),
-    ("sequential", "one call after another", "other", "v", False, ":"),
-    ("raw", "plain pipes, no protocol", "floor", "D", True, "-"),
+    ("all", "call_all (one thread)", "blue", "o", True, "-"),
+    ("split", "8 threads, each with call_all", "teal", "^", False, "--"),
+    ("pool", "one thread per session", "purple", "s", True, "-"),
+    ("sequential", "sequential (one call after another)", "red", "v", False, ":"),
+    ("raw", "raw pipes (no protocol floor)", "slate", "D", False, "-."),
 ]
 
 
-# 8.6 inches (619 pt) wide: GitHub shows a README image at about 830 px, so the figure appears at its
-# own size, and its smallest text, 10 pt, at about 13 px.
-WIDTH = 8.6
-SMALL, BASE, PANEL, TITLE = 10.0, 10.5, 11.5, 14.0
-# The record that the figures show; main() sets it from the schedule.
+WIDTH = 9.4
+KICKER_SIZE, SMALL, BASE, PANEL, TITLE = 8.4, 9.2, 9.8, 10.8, 13.8
+# The record that the figures show; main() sets both from the schedule.
 SOURCE = ""
+KICKER = "NCP 2.0 · MULTI-AGENT BENCHMARK"
 
 
 def framed(subtitle: str, panels: float, legend_rows: int, *args, **kwargs):
-    """A figure with room for a title and a subtitle at the top, and a legend and the source at the
-    bottom, all at fixed distances in inches, and `panels` inches for its axes."""
-    lines, source = textwrap.wrap(subtitle, 96), textwrap.wrap(SOURCE, 100)
-    top, foot, legend = 0.46 + 0.2 * len(lines) + 0.12, 0.22 + 0.19 * len(source), 0.34 * legend_rows
+    """A figure with room for kicker, title, and subtitle at top, and legend and source at bottom."""
+    lines, source = textwrap.wrap(subtitle, 106), textwrap.wrap(SOURCE, 112)
+    top = 0.68 + 0.19 * len(lines) + 0.14
+    foot = 0.22 + 0.18 * len(source)
+    legend = (0.38 * legend_rows + 0.14) if legend_rows else 0.0
     figure, axes = plt.subplots(*args, figsize=(WIDTH, top + panels + legend + foot), **kwargs)
     return figure, axes, (top, foot, legend, lines, source)
 
@@ -80,15 +100,28 @@ def framed(subtitle: str, panels: float, legend_rows: int, *args, **kwargs):
 def finish(figure, theme: dict, title: str, geometry: tuple, handles=None, ncol: int = 3) -> None:
     top, foot, legend, lines, source = geometry
     height = figure.get_figheight()
-    figure.text(0.1 / WIDTH, 1 - 0.12 / height, title, ha="left", va="top", fontsize=TITLE, fontweight="bold",
+    x0 = 0.16 / WIDTH
+    figure.text(x0, 1 - 0.12 / height, KICKER.upper(), ha="left", va="top", fontsize=KICKER_SIZE,
+                fontweight="bold", color=theme["blue"])
+    figure.text(x0, 1 - 0.34 / height, title, ha="left", va="top", fontsize=TITLE, fontweight="bold",
                 color=theme["ink"])
-    figure.text(0.1 / WIDTH, 1 - 0.46 / height, "\n".join(lines), ha="left", va="top", fontsize=BASE,
+    figure.text(x0, 1 - 0.68 / height, "\n".join(lines), ha="left", va="top", fontsize=BASE,
                 color=theme["ink2"], linespacing=1.35)
-    figure.text(0.1 / WIDTH, 0.1 / height, "\n".join(source), ha="left", va="bottom", fontsize=SMALL,
+    figure.text(x0, 0.10 / height, "\n".join(source), ha="left", va="bottom", fontsize=SMALL - 0.6,
                 color=theme["muted"], linespacing=1.3)
     if handles:
-        figure.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.1 / WIDTH, (foot + 0.04) / height),
-                      ncol=ncol, frameon=False, fontsize=SMALL, columnspacing=1.6)
+        figure.legend(
+            handles=handles,
+            loc="lower left",
+            bbox_to_anchor=(x0, (foot + 0.06) / height),
+            ncol=ncol,
+            frameon=True,
+            facecolor=theme["card"],
+            edgecolor=theme["border"],
+            fontsize=SMALL - 0.2,
+            columnspacing=1.3,
+            borderpad=0.45,
+        )
     figure.tight_layout(rect=(0, (foot + legend) / height, 1, 1 - top / height), h_pad=1.4, w_pad=1.6)
 
 
@@ -98,7 +131,7 @@ def style(theme: dict) -> None:
             "font.family": "DejaVu Sans",
             "font.size": BASE,
             "svg.fonttype": "path",
-            "svg.hashsalt": "ncp2-multi-agent",
+            "svg.hashsalt": "ncp2-multi-agent-v2",
             "figure.facecolor": theme["surface"],
             "axes.facecolor": theme["surface"],
             "savefig.facecolor": theme["surface"],
@@ -106,14 +139,14 @@ def style(theme: dict) -> None:
             "axes.labelcolor": theme["ink2"],
             "axes.edgecolor": theme["axis"],
             "axes.labelsize": BASE,
-            "xtick.color": theme["muted"],
+            "xtick.color": theme["ink2"],
             "xtick.labelsize": SMALL,
             "ytick.color": theme["ink2"],
             "ytick.labelsize": SMALL,
             "axes.titlecolor": theme["ink"],
             "axes.titlesize": PANEL,
             "axes.titleweight": "bold",
-            "axes.linewidth": 0.8,
+            "axes.linewidth": 0.85,
         }
     )
 
@@ -122,11 +155,11 @@ def marker_style(theme: dict, role: str, marker: str, filled: bool) -> dict:
     colour = theme[role]
     return {
         "marker": marker,
-        "markersize": 7.0,
-        "markeredgewidth": 1.4,
+        "markersize": 6.8,
+        "markeredgewidth": 1.5,
         "color": colour,
         "markerfacecolor": colour if filled else theme["surface"],
-        "markeredgecolor": theme["muted"] if role == "floor" else colour,
+        "markeredgecolor": colour,
     }
 
 
@@ -172,12 +205,12 @@ def series(
         return
     xs = [x for x, _ in points]
     ys = [entry["statistic_us"] for _, entry in points]
-    colour = theme["muted"] if role == "floor" else theme[role]
-    axis.plot(xs, ys, linestyle=line, linewidth=2.2 if role == "accent" and line == "-" else 1.4, color=colour)
+    colour = theme[role]
+    axis.plot(xs, ys, linestyle=line, linewidth=2.3 if role == "blue" and line == "-" else 1.7, color=colour, zorder=3)
     for x, entry in points:
         low, high = entry["range_us"]
-        axis.plot([x, x], [low, high], color=colour, linewidth=1.4)
-    axis.plot(xs, ys, linestyle="none", **marker_style(theme, role, marker, filled))
+        axis.plot([x, x], [low, high], color=colour, linewidth=1.5, zorder=3)
+    axis.plot(xs, ys, linestyle="none", zorder=4, **marker_style(theme, role, marker, filled))
 
 
 def fanout(configs: dict, theme: dict, path: Path) -> None:
@@ -206,13 +239,14 @@ def fanout(configs: dict, theme: dict, path: Path) -> None:
             [],
             [],
             linestyle=line,
-            color=theme["muted"] if role == "floor" else theme[role],
+            color=theme[role],
+            linewidth=2.2 if role == "blue" and line == "-" else 1.7,
             label=label,
             **{k: v for k, v in marker_style(theme, role, marker, filled).items() if k != "color"},
         )
         for _, label, role, marker, filled, line in MODES
     ]
-    finish(figure, theme, "One host and N owners: the time of one round", geometry, handles, ncol=3)
+    finish(figure, theme, "One Host and N Owners: Fan-Out Round Latency", geometry, handles, ncol=3)
     save(
         figure,
         path,
@@ -234,8 +268,8 @@ def rounds(configs: dict, hypotheses: dict, theme: dict, path: Path) -> None:
     same = "the same final state in every run" if hypotheses["R2"]["holds"] else "final states as analysed"
     differ = "final states that differ between runs" if hypotheses["R3"]["holds"] else "final states as analysed"
     arms = [
-        ("rounds", f"Rounds: {same}", "accent", "o", True, "-"),
-        ("arrival", f"Order of arrival: {differ}", "other", "s", False, "--"),
+        ("rounds", f"Rounds (fixed order): {same}", "blue", "o", True, "-"),
+        ("arrival", f"Order of arrival: {differ}", "orange", "s", False, "--"),
     ]
     for mode, _, role, marker, filled, line in arms:
         series(axis, theme, [(n, configs.get(f"R-{mode}-n{n}")) for n in SESSIONS], role, marker, filled, line)
@@ -246,12 +280,13 @@ def rounds(configs: dict, hypotheses: dict, theme: dict, path: Path) -> None:
             [],
             linestyle=line,
             color=theme[role],
+            linewidth=2.2 if role == "blue" else 1.8,
             label=label,
             **{k: v for k, v in marker_style(theme, role, marker, filled).items() if k != "color"},
         )
         for _, label, role, marker, filled, line in arms
     ]
-    finish(figure, theme, "N agents and one owner: rounds and the order of arrival", geometry, handles, ncol=1)
+    finish(figure, theme, "N Agents Sharing One Owner: Rounds vs Order of Arrival", geometry, handles, ncol=1)
     save(
         figure,
         path,
@@ -271,17 +306,24 @@ def mpi(configs: dict, theme: dict, path: Path) -> None:
     )
     labels = ["no MPI", "1", "2", "4", "8"]
     for axis, (spikes, name) in zip(
-        axes, ((0, "0 spikes"), (1788, "1788 spikes"), (87381, "87381 spikes, 1 MiB")), strict=True
+        axes,
+        (
+            (0, "0 spikes/call (~16 B)"),
+            (1788, "1,788 spikes/call (21 KiB)"),
+            (87381, "87,381 spikes/call (1 MiB)"),
+        ),
+        strict=True,
     ):
         for x, ranks in enumerate((0, 1, 2, 4, 8)):
             entry = configs.get(f"M-ranks{ranks}-spikes{spikes}")
             if not entry or "statistic_us" not in entry:
                 continue
-            role = "floor" if ranks == 0 else "accent"
-            colour = theme["muted"] if role == "floor" else theme[role]
+            role = "slate" if ranks == 0 else "blue"
+            colour = theme[role]
             low, high = entry["range_us"]
-            axis.plot([x, x], [low, high], color=colour, linewidth=1.4)
-            axis.plot([x], [entry["statistic_us"]], linestyle="none", **marker_style(theme, role, "o", True))
+            axis.plot([x, x], [low, high], color=colour, linewidth=1.8, zorder=3)
+            axis.plot([x], [entry["statistic_us"]], linestyle="none", zorder=4,
+                      **marker_style(theme, role, "o", filled=(ranks != 0)))
         axis.set_xticks(range(5))
         axis.set_xticklabels(labels)
         axis.set_xlim(-0.6, 4.6)
@@ -290,16 +332,16 @@ def mpi(configs: dict, theme: dict, path: Path) -> None:
             for r in (0, 1, 2, 4, 8)
             if f"M-ranks{r}-spikes{spikes}" in configs
         ]
-        axis.set_ylim(0, 1.1 * max(tops) if tops else 1)  # room above the highest bar
+        axis.set_ylim(0, 1.15 * max(tops) if tops else 1)  # room above the highest bar
         axis.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
-        axis.grid(axis="y", color=theme["grid"], linewidth=0.6)
+        axis.grid(axis="y", color=theme["grid"], linewidth=0.7)
         axis.set_axisbelow(True)
         for side in ("top", "right"):
             axis.spines[side].set_visible(False)
-        axis.set_title(name, loc="left")
+        axis.set_title(name, loc="left", fontsize=PANEL - 0.5)
         axis.set_xlabel("MPI ranks")
-    axes[0].set_ylabel("time of one call (µs)")
-    finish(figure, theme, "The rank-0 owner of an MPI program: the time of one call", geometry)
+    axes[0].set_ylabel("Median call time (µs)")
+    finish(figure, theme, "Rank-0 Owner of an MPI Program: Call Latency by Payload Size", geometry)
     save(
         figure,
         path,
@@ -315,9 +357,10 @@ def main() -> None:
     analysis = json.loads((results / "analysis.json").read_text())
     configs, hypotheses = analysis["configurations"], analysis["hypotheses"]
     schedule = json.loads((results / "schedule.json").read_text())
-    global SOURCE
+    global SOURCE, KICKER
+    KICKER = f"NCP 2.0 · Multi-Agent Benchmark · Pre-Rev-3 ({schedule['commit'][:7]})"
     SOURCE = (
-        f"Multi-agent benchmark, {schedule['created_utc'][:10]}, one laptop. NCP 2 SDKs of commit "
+        f"Multi-agent benchmark, {schedule['created_utc'][:10]}, one laptop (Apple M4 Max). NCP 2 SDKs of commit "
         f"{schedule['commit'][:7]}, before revision 3. Values: {results.name}/summary.md."
     )
     out = results / "figures"

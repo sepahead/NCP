@@ -1,24 +1,24 @@
 # NCP 2 in plain words
 
-This guide explains NCP 2 for readers without a background in protocols.
-The [specification](../spec/NCP-2.md) is the exact definition; where this guide and the specification differ, the specification is correct.
-NCP 2.0 is a release candidate: revision 7 of the specification. The tag and the publication of the packages follow.
+This guide explains NCP 2 for readers without a protocol background.
+The [specification](../spec/NCP-2.md) gives the exact normative definition. If this guide and the specification differ, the specification governs.
+NCP 2.0 is a release candidate at revision 7 of the specification. Tagging and package publication are owner actions.
 
 ## What NCP is for
 
-Research on closed loops connects programs that different people write: a simulated brain (for example NEST), a simulated body or world, monitors, and recorders.
-Each program runs in its own process, and they work in steps.
-One program, the **client**, asks another program, the **owner**, to do one step, and waits for the result.
+Closed-loop research couples independent programs: a simulated brain such as NEST, a simulated body or world, monitors, and recorders.
+Each program runs in its own process, and all programs advance in steps.
+One program, the **client**, asks another program, the **owner**, to run one step and waits for the result.
 
-NCP is the agreement about how these requests and results travel between the programs.
-It makes sure that:
+NCP defines how requests and results travel between programs.
+NCP guarantees four properties:
 
-- no step runs twice, even when a message is repeated;
-- a program always learns whether its step ran, did not run, or possibly ran;
-- damaged messages are detected;
-- a record of the messages can show afterwards exactly what was sent, and in which order.
+- No step runs twice, even when a message repeats.
+- The client always learns whether its step ran, did not run, or possibly ran.
+- Both sides detect damaged messages.
+- A session record shows which frames traveled and in which order.
 
-NCP does not know what a step means. Each application describes its own steps and data in its **contract**.
+NCP does not interpret step contents. Each application defines its steps and data in its **contract**.
 
 ## One step at a time
 
@@ -120,7 +120,7 @@ Requests and streams travel over pipes, Unix domain sockets, TCP, or Zenoh. The 
 <a href="diagrams/ncp2-bindings-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/ncp2-bindings-dark.svg">
-  <img src="diagrams/ncp2-bindings-light.svg" alt="Four cards for the links pipe pair, Unix socket, TCP, and Zenoh, with what each is for, and two cards for streams and for the rounds profile, in which many agents share one owner. A note says that the Python SDK needs only the standard library and the Rust SDK four crates.">
+  <img src="diagrams/ncp2-bindings-light.svg" alt="Four cards for the links pipe pair, Unix socket, TCP, and Zenoh, with what each is for, and two cards for streams and for the rounds profile, in which many agents share one owner. A note says that the Python SDK needs only the standard library and the Rust SDK needs five crates.">
 </picture>
 </a>
 
@@ -151,20 +151,19 @@ The [lockstep profile](../spec/NCP-2-LOCKSTEP.md) numbers the steps with ticks, 
 
 ## How fast it is
 
-These times were measured with the SDKs before revision 3 (23 October to 3 November 2026). Revisions 3 to 7 changed the session rules and the code of the owner and the client, not the frame format; the benchmarks have not run again.
-One call with a small result took 9.0 µs between two Rust programs and 38.8 µs between two Python programs, on one laptop ([comparison protocol 2](../benchmarks/comparison/README.md#results-of-protocol-2)).
-NCP 1.0.1 took 36.1 µs and 469 µs. Over all pairs of languages and sizes, NCP 2 was 4.0 to 167 times faster.
+In [comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6) (15 December 2026, commit `c07127c`), one small call (0 spikes per call, ~16 B) over a pipe took **9.7 µs** in Rust and **34.5 µs** in Python on one Apple M4 Max laptop.
+NCP 1.0.1 took 37.2 µs in Rust and 473.6 µs in Python. Across all language pairs and payload sizes up to 1,788 spikes per call (21 KiB), NCP 2 was **3.8 to 152 times faster**.
 
-<a href="../benchmarks/comparison/results-2/figures/versions_light.svg">
+<a href="../benchmarks/comparison/results-6/figures/versions_light.svg">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../benchmarks/comparison/results-2/figures/versions_dark.svg">
-  <img src="../benchmarks/comparison/results-2/figures/versions_light.svg" alt="NCP 1.0.1 and NCP 2 call times for each language pair and number of spikes, joined by lines: NCP 2 is 4.0 to 167 times faster.">
+  <source media="(prefers-color-scheme: dark)" srcset="../benchmarks/comparison/results-6/figures/versions_dark.svg">
+  <img src="../benchmarks/comparison/results-6/figures/versions_light.svg" alt="NCP 1.0.1 and NCP 2 call times over pipes in protocol 6 (commit c07127c) for each language pair and spike count per call: NCP 2 is 3.8 to 152 times faster.">
 </picture>
 </a>
 
-Coupled to the NEST simulator, an exchange after each 1 ms step added 23 to 32 µs with a Rust client and 50 to 61 µs with a Python client.
-NCP 1.0.1 added 228 to 248 µs and 492 to 524 µs. Sending a message to another process and back without any protocol took 8 to 11 µs.
-Slow exchanges also stayed short: in each configuration, 99 of 100 exchanges added at most 78 µs with a Rust client and 109 µs with a Python client, against 324 µs and 629 µs for NCP 1.0.1 (each value is the middle one of three repeated runs).
+Coupled to NEST (measured before revision 3 in [NEST protocol 5](../benchmarks/nest-campaign/README.md#results-of-protocol-5), not re-timed since), an exchange after each 1 ms step added 23 to 32 µs with a Rust host and 50 to 61 µs with a Python host.
+NCP 1.0.1 added 228 to 248 µs with Rust and 492 to 524 µs with Python. A raw round trip without a protocol took 8 to 11 µs.
+At the 99th percentile, NCP 2 added at most 78 µs with Rust and 109 µs with Python. NCP 1.0.1 added 324 µs and 629 µs. Each value is the median of three repeated blocks.
 
 <a href="../benchmarks/nest-campaign/results-5/figures/overhead_light.svg">
 <picture>
@@ -173,48 +172,48 @@ Slow exchanges also stayed short: in each configuration, 99 of 100 exchanges add
 </picture>
 </a>
 
-One program can also talk to many others at once. Sending one request to each of 256 programs and receiving all 256 answers took 0.92 ms from a Rust program and 2.8 ms from a Python program, because NCP 2 sends every request before it reads the first answer.
-When 64 agents shared one simulated world that applies their requests in rounds, a round took 2.6 ms, every agent saw the same result, and the result never depended on which request arrived first ([multi-agent benchmark](../benchmarks/multi-agent/README.md)).
+One host can also call many owners at once (measured before revision 3 in the [multi-agent benchmark](../benchmarks/multi-agent/README.md)). Calling 256 owners and reading all 256 answers took 0.92 ms in Rust and 2.8 ms in Python. NCP 2 sends all requests before it reads the first response.
+When 64 agents shared one world in rounds, one round took 2.6 ms. Every agent received the same result, and arrival order did not change the final state.
 
-The [benchmark section of the README](../README.md#ncp-2-benchmarks-speed-lag-and-correctness) collects the main values in tables. The [comparison benchmark](../benchmarks/comparison/README.md), the [NEST campaign](../benchmarks/nest-campaign/README.md), and the multi-agent benchmark give all values, with the range over three repeated blocks, and state what each result does not show.
-In both, the protocol of each measurement was fixed, with its fingerprint, before the measurements ran.
+The [README benchmark section](../README.md#ncp-2-benchmarks-speed-lag-and-correctness) collects the main tables. The [comparison benchmark](../benchmarks/comparison/README.md), [equivalent-semantics baseline](../benchmarks/equivalent-baseline/README.md), [Zenoh benchmark](../benchmarks/zenoh-benchmark/README.md), [NEST campaign](../benchmarks/nest-campaign/README.md), and [multi-agent benchmark](../benchmarks/multi-agent/README.md) list every value, block range, and limit.
+Every campaign fixed its protocol with a SHA-256 digest before its runs.
 
 ## How NCP 2 compares with other tools
 
 <a href="diagrams/ncp2-why-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/ncp2-why-dark.svg">
-  <img src="diagrams/ncp2-why-light.svg" alt="A table of NCP 2, gRPC, ZeroMQ, Zenoh, and HTTP/1.1. NCP 2 has four guarantees built in: a request sent again runs once, the client gets a true answer after a failure, each message has a SHA-256 fingerprint, and a verifier can check the session record. The others have none of them built in. The last column gives the time of a small call: 9.9 microseconds in Rust and 52.4 in Python for NCP 2, and 52.9 for ZeroMQ, the fastest other tool in Python.">
+  <img src="diagrams/ncp2-why-light.svg" alt="A table of NCP 2, gRPC, ZeroMQ, Zenoh, and HTTP/1.1. NCP 2 has four guarantees built in: a request sent again runs once, the client gets a true answer after a failure, each message has a SHA-256 fingerprint, and a verifier can check the session record. The others have none of them built in. The last column gives the time of a small call (0 spikes per call): 9.7 microseconds in Rust and 34.5 in Python for NCP 2, faster than gRPC, ZeroMQ, Zenoh, and HTTP/1.1.">
 </picture>
 </a>
 
-| Tool | What it is for | Measured here | What NCP 2 adds |
+| Tool | What it is for | Measured here (Protocol 6, commit `c07127c`) | What NCP 2 adds |
 | --- | --- | --- | --- |
-| gRPC | General calls between programs, over HTTP/2 | In Rust, 46.9 µs for a small call over TCP; NCP 2 took 9.1 µs over a pipe and 24.5 µs over TCP | Each call runs at most once, even when it is sent again; after a failure, the client learns whether it ran; each message has a fingerprint check; the session is a chained record |
-| ZeroMQ, HTTP/1.1, Zenoh | Messages and queries between programs; Zenoh also across networks | In Python, 56 to 75 µs for a small call; NCP 2 took 38.6 µs | The same as for gRPC |
-| MUSIC | Spikes and other data between simulators that run in one MPI job | In this NEST build, exact spikes only with one NEST thread; with T threads, only one channel in T carried its exact spike train | Exact spikes with any number of threads, between separate processes |
+| gRPC | General calls between programs over HTTP/2 | In Rust, 35.1 µs over Unix socket and 47.6 µs over TCP (0 spikes/call). NCP 2 took 9.7 µs over a pipe and 25.2 µs over TCP. | At-most-once execution on retries, truthful verdicts after failure, per-frame SHA-256 checks, and hash-chained transcripts |
+| ZeroMQ, HTTP/1.1, Zenoh | Messages and queries between programs | In Python, 56.4 to 76.8 µs for 0 spikes/call. NCP 2 took 34.5 µs over a pipe. | The same four built-in guarantees |
+| MUSIC | Spike exchange between simulators inside one MPI job | In this NEST build, exact spikes only with 1 NEST thread. With T threads, only 1 channel in T carried its exact spike train. | Exact spikes with any thread count across separate processes |
 
-The [comparison document](design/NCP-2-COMPARISON.md) also lists what NCP 2 lacks, such as typed interfaces with code generation and peer authentication without a shared key, with a source for each statement.
+The [comparison document](design/NCP-2-COMPARISON.md) also compares NCP 2 with HBP/EBRAINS platforms (NRP-core, TVB–NEST co-simulation, NEST Server), Blue Brain tools (ZeroEQ, SONATA, CoreNEURON), Arbor, PyNN, and co-simulation standards (FMI 3.0, DCP, HELICS, HLA), and lists what NCP 2 omits.
 
-These numbers come from one laptop. With 1 MiB of data in each call, the tools without a fingerprint check were faster than NCP 2, by about the time that the check takes.
-A second run gave every other tool the same fingerprint check as NCP 2, added by the benchmark. Then NCP 2 was the fastest in every case, from an empty result to 1 MiB, in Rust and in Python. The times in the table and these runs used the SDKs before revision 3.
-A third run, with revision 7, found each small call 1.2 times slower in Rust and 1.5 times slower in Python, while the other tools kept their times ([comparison protocol 3](../benchmarks/comparison/README.md#results-of-protocol-3)). Nearly all of the cost comes from revision 3, which added state copies and checks to every call ([status of NCP 2](NCP-2-STATUS.md#why-revision-7-is-slower)). A speed change of 19 November 2026 removed a part of it: a small call then took 9.9 µs in Rust and 52.4 µs in Python, as fast as ZeroMQ, the fastest other tool in Python ([comparison protocol 5](../benchmarks/comparison/README.md#results-of-protocol-5)). With the same check, NCP 2 is the fastest in every case in Rust. In Python, it is the fastest with no spikes, with 1,788 spikes, and with 1 MiB, and ZeroMQ is faster with 127 spikes.
+These values come from one Apple M4 Max laptop. At 1 MiB per call (87,381 spikes per call), tools without an integrity check are faster by about the time of SHA-256.
+When every tool adds the same SHA-256 check at both ends, NCP 2 is the fastest measured protocol at every payload size (0, 127, 1,788, and 87,381 spikes per call, ~16 B to 1 MiB) in both Rust and Python. NCP 2 leads over pipes up to 1,788 spikes per call and over Unix sockets at 1 MiB.
+Revision 3 slowed Python small calls when it introduced pure immutable state machines. The December 2026 optimization (`3d9e213`) cut Python function calls per exchange from 292 to 162, making Python faster than pre-revision-1 protocol 2 while keeping pure state machines and all revision-7 rules intact ([speed bisection](../benchmarks/comparison/speed-by-revision/README.md#third-run)).
 
-<a href="../benchmarks/comparison/results-3/figures/integrity_light.svg">
+<a href="../benchmarks/comparison/results-6/figures/integrity_light.svg">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../benchmarks/comparison/results-3/figures/integrity_dark.svg">
-  <img src="../benchmarks/comparison/results-3/figures/integrity_light.svg" alt="Call time of NCP 2 revision 7 against gRPC, ZeroMQ, HTTP/1.1, Zenoh, and a raw pipe that each add a SHA-256 fingerprint to every message, for Rust and Python and four message sizes, on log scales. In Rust, NCP 2 is the fastest in every panel; in Python, ZeroMQ over ipc is faster with up to 127 spikes and Zenoh with 1788.">
+  <source media="(prefers-color-scheme: dark)" srcset="../benchmarks/comparison/results-6/figures/integrity_dark.svg">
+  <img src="../benchmarks/comparison/results-6/figures/integrity_light.svg" alt="Call time of NCP 2 in protocol 6 (commit c07127c) against gRPC, ZeroMQ, HTTP/1.1, Zenoh, and a raw pipe that each add a SHA-256 fingerprint to every message, for Rust and Python across 0, 127, 1,788, and 87,381 spikes per call (~16 B to 1 MiB), on log scales. NCP 2 is the fastest protocol in every panel in both Rust and Python.">
 </picture>
 </a>
 
 ## How we know that it works
 
-- **Proofs.** A model of the owner's rules and of a client that follows the client rules, written in the Lean proof assistant, has nineteen proved claims for every possible sequence of inputs: for example, that the owner runs each request at most once and in order, that two openings with different nonces share no request, and that every verdict "ran" or "did not run" of the client is true ([`formal/`](../formal/README.md)). Eleven injected defects each break the proof of the claim that forbids them. The proofs cover the models, not the program code.
-- **Model check.** A program drives the real client and owner of the Python SDK through every reachable state of small sessions, about 5.2 million states, in which messages are lost, repeated, delayed, or reordered, the owner restarts or stops, and a faulty client sends wrong requests. It checks all eight properties of the specification in every state ([`model/`](../model/README.md)). Its first run found the gap that the client rule for a rejected request now closes. A second check does the same for the lockstep profile, with copies of every frame, restarts, and a second client: a step that recovery says did not run never runs, also across restarts to an earlier saved clock, and every reason that the owner gives for a decline is true.
-- **The real owners against the proved model.** The Python and Rust owners give the same answer as the compiled Lean model on 20,000 random traces with copies, restarts, and stops ([`model/`](../model/README.md)).
-- **Shared tests.** The Rust and Python versions pass the same test vectors, every requirement of the specification is mapped to the checks that test it, and a test compares their answers on 200,000 random and damaged messages ([`conformance/`](../conformance/README.md)).
-- **Real faults.** In 8,730 trials with real programs, over pipes, Unix domain sockets, and TCP, with Rust and Python on both sides, a relay damaged, cut, or repeated messages, programs were killed, steps stalled, and messages were too large. No client accepted a wrong result, no owner ran a step twice, and no client was told something false about a step. Nine runs of up to 1,000,000 calls kept their memory and open files constant ([fault campaign](../benchmarks/fault-campaign/README.md#results-of-protocol-5)). These trials ran with the SDKs before revision 3. With revision 7, the 4,560 trials over Unix domain sockets and TCP ran again, with the same result ([protocol 6](../benchmarks/fault-campaign/README.md#results-of-protocol-6)); the trials over pipes and the long runs did not. Over the Zenoh binding, where messages are lost, repeated, delayed, and replayed in normal operation, 960 more trials with revision 7 found the same: every session with such faults completed with each step run once, and after a killed owner the client reported the last step as possibly executed ([protocol 7](../benchmarks/fault-campaign/README.md#results-of-protocol-7)).
-- **Exact data.** Coupled to NEST, both versions received exactly the spikes that NEST recorded, each neuron and time, in all 96 trials of a content test, with up to 8 threads and 10,000 neurons: 42,026,126 spikes compared ([NEST campaign](../benchmarks/nest-campaign/README.md#results-of-content-protocol-2)). With revision 7, the same held for eight networks of seven neuron models, Hodgkin-Huxley, Izhikevich, stochastic, precise-timing, and plastic ones among them, in 216 trials: every spike, the exact float64 offset of each precise spike time, and every sample of the membrane potential of 20 neurons arrived bit for bit ([content protocol 3](../benchmarks/nest-campaign/README.md#results-of-content-protocol-3)).
+- **Proofs.** Lean 4 proves **48 claims** for the owner, client, nameless byte-stream notices, retries, offline transcript scan, unbounded Lockstep (under explicit `SafeRestarts`, with constructive counterexamples `LockstepTermReuse` and `unsafe_reuse_false_notRun`), and unbounded N-member Rounds. The proofs use only `{propext, Classical.choice, Quot.sound}` and pass `leanchecker --fresh Audit` ([`formal/`](../formal/README.md), [branch audit](../formal/AUDIT.md)). All **51/51** injected model defects break their target proofs. The proofs cover the formal models, not the Rust or Python source code.
+- **Exhaustive model checks.** Real SDK code runs through every reachable state of bounded sessions: **5.15 million** Python core states (up to two faults, 13/13 mutants), **565,424** Python Lockstep worlds (one fault across restores, 17/17 mutants), **1,862** Python Rounds worlds (R1–R9, 12/12 mutants), and **36,352** compiled Rust worlds (`faults <= 3`, 3/3 mutants, [`model/`](../model/README.md)).
+- **Real SDKs against the proved model.** Python and Rust owners match the compiled Lean model on **20,000** random traces (159,841 requests, 10/10 self-test defects caught). Twenty-four client and transcript oracle checks pass across Python and Rust ([`formal/ORACLE.md`](../formal/ORACLE.md)).
+- **Shared tests and differential fuzzing.** Rust and Python pass the same conformance vectors. Every specification requirement maps to its checks in `conformance/requirements.json`. Differential fuzzing compares both decoders on **200,000** random and damaged frames with zero differences ([`conformance/`](../conformance/README.md)).
+- **Real faults.** On commit `c07127c`, **4,560** real-process trials ran over Unix domain sockets and TCP ([protocol 10](../benchmarks/fault-campaign/README.md#results-of-protocols-10-and-11), E1–E8) and **960** ran over Zenoh ([protocol 11](../benchmarks/fault-campaign/README.md#results-of-protocols-10-and-11), E1–E4, Z1–Z2, 840/840 network-only trials completed). Zero wrong results, zero duplicate steps, and zero false verdicts occurred. Earlier pre-rev-3 pipe trials (4,170 trials) and nine soaks up to 1,000,000 calls also passed with constant memory and open files.
+- **Exact data with NEST.** On commit `c07127c`, **216** trials ran across eight NEST networks and seven neuron models on 1 to 8 threads. Both Python and Rust hosts matched NEST's internal recorder bit for bit: **66,165,804 spikes** (**5,071,542** off-grid float64 offsets) and **172,713,600** float64 membrane-potential samples ([content protocol 5](../benchmarks/nest-campaign/README.md#results-of-content-protocol-5)).
 
 ## What NCP 2 does not do
 

@@ -17,8 +17,8 @@ serde_json = "1"
 
 ## An owner and a client
 
-An owner runs an application's operations; a client sends requests to it.
-They agree on a contract, a JSON document that both identify by the SHA-256 digest of its exact bytes (specification, section 11):
+An owner runs an application's operations, and a client sends requests to the owner.
+Both sides agree on a contract, a JSON document identified by the SHA-256 digest of its exact bytes (specification, section 11):
 
 ```json
 {"ncp_contract": 1, "application": "counter", "version": "1", "operations": {"add": {}}, "streams": {}}
@@ -80,14 +80,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`validate` must not change state: a declined request leaves the application as it was.
-Decline a valid request that the application's state does not permit now with `Err(ncp::conflict("world.busy", "busy"))`, and add a reason to any decline with `.reason(...)`. A reason is a name for programs; list the reasons of an operation in its contract with `"ncp.reasons": ["world.busy"]`, and the owner gives no other reason of the application for it. Act on the code and `Error::reason()`, never on the detail, which is for people.
-`execute` runs each admitted request at most once, also when the client sends a request again after a lost response.
-Dropping the channel of `spawn` ends the child.
+`validate` must not change state: a declined request leaves the application unchanged.
+To decline a valid request that current state does not permit, return `Err(ncp::conflict("world.busy", "busy"))`, and attach a reason to any decline with `.reason(...)`. A reason is a machine-readable name. List each operation's allowed reasons in its contract under `"ncp.reasons": ["world.busy"]`, and the owner returns no other application reason for that operation. Act on the code and `Error::reason()`, never on `detail` (which is for human readers).
+`execute` runs each admitted request at most once, even when the client sends a request again after a lost response.
+Dropping the channel returned by `spawn` terminates the child process.
 
 ## Outcomes
 
-`Client::call` returns the decoded `ok` response, or an `Error`. Each one says whether the request executed (specification, section 7.7, property 7); `Error::executed()` gives it for every variant:
+`Client::call` returns the decoded `ok` response or an `Error`. Each variant reports whether the request executed (specification, section 7.7, property 7), and `Error::executed()` exposes it uniformly:
 
 | Error | Executed | Meaning |
 | --- | --- | --- |
@@ -124,29 +124,32 @@ An owner can serve several contracts of one application, for example two version
 | Connection | Owner side | Client side |
 | --- | --- | --- |
 | Pipes to a child process | `serve_stdio(&mut owner)` | `spawn(command)` |
-| A socket pair to a child process, with time limits | `serve_stdio(&mut owner)` | `spawn_unix(command)` |
+| Socket pair to a child process (with timeouts) | `serve_stdio(&mut owner)` | `spawn_unix(command)` |
 | Unix domain socket | `serve_unix(path, make_owner, limits)` | `connect_unix(path)` |
 | TCP | `serve_tcp(address, false, make_owner, limits)` | `connect_tcp(address, false)` |
+| Composable / in-process channels | `serve_channel(&mut owner, &mut ch)` | `MemoryChannel::pair()`, `TappedChannel`, `Box<dyn Channel>` |
 
-A connection carries one session. `serve_unix` and `serve_tcp` call `make_owner()` for each connection, run each session in its own thread, and take `Limits` for the number of sessions and the time limits of frames and idle sessions. `Server::stop` sends each session the shutdown response, after the owner has answered every request that it read.
-TCP accepts only loopback addresses unless the second argument is `true`; use that only on a trusted cluster network.
-Between computers, or over a network that can lose messages, use the optional [Zenoh binding](https://github.com/sepahead/NCP/blob/main/bindings/zenoh/README.md) (crate `sepahead-ncp-zenoh`), with mutual TLS and access control on networks that are not trusted.
-`set_timeout(Some(limit))` on a socket channel sets a time limit for each response: a call whose response does not arrive in time ends the session with `local.timeout`, possibly executed. A pipe takes no time limit; start the child with `spawn_unix` to give it one.
-The binding sets 1 MiB socket buffers and `TCP_NODELAY`.
-To call many sessions at once, use `ncp::call_all(&mut clients, op, bodies)`.
-It sends every request before it reads the first response, so the owners work at the same time without a thread for each session, and it returns each session's result in its place.
+A connection carries one session. `serve_unix` and `serve_tcp` call `make_owner()` for each connection, run each session in its own thread, and take `Limits` for session count, frame timeouts, and idle timeouts. `Server::stop` sends each session the shutdown response after the owner answers every request that it read.
+TCP accepts only loopback addresses unless the second argument is `true`. Set `allow_remote = true` only on a trusted cluster network.
+Between computers, or over a lossy network, use the optional [Zenoh binding](https://github.com/sepahead/NCP/blob/main/bindings/zenoh/README.md) (crate `sepahead-ncp-zenoh`) with mutual TLS and access control on untrusted networks.
+`set_timeout(Some(limit))` on a socket channel sets a response time limit. If no response arrives in time, the session ends with `local.timeout` and `Executed::Unknown`. Pipes do not support timeouts, so start a child with `spawn_unix` when you need a timeout.
+The socket binding sets 1 MiB socket buffers and `TCP_NODELAY`.
+To call many sessions at once (homogeneous or heterogeneous via `Box<dyn Channel>`), use `ncp::call_all(&mut clients, op, bodies)` or `ncp::call_all_heterogeneous`.
+It sends every request before reading the first response, so owners work in parallel without one thread per session, and returns each session's result in place.
 
-The crate is tested on Linux and macOS. It also builds for Windows, without the Unix domain socket functions, but it is not tested there.
+The crate is tested on Linux and macOS. It also builds for Windows (without Unix domain socket functions), but Windows is not tested.
 
 ## Profiles, streams, and transcripts
 
-`Lockstep` and `LockstepClient` implement revision 5 of the [lockstep profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-LOCKSTEP.md): each step names the tick that it advances to, and one opening at a time holds the ticks. After a lost session, a new session takes the ticks with the request `ncp.lockstep.take`, whose response tells the client whether its last step ran; a delayed copy of that step can no longer run, and a copy of an old `open` takes nothing.
-Ask for the feature with `ncp::lockstep::parameters()`. `LockstepClient::recover` returns `Executed::Yes`, `No`, or `Unknown`, and goes on in the new session in each case; `LockstepClient::take` takes the ticks again in the same session after a step declined with the reason `ncp.lockstep.holder`.
-The clock has a history identity. `Lockstep::restored` takes it as its last argument: pass `Some(history)` only if no step started after the saved clock, and `None` otherwise, so that the owner draws a new one and a client that lost a step gets no verdict rather than a false "did not run". Serve monitors with `lockstep.reader()`: they read the clock and cannot take the ticks.
-Make `Lockstep` the outermost handler of the owner: it reserves the clock from the check of a take or a step to its execution, so a handler around it that declines after its check leaves every later take and step waiting. The application and the clock share one lock, so while a step runs, every request of every session that reaches the application waits.
-`Publisher` numbers and chains the messages of a stream under a unique stream identifier; `Subscriber` reports each frame as accepted (with the number of lost messages before it), joined, a repeat, a conflict, a broken chain, an unknown contract, or a bad frame.
-`Tap` records the frames that a channel sends and receives (`with_tap` on a channel), with a hash chain over the records, and `transcript::verify` checks the digests, the sequence numbers, the acknowledgements, and the chain.
-A tap gives each record to the operating system before the frame is sent, so a transcript keeps every record up to a crash of the recording program.
+`Rounds` and `RoundRecord` (`ncp::rounds`) implement revision 3 of the [rounds profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-ROUNDS.md) with full parity to Python: many agents share one owner, each round executes submissions in fixed roster order, and every agent receives the identical round record.
+
+`Lockstep` and `LockstepClient` implement revision 5 of the [lockstep profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-LOCKSTEP.md). Each step names its target tick, and one opening at a time holds the ticks. After a lost session, a new session takes the ticks with `ncp.lockstep.take`, whose response tells the client whether its last step ran. A delayed copy of that step can no longer run, and a copy of an old `open` takes nothing.
+Request the feature with `ncp::lockstep::parameters()`. `LockstepClient::recover` returns `Executed::Yes`, `No`, or `Unknown`, and continues in the new session in each case. Call `LockstepClient::take` to retake the ticks in the same session after a decline with reason `ncp.lockstep.holder`.
+The clock carries a history identity. Pass `Some(history)` to `Lockstep::restored` only when no step started after that clock was saved. Pass `None` otherwise so the owner draws a new history identity and a client that lost a step gets no verdict instead of a false "did not run". Serve read-only monitors with `lockstep.reader()`: monitors read the clock and cannot take the ticks.
+Make `Lockstep` the outermost handler of the owner. It reserves the clock from validating a take or step until execution finishes, so an outer handler that declines after validation leaves later takes and steps waiting. The application and clock share one lock, so while a step runs, other requests to the application wait.
+`Publisher` numbers and chains stream messages under a unique stream identifier. `Subscriber` classifies each frame as accepted (with lost-message count), joined, repeat, conflict, broken chain, unknown contract, or bad frame.
+`Tap` records every sent and received frame (`with_tap` or `TappedChannel`) in a hash-chained transcript, and `transcript::verify` checks digests, sequence numbers, acknowledgements, and chain integrity.
+A tap flushes each record to the operating system before sending the frame, so the transcript keeps every record up to a crash of the recording program.
 
 ## Options
 
@@ -166,4 +169,4 @@ cargo test --release
 ```
 
 The tests include the shared conformance vectors of `../conformance` and, when `python3` is available, a session with the Python owner.
-The examples are the owners and clients of the benchmarks and of the conformance tools: `echo_owner`, `bench_client`, `model_owner`, `conformance_owner`, `decode_corpus`, and `lockstep_owner`.
+The examples provide benchmark, model-checking, oracle, and conformance binaries: `echo_owner`, `bench_client`, `model_owner`, `conformance_owner`, `decode_corpus`, `lockstep_owner`, `oracle_probe`, and `rust_model_check`.

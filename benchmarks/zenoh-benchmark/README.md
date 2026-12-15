@@ -4,11 +4,18 @@ This benchmark measures the optional NCP 2 Zenoh binding (`sepahead-ncp-zenoh` /
 
 ## Results (`results/`)
 
-Ran on 15 December 2026 on commit `c07127c` (`worktree_clean = true`), Apple M4 Max, macOS 26.5.1, Python 3.15.0, Rust 1.99.1; 120 runs in 3 randomized blocks, 0 disturbed runs. Full data: [`results/summary.md`](results/summary.md) and [`results/analysis.json`](results/analysis.json).
+Ran on 15 December 2026 on commit `c07127c` (`worktree_clean = true`), Apple M4 Max, macOS 26.5.1, Python 3.15.0, and Rust 1.99.1 (120 runs in 3 randomized blocks, 0 disturbed runs). Full data is in [`results/summary.md`](results/summary.md) and [`results/analysis.json`](results/analysis.json). Each call returns `N` spikes (12 bytes per spike: ~16 B, 1.5 KiB, 21 KiB, and 1 MiB).
+
+<a href="../../docs/figures/ncp2/ncp2-latency-comparison-light.svg">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/figures/ncp2/ncp2-latency-comparison-dark.svg">
+  <img src="../../docs/figures/ncp2/ncp2-latency-comparison-light.svg" alt="Three-panel benchmark comparison on commit c07127c; Panel C shows the Zenoh binding and cross-language Rust and Python latency across 0, 127, 1,788, and 87,381 spikes per call." width="860">
+</picture>
+</a>
 
 ### Median call latency across blocks (µs)
 
-| Arm | N = 0 | N = 127 | N = 1,788 | N = 87,381 (1 MiB) |
+| Arm | 0 spikes/call (~16 B) | 127 spikes/call (1.5 KiB) | 1,788 spikes/call (21 KiB) | 87,381 spikes/call (1 MiB) |
 | --- | ---: | ---: | ---: | ---: |
 | **NCP 2 over Zenoh (Rust → Rust)** | **65.12** | **69.92** | **93.17** | **1,127.71** |
 | Raw Zenoh, TCP (Rust → Rust) | 52.50 | 53.92 | 56.33 | 366.92 |
@@ -23,7 +30,7 @@ Ran on 15 December 2026 on commit `c07127c` (`worktree_clean = true`), Apple M4 
 
 ### Added overhead over raw Zenoh + SHA-256 and over NCP 2 TCP
 
-| Comparison | N = 0 | N = 127 | N = 1,788 | N = 87,381 (1 MiB) |
+| Comparison | 0 spikes/call (~16 B) | 127 spikes/call (1.5 KiB) | 1,788 spikes/call (21 KiB) | 87,381 spikes/call (1 MiB) |
 | --- | ---: | ---: | ---: | ---: |
 | Rust: NCP 2 Zenoh / Raw Zenoh + SHA-256 | 1.24x (+12.5 µs) | 1.28x (+15.1 µs) | 1.21x (+16.2 µs) | 1.03x (+36.1 µs) |
 | Rust: NCP 2 Zenoh / NCP 2 TCP | 2.43x (+38.4 µs) | 2.26x (+39.0 µs) | 1.80x (+41.5 µs) | 1.17x (+165.2 µs) |

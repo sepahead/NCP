@@ -27,9 +27,9 @@ NCP has four separate identities:
 NCP 2 has one version for the protocol and its packages: 2.0.0. The magic of every frame and the
 member `ncp` of every message carry the protocol version 2.
 
-- Before the tag `v2.0.0`, the specification has revisions; revision 7 is current. The changelog
+- Before the tag `v2.0.0`, the specification has revisions. Revision 7 is current. The changelog
   and sections 12 to 16 of the [design record](docs/design/NCP-2-DESIGN.md) state what each
-  revision changed. The tag freezes the text; after it, section 19 of the specification lists errata,
+  revision changed. The tag freezes the text. After it, section 19 of the specification lists errata,
   which change no behavior.
 - Before the tag, the packages carry the release candidate of the current revision: `2.0.0rc7` in
   Python and `2.0.0-rc.7` in Rust, and so do the implementation strings in `open` responses and

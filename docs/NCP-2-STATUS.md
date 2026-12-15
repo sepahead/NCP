@@ -11,12 +11,12 @@ its evidence. If this document and the release record differ, the release record
 
 NCP 2 is a release candidate. It is not tagged, not published, and not certified for production use.
 
-- The specification is at revision 7 (with rounds revision 3 and lockstep revision 5). The packages stay at `2.0.0rc7` (Python) and `2.0.0-rc.7` (Rust); final `2.0.0` launch packages have not been built.
+- The specification is at revision 7 (rounds revision 3 and lockstep revision 5). Package versions stay at `2.0.0rc7` (Python) and `2.0.0-rc.7` (Rust). Final `2.0.0` launch packages have not been built.
 - There is no tag, no published package, and no signature.
-- The December 2026 hardening and optimization (`3d9e213` / `c07127c`) recovered the entire revision-3 Python slowdown without changing wire rules or mutable state: in the [third speed bisection](../benchmarks/comparison/speed-by-revision/README.md#third-run), Python dropped to **35.6 µs** (162 calls/exchange, **0.913x** of pre-rev-1 protocol 2) and Rust to **9.5 µs**. In [comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6), a small call took **9.7 µs** in Rust and **34.5 µs** in Python.
-- Both SDKs now have composable channel abstractions (`MemoryChannel`, `TappedChannel`, `Box<dyn Channel>`, `serve_channel`) and full `Rounds` profile parity (Rust `rust/src/rounds.rs` + Python `python/ncp/rounds.py`).
-- Formal verification expanded from 22 to **48 de-obfuscated, kernel-checked Lean 4 claims** covering core exchange, nameless notices, retries, offline transcript verification, unbounded Lockstep (with explicit `SafeRestarts` precondition and constructive counterexamples `LockstepTermReuse` and `unsafe_reuse_false_notRun`), and unbounded N-member Rounds, with **51/51 mutants killed** and only `{propext, Classical.choice, Quot.sound}` axioms.
-- All empirical suites re-ran cleanly (`worktree_clean = true` on `c07127c`): comparison protocol 6 (420 runs), equivalent-semantics layered baseline (192 runs), Zenoh binding benchmark (120 runs), fault protocols 10 and 11 (5,520 trials), NEST exact-content protocol 5 (216 trials), and speed bisection run 3 (400 runs). Nearly all measurements still come from one computer and one author.
+- The December 2026 hardening and optimization (`3d9e213` and `c07127c`) recovered the full revision-3 Python slowdown without changing wire rules or mutable state. In the [third speed bisection](../benchmarks/comparison/speed-by-revision/README.md#third-run), Python dropped to **35.6 µs** (162 calls per exchange, **0.913x** of pre-rev-1 protocol 2) and Rust dropped to **9.5 µs**. In [comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6), a small call (0 spikes per call) took **9.7 µs** in Rust and **34.5 µs** in Python.
+- Both SDKs ship composable channel abstractions (`MemoryChannel`, `TappedChannel`, `Box<dyn Channel>`, `serve_channel`) and full `Rounds` profile parity (`rust/src/rounds.rs` and `python/ncp/rounds.py`).
+- Formal verification grew from 22 to **48 de-obfuscated, kernel-checked Lean 4 claims**. They cover core exchange, nameless notices, retries, offline transcript verification, unbounded Lockstep (with explicit `SafeRestarts` and counterexamples `LockstepTermReuse` and `unsafe_reuse_false_notRun`), and unbounded N-member Rounds. All **51/51** mutants fail their target proofs, and the proofs use only `{propext, Classical.choice, Quot.sound}`.
+- All refreshed empirical campaigns ran cleanly (`worktree_clean = true` on `c07127c`): comparison protocol 6 (420 runs), equivalent-semantics baseline (192 runs), Zenoh binding benchmark (120 runs), fault protocols 10 and 11 (5,520 trials), NEST exact-content protocol 5 (216 trials), and speed bisection run 3 (400 runs). Nearly all measurements still come from one computer and one author.
 
 ## What the evidence shows
 
@@ -86,13 +86,11 @@ certified emergency stop ([known limitations](../KNOWN_LIMITATIONS.md)).
 
 ## Path to the tag
 
-1. The owner decides the scope of the freeze.
-2. Make the Python SDK faster still, or accept its cost on purpose.
-3. If the SDKs change again, run the fault campaigns, the NEST content check, the comparison
-   benchmark, and the speed bisection again.
-4. Run the NEST timings with the final revision.
-5. Get both gates in hosted CI at the commit that the tag names.
-6. The owner tags and publishes ([owner steps](release/NCP-2.0.0.md#owner-steps)).
+1. Decide the freeze scope (owner action).
+2. Finalize co-authors and confirm whether to re-run NEST step-timing and multi-agent timings on the final revision.
+3. If the SDKs change again, re-run the fault campaigns, NEST exact-content check, comparison benchmark, and speed bisection.
+4. Confirm both NCP 2 gates pass in hosted CI on the commit that the tag names.
+5. Bump versions to `2.0.0`, rebuild deterministic archives, tag, and publish ([owner steps](release/NCP-2.0.0.md#owner-steps)).
 
 ## Why revision 7 is slower
 
@@ -232,7 +230,7 @@ They ran the evidence again with every result held:
 
 ### December 2026 optimization: full recovery
 
-On 14–15 December 2026 (`3d9e213`), hot-path optimization across `python/ncp/{frame,messages,contract,owner,client}.py` eliminated redundant per-call validation indirection and tuple/dict allocations while preserving pure immutable state machines, every protocol rule, and all 48 formal claims.
+On 14–15 December 2026 (`3d9e213`), hot-path optimization across `python/ncp/{frame,messages,contract,owner,client}.py` removed redundant per-call validation indirection and object allocations. Pure immutable state machines, all protocol rules, and all 48 formal claims remained unchanged.
 
 In the [third speed bisection](../benchmarks/comparison/speed-by-revision/README.md#third-run) (20 rounds across all 10 commits, 0 disturbed runs):
 
@@ -243,7 +241,7 @@ In the [third speed bisection](../benchmarks/comparison/speed-by-revision/README
 | Nov 2026 speed changes (`9df6b71`) | 9.7 | 54.9 | 248 |
 | **Dec 2026 opt+hardening (`3d9e213`)** | **9.5** | **35.6** | **162** |
 
-Python is now **0.913x** of pre-revision-1 protocol 2 (35.6 vs 39.0 µs; 162 vs 190 calls per exchange), and [comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6) measured **9.7 µs** in Rust and **34.5 µs** in Python over pipes. All refreshed reliability and NEST exact-content campaigns passed on commit `c07127c` with zero violations.
+Python is now **0.913x** of pre-revision-1 protocol 2 (35.6 against 39.0 µs, and 162 against 190 calls per exchange). [Comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6) measured **9.7 µs** in Rust and **34.5 µs** in Python over pipes. All refreshed reliability and NEST exact-content campaigns passed on commit `c07127c` with zero violations.
 
 The process gap is closed in part: the speed bisection can run for each change of the SDKs
 (`run_bisection.py`), and a change of the SDKs needs the fault campaigns, the NEST content check,

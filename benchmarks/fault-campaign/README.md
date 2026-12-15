@@ -1,12 +1,19 @@
 # Fault campaign
 
-This directory holds seven protocols. [Protocols 2 to 7](#protocol-2-ncp-2), at the end, test NCP 2; protocols 4 to 6 add Unix domain sockets, TCP, and the Rust client, [protocol 6](#protocol-6-protocol-5-with-revision-7-of-the-sdks) runs protocol 5 again with revision 7 of the SDKs, and [protocol 7](#protocol-7-revision-7-over-the-zenoh-binding) runs revision 7 over the Zenoh binding.
+This directory holds eleven protocols and a bounded soak.
+Protocol 1 tests NCP 1.0.1.
+[Protocols 2 to 11](#protocol-2-ncp-2) test NCP 2 across pipes, Unix domain sockets, TCP, and the Zenoh binding, with Python and Rust clients and owners.
+[Protocol 6](#protocol-6-protocol-5-with-revision-7-of-the-sdks) runs protocol 5 again with revision 7 of the SDKs, and [protocol 7](#protocol-7-revision-7-over-the-zenoh-binding) runs revision 7 over Zenoh.
+[Protocols 8 and 9](#protocols-8-and-9-protocols-6-and-7-with-the-speed-changes-of-the-sdks) repeat protocols 6 and 7 after the November speed changes.
+[Protocols 10 and 11](#protocols-10-and-11-december-2026-hardened-and-optimized-sdks) repeat them on the December 2026 hardened and optimized SDKs.
 Protocol 1, from here on, is a campaign of 22 October 2026 that drives local NCP 1.0.1 sessions into the failures that the profile names.
 It asks two questions: what happens in each failure, and does any failure make a client accept a wrong result.
 All trials use SDK 1.0.1 with `LocalClient` and a Python or Rust owner on one computer.
 
 [`PROTOCOL.md`](PROTOCOL.md) fixed the trials, design, outcome classes, and hypotheses before the recorded trials (SHA-256 in [`PROTOCOL.sha256`](PROTOCOL.sha256)).
-On 24 October 2026, after the trials, the description of `kill-client` was reworded to the repository's wording rules: it now names the trial process, which kills the client. The text fixed before the trials, whose digest `PROTOCOL.sha256` and the schedule record, is in commit `bbe1d42`; the reworded file has the SHA-256 `c16fc877707f7671f929633ef5ea96c9dfda352982ddd401da91d7511388d863`.
+On 24 October 2026, after the trials, the description of `kill-client` was updated to match the repository wording rules: it now names the trial process, which kills the client.
+The text fixed before the trials, whose digest `PROTOCOL.sha256` and the schedule record, is in commit `bbe1d42`.
+The updated file has the SHA-256 `c16fc877707f7671f929633ef5ea96c9dfda352982ddd401da91d7511388d863`.
 [`PROTOCOL-SOAK.md`](PROTOCOL-SOAK.md) fixed a follow-up for memory growth before its runs.
 
 ## Computer, software, and times
@@ -33,20 +40,24 @@ The 3816 trials ran on 22 October 2026 from 20:57:26 to 21:18:02 UTC, at the NCP
 | Bit flip, owner to client | Python, Rust | 600 each | All detected |
 | Truncated frame, client to owner | Python, Rust | 180 each | All detected |
 | Truncated frame, owner to client | Python, Rust | 180 each | All detected |
-| Owner killed at a random moment | Python | 120 | 109 detected; in 11 the kill came after `finish` |
-| Owner killed at a random moment | Rust | 120 | 111 detected; in 9 the kill came after `finish` |
+| Owner killed at a random moment | Python | 120 | 109 detected, 11 killed after `finish` |
+| Owner killed at a random moment | Rust | 120 | 111 detected, 9 killed after `finish` |
 | Client killed at a random moment | Python | 120 | The owner retired and exited in all 120 |
 | Step stalls three times the time limit | Python | 30 | All detected after 2.04 to 2.14 s, with a 2 s limit |
 | Result larger than the frame | Python | 60 | All `indeterminate`, then retired |
-| Request larger than the frame | Python, Rust | 60 each | All refused before any write; the session then completed |
+| Request larger than the frame | Python, Rust | 60 each | All refused before any write. The session then completed |
 | Backend raises | Python | 60 | All `indeterminate`, then retired |
 | NEST owner raises inside a step | NEST | 30 | All `indeterminate`, then retired |
 | NEST owner killed during a step | NEST | 30 | All detected as `execution_unknown` |
 | Long session | Rust, Python | 3 each | See below |
 
 "Detected" means that the client raised a local error or received `indeterminate`, and then retired.
-No trial accepted a wrong result. Of the 3120 frame trials, 3119 damaged a frame; in one trial the chosen frame index was after the end of the session.
-24 of the damaged frames had the flip in the length prefix. A larger length made the reader wait until the client's time limit; a smaller one ended the frame early.
+No trial accepted a wrong result.
+Of the 3,120 frame trials, 3,119 damaged a frame.
+In one trial, the chosen frame index fell after the end of the session.
+24 of the damaged frames had the flip in the length prefix.
+A larger length made the reader wait until the client time limit.
+A smaller length ended the frame early.
 
 ### Hypotheses
 
@@ -64,7 +75,8 @@ F7 does not hold, and the cause is the harness.
 The Rust soak client kept every call time, 8 bytes per call, so its memory grew by 70 to 75 percent over 300,000 calls.
 The Python client kept a list of call times and grew by 9 to 12 percent over 60,000 calls.
 The owners grew by at most 3.6 percent, and the open descriptors of both processes stayed constant in all six soaks.
-The [bounded soak](PROTOCOL-SOAK.md) repeats the soaks with clients that keep a fixed sample of call times; its results are in [`results-soak`](results-soak).
+The [bounded soak](PROTOCOL-SOAK.md) repeats the soaks with clients that keep a fixed sample of call times.
+Its results are in [`results-soak`](results-soak).
 
 ### Bounded soak
 
@@ -89,9 +101,9 @@ After the first tenth, the Rust processes grew by at most 0.6 percent, and in bl
 ## What this does not show
 
 - The trials cover private pipes between processes on one computer, not a network.
-- A bit flip that SHA-256 cannot detect is possible in principle; no trial found one, and none is expected.
+- A bit flip that SHA-256 cannot detect is possible in principle. No trial found one, and none is expected.
 - The time limit decides how fast a lost length prefix is detected.
-- The soak call times of the third block are slower because the machine was busy; they are not a property of NCP.
+- The soak call times of the third block are slower because the machine was busy. They are not a property of NCP.
 
 ## Protocol 2: NCP 2
 
@@ -99,7 +111,8 @@ After the first tenth, the Rust processes grew by at most 0.6 percent, and in bl
 It drives NCP 2 sessions between the NCP 2 Python client and a Python or a Rust owner into damaged, truncated, and repeated frames, killed owners and clients, stalls, oversized results and requests, and raising handlers, and it adds three soaks.
 Each owner logs every execution before it runs, and each trial compares that log with what the client learned: no step may run twice or out of order, and no step may be reported as executed or not executed against the log.
 
-Before this protocol was fixed, a review of the client against specification 7.6, rule 7 found that both SDKs let a closed connection escape as an input/output error and left the client usable; commit `c24ff2f` fixed this.
+Before this protocol was fixed, a review of the client against specification 7.6, rule 7 found that both SDKs let a closed connection escape as an input/output error and left the client usable.
+Commit `c24ff2f` fixed this defect.
 
 | Path | Content |
 | --- | --- |
@@ -112,7 +125,9 @@ Before this protocol was fixed, a review of the client against specification 7.6
 ### Results of protocol 2
 
 The 4,170 trials and 9 soaks ran on 2 November 2026 from 20:04 to 20:17 UTC, from the clean commit `6e8944a`, with Python 3.15.0 and Rust 1.99.1, on the computer above.
-Every scheduled trial ran. Other programs were running, with one-minute load averages of 3.0 to 14.6 before a trial, and the computer ran on battery; only the detection time of a stall is a time measure.
+Every scheduled trial ran.
+Other programs were running, with one-minute load averages of 3.0 to 14.6 before a trial, and the computer ran on battery.
+Only the detection time of a stall is a time measure.
 [`results-2/trials.jsonl`](results-2/trials.jsonl) holds every trial, and [`results-2/analysis.json`](results-2/analysis.json) the analysis.
 
 | Scenario | Owner | Trials | Completed | Ended early | Wrong results |
@@ -142,18 +157,20 @@ Every scheduled trial ran. Other programs were running, with one-minute load ave
 | E8 | Oversized results, raising handlers, and oversized requests end as stated. | yes |
 | E9 | In each soak, every call returns the right result, memory grows by less than 10 % after the first tenth, and open descriptors stay constant after the first tenth. | no: see below |
 
-- **Damaged frames.** Of the 2,400 flipped bits, 1,712 were in the JSON region, 396 in the attachments, 212 in the digest, and 80 in the header. Every damaged request ended its session with `bad_frame`, executed `no`. Every damaged response ended the session with a protocol error, or, when a flip enlarged a length, with a timeout; in both cases the last request was reported as possibly executed, and the log showed that it had executed.
-- **Repeated frames.** A byte stream does not repeat frames, so these trials test only safety. No step ran twice. When the repeated frame was the last one of the session, the session completed (44 trials). Otherwise the client met a response that did not answer its next request and ended the session with a protocol error; the step that it had just sent was the uncertain one.
+- **Damaged frames.** Of the 2,400 flipped bits, 1,712 were in the JSON region, 396 in the attachments, 212 in the digest, and 80 in the header. Every damaged request ended its session with `bad_frame`, executed `no`. Every damaged response ended the session with a protocol error, or with a timeout when a flip enlarged a length. In both cases, the client reported the last request as possibly executed, and the log showed that it had executed.
+- **Repeated frames.** A byte stream does not repeat frames, so these trials test only safety. No step ran twice. When the repeated frame was the last one of the session, the session completed (44 trials). Otherwise the client met a response that did not answer its next request and ended the session with a protocol error. The step that it had just sent was the uncertain one.
 - **Killed owners.** A session with the Rust owner takes a few milliseconds, so the kill often came after the session had ended (88 of 120). In every other trial, the last request was reported as possibly executed, and no other step was uncertain.
 
 **A defect of the harness, found after the runs.** The client chose the frame with `random.Random(seed)`, and the relay drew the bit or the cut with a new `random.Random(seed)` from the same seed.
-Both first draws come from the same random number, so a flipped bit or a cut fell into the part of the frame's range that the frame's index selected, unless the relay's first draw fell beyond the end of the frame.
-All 80 flips in a header hit the first frame of a direction, the `open` request or response, and 25 of them made a length larger, so that the session ended with a timeout after 2 s; no flip hit the header of a step.
+Both first draws came from the same random number, so a flipped bit or a cut fell into the part of the frame range that the frame index selected, unless the first draw of the relay fell beyond the end of the frame.
+All 80 flips in a header hit the first frame of a direction, the `open` request or response.
+Of those 80 flips, 25 made a length larger, so the session ended with a timeout after 2 s.
+No flip hit the header of a step.
 The protocol says that one random bit anywhere in the frame is flipped. Every damaged frame was still detected (E5), but these trials did not cover flips in the header of a step, and the positions were not independent of the frame.
 [Protocol 3](PROTOCOL-3.md) repeats the trials with independent draws.
 
 E9 does not hold by its criterion, for one sample. In the second soak of the Rust client, the last sample, at 9.30 s of a 9.91 s soak, read 1 open descriptor of the owner instead of 6: the client had finished its 1,000,000 calls, and the owner was exiting. Every other sample of all nine soaks had constant descriptors, every call returned the right result, and memory grew by at most 0.69 % (client) and 0 % (owner) after the first tenth.
-The criterion did not exclude samples taken while the processes exit; this protocol is not changed after its runs.
+The criterion did not exclude samples taken while the processes exit. This protocol is not changed after its runs.
 
 | Soak | Calls | Median call (µs) | Client memory growth | Owner memory growth | Open descriptors, client / owner |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -202,9 +219,9 @@ All nine hypotheses hold.
 | E8 | Oversized results, raising handlers, and oversized requests end as stated. | yes |
 | E9 | In each soak, every call returns the right result, memory grows by less than 10 % after the first tenth, and open descriptors stay constant after the first tenth, except in the last sample. | yes |
 
-- **Damaged frames.** Of the 2,400 flipped bits, 1,661 were in the JSON region, 402 in the attachments, 237 in the digest, and 100 in the header, and every frame position of both directions received header flips (7 to 21 each). A damaged request ended its session with `bad_frame`, executed `no`. When a flip made a length larger (24 frames), the receiver waited for bytes that never came, and the client ended the session after its 2 s time limit with the request possibly executed; the logs show that the 11 such step requests did not execute and the 8 such responses answered steps that did. A damaged response otherwise ended the session with a protocol error, and its step had executed.
+- **Damaged frames.** Of the 2,400 flipped bits, 1,661 were in the JSON region, 402 in the attachments, 237 in the digest, and 100 in the header. Every frame position of both directions received header flips (7 to 21 each). A damaged request ended its session with `bad_frame`, executed `no`. When a flip made a length larger (24 frames), the receiver waited for bytes that never arrived, and the client ended the session after its 2 s time limit with the request possibly executed. The logs show that the 11 such step requests did not execute, and the 8 such responses answered steps that did. A damaged response otherwise ended the session with a protocol error, and its step had executed.
 - **Repeated frames, killed owners, and the other scenarios** behaved as in protocol 2: no step ran twice, and at most the last step that the client sent was uncertain.
-- **Soaks.** The median call times vary with the load of the other programs (for example 20.0 µs in the second Rust soak against 8.7 and 9.4 µs in the others); they are not timing results.
+- **Soaks.** The median call times vary with the load of the other programs (for example, 20.0 µs in the second Rust soak against 8.7 and 9.4 µs in the others). They are not timing results.
 
 | Soak | Calls | Median call (µs) | Client memory growth | Owner memory growth | Open descriptors, client / owner |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -229,10 +246,11 @@ Six trials ended without a result. All six were `kill-owner` trials with the Rus
 In each, the trial's timer had killed the owner, which runs as a server, and the driver's cleanup then sent SIGTERM to the owner's process group while the dead owner was not yet reaped.
 macOS answers `killpg` on a group whose only member is a zombie with `EPERM`, which the driver did not catch, so it stopped before it printed the trial's result.
 The protocol counts a scheduled trial without a result against every hypothesis, so **formally, none of E1 to E8 holds**.
-The defect is in the cleanup of the harness, after the session had ended; it is not a behavior of NCP.
+The defect is in the cleanup of the harness, after the session had ended. It is not a behavior of NCP.
 [Protocol 5](#protocol-5-protocol-4-with-a-corrected-cleanup) corrects the cleanup and runs every trial again with new draws.
 
-The six error messages contained the absolute path of the checkout on the benchmark computer; [`results-4/REDACTION.json`](results-4/REDACTION.json) records its replacement by `<checkout>`.
+The six error messages contained the absolute path of the checkout on the benchmark computer.
+[`results-4/REDACTION.json`](results-4/REDACTION.json) records its replacement by `<checkout>`.
 
 | Scenario | Owner | Trials with a result | Completed | Ended early | Wrong results |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -297,7 +315,8 @@ With protocols 2 and 3 over pipes, NCP 2 has now met every fault scenario of thi
 ## Protocol 6: protocol 5 with revision 7 of the SDKs
 
 [`PROTOCOL-6.md`](PROTOCOL-6.md) was fixed on 18 November 2026 (SHA-256 in [`PROTOCOL-6.sha256`](PROTOCOL-6.sha256)) and pushed in commit `2da9b7f` before its trials.
-Protocols 2 to 5 ran with the SDKs before revision 3, which [`PROTOCOL-6.md`](PROTOCOL-6.md) calls revision 2; revisions 3 to 7 changed the session rules and the code of the owner and the client, not the frame format.
+Protocols 2 to 5 ran with the SDKs before revision 3, which [`PROTOCOL-6.md`](PROTOCOL-6.md) calls revision 2.
+Revisions 3 to 7 changed the session rules and the code of the owner and the client, not the frame format.
 Protocol 6 runs every trial of protocol 5 again with revision 7 and the seed 20261118.
 Its harness is that of protocol 5, ported to the interfaces of revision 7 without a change to what a trial does: [`harness/fault_client6.py`](harness/fault_client6.py), [`harness/fault_owner6.py`](harness/fault_owner6.py), and the Rust client in [`harness/rust-client`](harness/rust-client).
 A declined step has the view `declined:CODE`, and the view of a stalled step is `ended:local.timeout:unknown`.
@@ -342,7 +361,12 @@ Revision 7 of the SDKs has now met every fault scenario of protocol 5 over Unix 
 ## Protocol 7: revision 7 over the Zenoh binding
 
 [`PROTOCOL-7.md`](PROTOCOL-7.md) was fixed on 18 November 2026 (SHA-256 in [`PROTOCOL-7.sha256`](PROTOCOL-7.sha256)) and pushed in commit `0249229` before its trials.
-Protocols 2 to 6 ran over links that deliver each frame once and in order, where the kept response, the repeat of a request after a time limit, and the rules for a lost session never act. Protocol 7 runs sessions of the revision 7 Python client against the Python and the Rust owner of the Zenoh binding, each owner in its own process with an execution log, and applies the faults of a network: the client's channel drops, duplicates, or delays a query or a reply, replays an earlier request or the `open`, or applies two such faults to two requests; or the owner is killed around the first sending of a request, and started again or not. [`harness/zenoh_fault7.py`](harness/zenoh_fault7.py) runs one trial, [`run7.py`](run7.py) the schedule, and [`analyze7.py`](analyze7.py) the criteria.
+Protocols 2 to 6 ran over links that deliver each frame once and in order, where the kept response, the repeat of a request after a time limit, and the rules for a lost session never act.
+Protocol 7 runs sessions of the revision 7 Python client against the Python and Rust owners of the Zenoh binding, each owner in its own process with an execution log.
+Each trial injects one of two fault classes.
+In the network class, the client channel drops, duplicates, or delays a query or a reply, replays an earlier request or the `open`, or applies two such faults to two requests.
+In the crash class, the trial kills the owner around the first sending of a request, and either restarts it or leaves it down.
+[`harness/zenoh_fault7.py`](harness/zenoh_fault7.py) runs one trial, [`run7.py`](run7.py) runs the schedule, and [`analyze7.py`](analyze7.py) applies the criteria.
 
 ### Results of protocol 7
 
@@ -367,8 +391,12 @@ The 960 trials ran on 18 November 2026 from 19:52 to 20:13 UTC, from the clean c
 | Z1 | Every trial with faults of the network only completes, with every fault applied. | yes: 840 of 840 |
 | Z2 | Every trial with a killed owner that is not started again ends early. | yes: 60 of 60 |
 
-A session completed after a restart when the owner died before the `open` or after the last step. Of the steps whose verdict was "possibly executed", 38 followed a restart and 46 a kill; the execution log agreed with every verdict of the client.
-This is the first fault campaign of NCP 2 over a link that loses, repeats, delays, and replays messages. It covers the Python client on one computer, over the loopback interface, without a router; the Rust client of the binding is covered by the binding's tests.
+A session completed after a restart when the owner died before the `open` or after the last step.
+Of the steps whose verdict was "possibly executed", 38 followed a restart and 46 followed a kill.
+The execution log agreed with every verdict of the client.
+This is the first fault campaign of NCP 2 over a link that loses, repeats, delays, and replays messages.
+It covers the Python client on one computer, over the loopback interface, without a router.
+The binding tests cover the Rust client of the binding.
 
 ## Protocols 8 and 9: protocols 6 and 7 with the speed changes of the SDKs
 
@@ -407,6 +435,13 @@ The changed SDKs thus meet every fault scenario of protocols 6 and 7 again, with
 Both ran on 15 December 2026 on the clean commit `c07127c` (`worktree_clean = true`), on the power adapter. [`results-10/analysis.json`](results-10/analysis.json) and [`results-11/analysis.json`](results-11/analysis.json) hold every trial and analysis.
 **Every scheduled trial ran, and every hypothesis holds: E1 to E8 in all 4,560 trials of protocol 10, and E1 to E4, Z1, and Z2 in all 960 trials of protocol 11 (0 wrong results, 0 steps run twice, 0 false verdicts).**
 
-- **Protocol 10 (4,560 trials, Unix sockets & TCP):** 1,920 bit flips (`json`: 1,302, `attachments`: 343, `digest`: 201, `header`: 74), 720 truncations, 480 duplicates, 480 owner kills, 240 client kills (owner served a new session in all 240/240), 240 backend exceptions, 240 oversize requests, 120 oversize responses, and 120 stalls (max 2.0111 s against 2.0 s limit). Zero violations across E1–E8.
-- **Protocol 11 (960 trials, Zenoh binding):** all **840 of 840** network-only fault trials (`delay-reply`, `drop-query`, `drop-reply`, `duplicate-query`, `replay-open`, `replay-request`, and `two-faults`, 120 each across Rust and Python owners) completed cleanly; all 60/60 `kill-owner` trials ended early (`45` mid-flight `local.timeout:unknown`); and all 60/60 `restart-owner` trials matched the owner execution log (`7` completed cleanly when restarted outside an active step, `47` mid-flight `session_expired:unknown`). Zero violations across E1–E4, Z1, and Z2.
+<a href="../../docs/figures/ncp2/ncp2-reliability-faults-light.svg">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/figures/ncp2/ncp2-reliability-faults-dark.svg">
+  <img src="../../docs/figures/ncp2/ncp2-reliability-faults-light.svg" alt="Fault outcomes across all 5,520 trials of protocols 10 and 11 (Panel A) and 106/106 adversarial mutant kills across six verification suites (Panel B)." width="860">
+</picture>
+</a>
+
+- **Protocol 10 (4,560 trials, Unix sockets and TCP):** 1,920 bit flips (`json`: 1,302, `attachments`: 343, `digest`: 201, `header`: 74), 720 truncations, 480 duplicates, 480 owner kills, 240 client kills (owner served a new session in all 240/240), 240 backend exceptions, 240 oversize requests, 120 oversize responses, and 120 stalls (max 2.0111 s against 2.0 s limit). Zero violations across E1–E8.
+- **Protocol 11 (960 trials, Zenoh binding):** all **840 of 840** network-only fault trials (`delay-reply`, `drop-query`, `drop-reply`, `duplicate-query`, `replay-open`, `replay-request`, and `two-faults`, 120 each across Rust and Python owners) completed cleanly. All 60/60 `kill-owner` trials ended early (`45` mid-flight `local.timeout:unknown`). All 60/60 `restart-owner` trials matched the owner execution log (`7` completed cleanly when restarted outside an active step, `47` mid-flight `session_expired:unknown`). Zero violations across E1–E4, Z1, and Z2.
 

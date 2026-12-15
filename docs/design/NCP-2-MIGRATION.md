@@ -1,13 +1,13 @@
 # Moving the consumers to NCP 2
 
-Status: plan of 26 October 2026, from a read-only inventory of each consumer's `main` branch.
-It refines the order in section 9 of the [design record](NCP-2-DESIGN.md#9-migration), which governs; each step leaves every project working.
-NCP 1 stays available until the last consumer has moved; the NCP 1 code in this repository is removed only then.
+Status: plan of 26 October 2026, from a read-only inventory of each consumer's `main` branch, updated through 15 December 2026.
+This plan refines the order in section 9 of the [design record](NCP-2-DESIGN.md#9-migration), which governs. Each step leaves every project working.
+NCP 1 stays available until the last consumer moves. NCP 1 code leaves this repository only after that move finishes.
 
 ## 1. Where each consumer uses NCP 1 today
 
-NCP 1 has two surfaces that consumers use: the released local SDK `ncp-local` (1.0.0 and 1.0.1, under `local/`) and the unreleased wire-1.0 candidate (`ncp-core`, `ncp-zenoh`, the TypeScript package `@sepahead/ncp`, at commit `2819dae`).
-The counts are source references on `main`, without vendored copies and documentation; they size the work, they do not measure it.
+NCP 1 has two surfaces that consumers use: the released local SDK `ncp-local` (1.0.0 and 1.0.1, under `local/`) and the unreleased wire-1.0 candidate (`ncp-core`, `ncp-zenoh`, and TypeScript `@sepahead/ncp`, at commit `2819dae`).
+The counts list source references on `main` without vendored copies or documentation. They estimate scope rather than effort.
 
 | Consumer (main) | Wire-1.0 candidate | Local SDK | Change rules |
 | --- | --- | --- | --- |
@@ -30,27 +30,27 @@ The counts are source references on `main`, without vendored copies and document
 
 ## 3. Order and reasons
 
-The steps follow the design record; within a step, the order is a suggestion.
+The steps follow the design record. Within each step, the order is a suggestion.
 
-1. **Local users.** Prisoma `ncp-local-capture`, Galadriel `galadriel-local-adapter` and CREBAIN `ncp-simulation`. Each maps directly to the byte-stream binding. Prisoma can push to `main`; Galadriel needs a signed pull request with a new license record for the changed lockfile.
-2. **Former modular users.** CREBAIN's force-city and ground-sensor integrations, and Prisoma's Agent Bridge with its modular transcript. Their existing certificates and evidence stay as dated records of the NCP 1 dependency; the moved code needs new evidence of its own.
-3. **The NCP 2 Zenoh binding**, as an optional package outside the core SDKs, built with TLS only and without QUIC (design record, decision 9). Then the former wire-1.0 users: Galadriel `galadriel-ncp` and its CLI, Prisoma `ncp-observer`, CREBAIN's application, and Haldir, whose NCP pin needs a new lineage epoch and an owner-approved signed fast-forward.
+1. **Local users.** Prisoma `ncp-local-capture`, Galadriel `galadriel-local-adapter`, and CREBAIN `ncp-simulation`. Each maps directly to the byte-stream binding. Prisoma can push to `main`. Galadriel needs a signed pull request with a refreshed license record for the updated lockfile.
+2. **Former modular users.** CREBAIN's force-city and ground-sensor integrations, and Prisoma's Agent Bridge with its modular transcript. Existing certificates and evidence stay as dated records of the NCP 1 dependency. Moved code needs its own new evidence.
+3. **The NCP 2 Zenoh binding**, as an optional package outside the core SDKs, built with TLS only and without QUIC (design record, decision 9). Then move former wire-1.0 users: Galadriel `galadriel-ncp` and its CLI, Prisoma `ncp-observer`, CREBAIN's application, and Haldir (which needs a new lineage epoch and an owner-approved signed fast-forward).
 4. **Engram**, in agreement with its owner: replace the vendored wire-1.0 copy and its protocol module with the NCP 2 SDK. The NEST coupling in [`benchmarks/nest-campaign`](../../benchmarks/nest-campaign) already runs an NCP 2 owner inside NEST.
-5. **A TypeScript SDK or a bridge**, only if CREBAIN's `src/neuro` still needs NCP after the Rust side has moved.
+5. **A TypeScript SDK or a bridge**, only if CREBAIN's `src/neuro` still needs NCP after the Rust side moves.
 
 ## 4. Artifacts that must not change
 
-Dated evidence and frozen descriptors stay byte for byte: CREBAIN's `engram.host.v1` vector and manifest, Prisoma's legacy Host API descriptor (`integrations/engram/manifest.json`), Galadriel's claim record CLM-008, and the certificates and evidence that bind the NCP 1 dependencies.
-A migration adds new files next to them; it never edits them.
+Dated evidence and frozen descriptors stay byte for byte: CREBAIN's `engram.host.v1` vector and manifest, Prisoma's legacy Host API descriptor (`integrations/engram/manifest.json`), Galadriel's claim record CLM-008, and certificates binding NCP 1 dependencies.
+A migration adds new files next to them and never edits them.
 
 ## 5. When a consumer has moved
 
-- No dependency on `ncp-local`, `ncp-core`, `ncp-zenoh` or `@sepahead/ncp` remains in its manifests or lockfiles, except in frozen artifacts.
-- Its own gates pass, run locally where hosted CI is unavailable, with the evidence recorded.
-- Its documentation describes the NCP 2 contract it uses.
-- This table is updated.
+- No dependency on `ncp-local`, `ncp-core`, `ncp-zenoh`, or `@sepahead/ncp` remains in manifests or lockfiles, except inside frozen artifacts.
+- The consumer's own gates pass (run locally if hosted CI is unavailable) with recorded evidence.
+- Consumer documentation names the NCP 2 contract that it uses.
+- This migration table is updated.
 
-When every row is done, the NCP 1 code (`local/`, `ncp-core`, `ncp-zenoh`, `ncp-ts`, `ncp-cpp`, `ncp-gateway`, `ncp-python`) leaves the main branch. Its last state stays reachable through the tag `ncp-1-archive`, which the owner creates; NCP 2.0 is released after its gates and the owner's approval.
+When every row finishes, NCP 1 code (`local/`, `ncp-core`, `ncp-zenoh`, `ncp-ts`, `ncp-cpp`, `ncp-gateway`, `ncp-python`) leaves the main branch. Its final state stays reachable through the tag `ncp-1-archive` created by the owner. NCP 2.0 releases after its gates pass and the owner approves.
 
 ## 6. From revision 2 to revision 3 of NCP 2
 
@@ -58,7 +58,7 @@ Revision 3 of the specification (13 November 2026) changes the session rules (de
 
 ### What changes on the wire
 
-- Responses can have the outcome `declined`: the owner admitted the request and never executes it. `rejected` means "not admitted", and a client that follows the rules sees it only for `open`; a rejection of another request ends the session, possibly executed (rule 7.6.4).
+- Responses can have the outcome `declined`: the owner admitted the request and never executes it. `rejected` means "not admitted", and a conforming client sees it only for `open`. A rejection of any later request ends the session as possibly executed (rule 7.6.4).
 - The `open` response carries a `nonce` and the `features` that the owner enabled.
 - A request with `seq` greater than 0 of a session that the owner does not hold gets `ended` with `session_expired` on every binding.
 - A stopping owner answers `ended` with `shutdown`.
@@ -107,11 +107,11 @@ Revision 4 (13 November 2026) closes the findings of the design record, [section
 
 ### What changes on the wire
 
-- A response that names no request (`bad_frame`, `shutdown`) carries `{"session": S, "kept": K}` when the owner holds a session. A client trusts it only when both match; on Zenoh it ignores it.
-- A request of another protocol version gets `rejected` with `wrong_protocol`, whatever its other members.
+- A response that names no request (`bad_frame`, `shutdown`) carries `{"session": S, "kept": K}` when the owner holds a session. A client trusts it only when both match. On Zenoh, the client ignores it.
+- A request of another protocol version gets `rejected` with `wrong_protocol`, regardless of its other members.
 - An array shape has at most 32 dimensions.
-- A client refuses an `open` response without a valid nonce, so an owner of revision 2 cannot open a session with it.
-- Lockstep profile revision 2: the feature parameters and `ncp.tick` carry `request`; only the last session that asked for the feature can step.
+- A client refuses an `open` response without a valid nonce, so a revision-2 owner cannot open a session with it.
+- Lockstep profile revision 2: feature parameters and `ncp.tick` carry `request`. Only the latest session that requested the feature can step.
 
 ### Python (`ncp`)
 
@@ -188,21 +188,21 @@ The advisory review of revision 4 proposed this work, in this order:
 
 Before the tag, the owner decides which parts it freezes. The review recommends a tag for the exercised core (frames, messages, the exchange, the byte-stream binding, transcripts, and contract identity), with sections 8, 9.2, and 11.1 and both profiles marked provisional, because no consumer uses them yet.
 
-1. Lockstep: a takeover by a request inside the new opening, with a term that the owner issues, so that a copy of `open` takes nothing (rule 7.1.8); a model check of both profiles before they are frozen. Revision 6 did this for the lockstep profile (section 9); the rounds profile still has no model check.
-2. Decline reasons that a program can read: a code for a refusal by the owner's state, and a `reason` member.
-3. A stream profile for sensors and advisories: the stream type in the stream identifier, an announcement of live streams, start and liveness, time, and one key for each publisher. Galadriel's `galadriel-ncp` is its first subscriber.
-4. An authority profile for commands: the body is the owner; the Gate acquires a lease with a term and a token bound to the opening; each response gives the remaining time; ESTOP has its own session. Then CREBAIN's application, and Haldir with its epoch-22 transition.
-5. A fault campaign and a benchmark on the Zenoh binding, and the campaigns again on the revision that the tag names.
-6. A convention for principals: one key, and one service, for each pair of programs whose frames must be told apart. Revision 6 states it in section 13.2; passing the binding's peer to the application stays open.
+1. Lockstep: move takeover to an in-session request with an owner-issued term so replayed `open` frames take nothing (rule 7.1.8), and model-check both profiles before freezing. Revision 6 completed this for Lockstep (section 9). December 2026 added exhaustive model checking (`model/rounds.py`, `rust_model_check.rs`) and Lean 4 proofs for both Lockstep and Rounds.
+2. Machine-readable decline reasons: a code for state-based refusal and a `reason` member.
+3. A stream profile for sensors and advisories: stream type in the stream identifier, live stream announcements, start and liveness signals, time, and one key per publisher. Galadriel's `galadriel-ncp` is its first subscriber.
+4. An authority profile for commands: the body owns the session, the Gate acquires a term-bound lease and token, each response reports remaining lease time, and ESTOP uses its own session. CREBAIN's application and Haldir (epoch 22) follow.
+5. A Zenoh fault campaign and benchmark, plus re-running campaigns on the tagged revision (completed on `c07127c` for protocols 6, 10, 11, NEST content 5, and Zenoh).
+6. A principal convention: one key and one service per pair of programs whose frames must stay distinct. Revision 6 defines this in section 13.2. Passing the transport peer identity to the application remains open.
 
 ## 9. From revision 5 to revision 6 of NCP 2
 
-Revision 6 (15 November 2026) closes the findings of the design record, [section 15](NCP-2-DESIGN.md#15-revision-6). Its wire changes concern only the lockstep profile and operations whose names start with `ncp.`; no consumer uses either, so none must move its pin.
+Revision 6 (15 November 2026) closes the findings of the design record, [section 15](NCP-2-DESIGN.md#15-revision-6). Its wire changes touch only the lockstep profile and `ncp.` feature operations. No consumer uses either yet, so no pin must move.
 
 ### What changes on the wire
 
-- Feature operations (section 15, rule 3): an operation `F.N` of a feature `F` that the session enabled goes to the profile; in every other session it is `declined` with `unknown_op`, as every owner of revision 5 answers it. A `declined` body can carry members whose names start with `ncp.`.
-- Lockstep profile revision 4. The `open` response reports `{"tick", "state", "request", "term"}` and takes nothing. A stepping client sends `ncp.lockstep.take` with `{"term": E}` before its first step; the response is the final clock. A take whose term moved, or a step that the holder check declines, carries `{"ncp.lockstep": {"term": E}}`. A client of profile revision 3 never takes the ticks, so the owner declines all its steps; a client of revision 4 ends a session with an owner that reports no term.
+- Feature operations (section 15, rule 3): an operation `F.N` of an enabled feature `F` routes to its profile. In every other session, the owner answers `declined` with `unknown_op`. A `declined` body may carry members starting with `ncp.`.
+- Lockstep profile revision 4: `open` reports `{"tick", "state", "request", "term"}` and takes nothing. A stepping client sends `ncp.lockstep.take` with `{"term": E}` before its first step, and the response carries the final clock. A declined take or holder check carries `{"ncp.lockstep": {"term": E}}`. A profile-revision-3 client never takes the ticks, so the owner declines its steps. A revision-4 client ends a session with an owner that reports no term.
 - The owner leaves out `ncp.` members of a `declined` body that would not fit the session bound, and refuses an `open` whose response would not fit 65,536 bytes (rules 7.3.12 and 7.1.5).
 
 ### Python (`ncp`)
@@ -234,28 +234,28 @@ Revision 6 (15 November 2026) closes the findings of the design record, [section
 
 An advisory design review of revision 6 (16 November 2026, read-only, not certification evidence) found no defect in the exchange. It ranks the work that the remaining consumers need, in this order:
 
-1. Before the tag, the owner decides which parts it freezes. The review recommends a freeze of sections 3 to 7 without 6.3, rules 1 to 9 of section 9.1, sections 10, 12, 14, and 15, section 11 without 11.1, and the rules of section 13.2 that say where the authentication code sits. Streams (sections 6.3 and 8), the Zenoh binding, schemas, the key and TLS guidance, and both profiles stay provisional, each with its own revision. Text to add before a freeze: a verifier ignores unknown members of a transcript header; a client ignores unknown members of a body whose outcome is not `ok`; one key for each address; the revision of a profile in its feature parameters; a new key prefix for an incompatible Zenoh revision; and the supported platforms.
-2. The revision in the implementation string, for example `ncp-python/2.0.0-rc.6`, so that an `open` response and a transcript say which rules made them. The tagged commit then says `2.0.0`.
-3. The fault campaign and one benchmark block on the tagged revision, and a decoder, owner, and client by another author for the frozen parts.
-4. Lockstep revision 5: a history identity in the clock, so that a recovery after a restore to an earlier saved clock gives no verdict instead of "did not run"; the revision of the profile on the wire; reasons for its refusals; and openings that may only read. Then CREBAIN's world, which already checks a tick and a state digest in its own contract, as its first consumer.
-5. Decline reasons that programs can read: a body member `ncp.reason` with a registered name.
-6. A stream profile for sensors and advisories: the stream type in the identifier, a start message, time, liveness, explicit gaps and drops, references by identity, and an announcement. First users: Galadriel and CREBAIN's world.
-7. An authority profile for commands, in which the body is the owner and issues a lease with a term; the peer of the binding reaches the `open` handler. First users: CREBAIN's application and Haldir with its epoch 22.
-8. Rounds revision 3, with a recovery, a clock, and a chained round identity, when a consumer needs many agents in one world.
-9. A composition document whose identity a run names, so that a set of transcripts can show that it is the complete record of one declared run.
+1. Decide freeze scope before tagging (owner action). The review recommends freezing sections 3 to 7 (without 6.3), section 9.1 rules 1 to 9, sections 10, 12, 14, and 15, section 11 (without 11.1), and the authentication-code placement rules of section 13.2. Streams (sections 6.3 and 8), the Zenoh binding, schemas, key/TLS guidance, and both profiles stay provisional with their own revisions. Revision 7 added the required forward-compatibility rules (unknown transcript header fields, unknown non-`ok` fields, one key per address, profile revision negotiation, incompatible Zenoh key prefixes, and supported platforms).
+2. Include the revision in the implementation string (`ncp-python/2.0.0rc7`, `ncp-rust/2.0.0-rc.7`). The tagged commit changes this to `2.0.0`.
+3. Run the fault campaign and benchmarks on the tagged revision, and obtain an independent decoder, owner, and client by another author for the frozen parts.
+4. Lockstep revision 5: add a history identity in the clock so restores to earlier clocks return no verdict instead of a false "did not run", add wire profile revision, decline reasons, and read-only reader openings. CREBAIN's world is the first candidate consumer.
+5. Machine-readable decline reasons: a body member `ncp.reason` with registered names.
+6. A stream profile for sensors and advisories: stream type in the identifier, start message, time, liveness, explicit gaps and drops, digest references, and announcements. First users: Galadriel and CREBAIN's world.
+7. An authority profile for commands, where the body owns the session and issues a term-bound lease, and the transport peer reaches the `open` handler. First users: CREBAIN's application and Haldir (epoch 22).
+8. Rounds revision 4 (originally listed as revision 3): recovery, clock, and chained round identity when consumers need many agents in one world.
+9. A composition document whose identity a run names, so transcripts prove a complete record of one declared run.
 
 ## 10. From revision 6 to revision 7 of NCP 2
 
-Revision 7 (17 November 2026) closes the findings of the design record, [section 16](NCP-2-DESIGN.md#16-revision-7). Its wire changes are additions for the exchange, and breaking changes for both profiles, which no consumer uses yet. A consumer of the exchange needs no change of its code when it moves its pin; it changes the version that it requires to `2.0.0rc7` (Python) or `2.0.0-rc.7` (Rust).
+Revision 7 (17 November 2026) closes the findings of the design record, [section 16](NCP-2-DESIGN.md#16-revision-7). Wire changes are additive for the core exchange and breaking for both profiles (which no consumer uses yet). A core-exchange consumer needs no code change when updating its pin to `2.0.0rc7` (Python) or `2.0.0-rc.7` (Rust).
 
 ### What changes on the wire
 
-- The code `conflict` with the outcome `declined`, next to `body_invalid` and `unknown_op`. A client of revision 6 already treats it as a code that it does not know: `declined`, not executed.
-- The member `ncp.reason` in the body of a `declined` response and of a `rejected` response to `open` with `refused`, and the member `ncp.reasons` of an operation of a contract. A contract that adds `ncp.reasons` gets a new identity.
-- A profile declines an operation of its feature that it does not define with `unknown_op` (rule 7.3.12).
-- The implementation string of an `open` response and a transcript header names the release candidate: `ncp-python/2.0.0rc7`, `ncp-rust/2.0.0-rc.7`.
-- Lockstep profile revision 5. A client asks with `{"ncp.lockstep": {"rev": [5]}}`; an owner of revision 5 enables nothing for `{}`. The report is `{"rev": 5, "tick", "state", "request", "term", "history", "take"}`, and the body of an `ok` response to a take also has `history`. Declines of the profile carry `conflict` and a reason, except a body that no state accepts, and an operation of the feature that the profile does not define gets `unknown_op`.
-- Rounds profile revision 3. A client asks with `{"ncp.rounds": {"rev": [3]}}`, and the owner declines the round operation in a session without the feature. The report is `{"rev": 3, "closed": K, "history": H}`. Declines carry the codes, reasons, and facts of rule 5.1.
+- The code `conflict` with outcome `declined`, alongside `body_invalid` and `unknown_op`. A revision-6 client treats it as an unknown code under `declined` (not executed).
+- The member `ncp.reason` in `declined` responses and in `refused` rejections of `open`, plus `ncp.reasons` on contract operations. Adding `ncp.reasons` changes a contract's identity.
+- A profile declines undefined operations of its feature with `unknown_op` (rule 7.3.12).
+- Implementation strings in `open` responses and transcript headers name the release candidate (`ncp-python/2.0.0rc7`, `ncp-rust/2.0.0-rc.7`).
+- Lockstep profile revision 5: a client requests `{"ncp.lockstep": {"rev": [5]}}`. A revision-5 owner enables nothing for `{}`. The report carries `{"rev": 5, "tick", "state", "request", "term", "history", "take"}`, and a take `ok` body also carries `history`. Profile declines use `conflict` plus a reason (except permanently invalid bodies), and undefined feature operations return `unknown_op`.
+- Rounds profile revision 3: a client requests `{"ncp.rounds": {"rev": [3]}}`, and the owner declines the round operation without the feature. The report carries `{"rev": 3, "closed": K, "history": H}`. Declines follow the codes, reasons, and facts of rule 5.1.
 
 ### Python (`ncp`)
 
@@ -287,13 +287,13 @@ Revision 7 (17 November 2026) closes the findings of the design record, [section
 
 These items remain, in the order of the advisory design review of revision 6:
 
-1. Before the tag, the owner decides which parts it freezes. Then the status line of each part that stays provisional names its own revision, and the READMEs and the API documentation of both SDKs say which modules are provisional, so that no consumer learns it from a broken build. The text that the review asked to add before a freeze is in revision 7.
-2. Both gates in hosted CI at the tagged commit, and a decoder, owner, and client by another author for the frozen parts. Revision 7 has run fault-campaign protocols 6 (sockets and TCP) and 7 (Zenoh), NEST content protocol 3, and comparison protocols 3 and 4. With the speed changes of 19 November 2026 (commit `9df6b71`), it ran fault-campaign protocols 8 and 9, NEST content protocol 4, and comparison protocol 5, and every result held. These runs and the speed bisection must be repeated if the SDKs change again before the tag. The NEST and multi-agent timings have not run with revision 7.
-3. CREBAIN's world as the first consumer of lockstep revision 5: it already checks a tick and a state digest in its own contract, without a holder or a recovery.
+1. Before the tag, the owner decides which parts to freeze. Status lines, READMEs, and API documentation then mark provisional modules clearly so no consumer hits an unexpected break. Revision 7 already includes the forward-compatibility rules requested before a freeze.
+2. Both gates pass in hosted CI at the tagged commit, and another author implements a decoder, owner, and client for the frozen core. On commit `c07127c` (15 December 2026), NCP 2 passed comparison protocol 6, equivalent-semantics baseline, Zenoh benchmark, speed bisection run 3, fault protocols 10 (Unix/TCP) and 11 (Zenoh), and NEST content protocol 5. If the SDKs change again before the tag, those campaigns and the speed bisection must run again. NEST step-timing and multi-agent timings have not re-run since pre-revision-3.
+3. CREBAIN's world as the first consumer of lockstep revision 5. It already checks a tick and state digest in its own contract without a holder or recovery.
 4. A stream profile for sensors and advisories, first for Galadriel and CREBAIN's world.
-5. An authority profile for commands, with a lease and a term; first users CREBAIN's application and Haldir with its epoch 22, which is the owner's action.
-6. Rounds revision 4: the recovery of a lost request, a chained round identity, and a miss rule, with a model check, when a consumer needs many agents in one world.
+5. An authority profile for commands with a lease and a term. First users are CREBAIN's application and Haldir (epoch 22, an owner action).
+6. Rounds revision 4: recovery of a lost request, a chained round identity, and a miss rule when consumers need many agents in one world. (Exhaustive model checking of Rounds revision 3 and Rust `Rounds` parity are already complete in `model/rounds.py`, `rust_model_check.rs`, and `formal/`.)
 7. A composition document whose identity a run names.
-8. A function of the SDKs that checks the rules of a profile's section "Verification" on a transcript.
-9. From the same review, for the profiles: readers chosen by the peer of the binding, which needs the peer in the `open` handler; the optional member `parent` in a lockstep report after a restore, so that a recorder can build the tree of the branches of one world; one holder machine, specified and model checked once, for lockstep, authority, and rounds; and an owner object of the SDKs that runs an ordered list of profiles around the application, so that a profile is a set of pure functions that the model checks drive.
-10. The speed of the SDKs: comparison protocol 3 found revision 7 1.2 times slower in Rust and 1.5 times slower in Python than the SDKs before revision 3 with small calls. The [speed bisection](../../benchmarks/comparison/speed-by-revision/README.md) finds nearly all of the cost in revision 3: 0.9 of 1.0 µs in Rust and 19.6 of 24.7 µs in Python. In Python, revision 3 adds 92 function calls to each exchange: copies of the state by `dataclasses.replace`, the checks of every message and body, the selection of the digest key, and the observer events. The Python decoder also parsed every frame twice in about 4 percent of sessions, when the session identifier contained `-0` ([status of NCP 2](../NCP-2-STATUS.md#the-second-parse-of-the-python-decoder)). The speed changes of commit `9df6b71` fix the second parse and remove 6.4 µs and 47 function calls from each Python call. The rest of the Python cost is in the frozen dataclasses of each call and in the checks of each message. Faster paths must keep the behavior that the model checks and the vectors fix, and a new timed protocol must show them.
+8. An SDK verifier helper that checks each profile's "Verification" rules on a transcript.
+9. Profile extensions from the revision-6 review: binding-peer-scoped readers (requiring transport peer identity in `open`), an optional `parent` field in lockstep restore reports for branch trees, a shared holder state machine across profiles, and an owner wrapper that composes pure profile functions for model checking.
+10. SDK speed (resolved in December 2026): revision 3 slowed small Python calls by 1.5x (292 function calls per exchange). Commit `9df6b71` fixed the `-0` second parse and cut Python calls to 248. Commit `3d9e213` added zero-semantics-change fast paths, cutting Python calls to **162** (`35.6 µs` in bisection run 3, **0.913x** of pre-rev-1 protocol 2, and `34.5 µs` in comparison protocol 6) while keeping pure immutable state machines intact. Future optimizations must keep all model-check, Lean, and vector invariants and verify with a new timed run.

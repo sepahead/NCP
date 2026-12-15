@@ -11,7 +11,14 @@ Each DIY stack adds one semantic layer at a time (fixed in [`PROTOCOL.md`](PROTO
 
 ## Results (`results/`)
 
-Ran on 15 December 2026 on commit `c07127c` (`worktree_clean = true`), Apple M4 Max, macOS 26.5.1, Python 3.15.0, Rust 1.99.1; 192 runs in 3 randomized blocks, 0 disturbed runs. Full data: [`results/summary.md`](results/summary.md) and [`results/analysis.json`](results/analysis.json).
+Ran on 15 December 2026 on commit `c07127c` (`worktree_clean = true`), Apple M4 Max, macOS 26.5.1, Python 3.15.0, and Rust 1.99.1 (192 runs in 3 randomized blocks, 0 disturbed runs). Full data is in [`results/summary.md`](results/summary.md) and [`results/analysis.json`](results/analysis.json). Each call returns `N` spikes (12 bytes per spike: ~16 B, 1.5 KiB, 21 KiB, and 1 MiB).
+
+<a href="../../docs/figures/ncp2/ncp2-latency-comparison-light.svg">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/figures/ncp2/ncp2-latency-comparison-dark.svg">
+  <img src="../../docs/figures/ncp2/ncp2-latency-comparison-light.svg" alt="Three-panel benchmark comparison on commit c07127c; Panel B shows the equivalent-semantics layered baseline (L0 to L3 DIY vs NCP 2 core and NCP 2 + Tap at 0 and 1,788 spikes per call)." width="860">
+</picture>
+</a>
 
 ### Custom DIY code size (SLOC, excluding blanks and comments)
 
@@ -22,7 +29,7 @@ Ran on 15 December 2026 on commit `c07127c` (`worktree_clean = true`), Apple M4 
 
 ### Median call latency across blocks (µs)
 
-| Language | Transport | Layer | N = 0 | N = 127 | N = 1,788 | N = 87,381 (1 MiB) |
+| Language | Transport | Layer | 0 spikes/call (~16 B) | 127 spikes/call (1.5 KiB) | 1,788 spikes/call (21 KiB) | 87,381 spikes/call (1 MiB) |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | Rust | pipe | L0 raw | 4.25 | 7.17 | 8.33 | 152.08 |
 | Rust | pipe | L1 +SHA-256 | 4.50 | 7.96 | 24.12 | 890.50 |
@@ -41,7 +48,7 @@ Ran on 15 December 2026 on commit `c07127c` (`worktree_clean = true`), Apple M4 
 
 ### Ratios (`< 1.00x` means NCP 2 is faster)
 
-| Comparison | N = 0 | N = 127 | N = 1,788 | N = 87,381 (1 MiB) |
+| Comparison | 0 spikes/call (~16 B) | 127 spikes/call (1.5 KiB) | 1,788 spikes/call (21 KiB) | 87,381 spikes/call (1 MiB) |
 | --- | ---: | ---: | ---: | ---: |
 | Rust NCP 2 / Rust DIY L2 (pipe) | 1.20x | 1.52x | 1.13x | 1.02x |
 | Rust NCP 2+Tap / Rust DIY L3 (pipe) | 1.21x | 1.69x | 1.05x | 1.02x |

@@ -12,42 +12,54 @@ hidden by a version bump, optimistic default, model review, or local-only test.
 The rest of this document describes the NCP 1.0 candidate. NCP 2, a release candidate (revision 7
 of [`spec/NCP-2.md`](spec/NCP-2.md)), has these limits:
 
-- **The SDKs are not proved.** The Lean proofs cover models of the owner and of a client. The
-  owners are tested against the compiled model on random traces, and both SDKs against the shared
-  vectors; these tests cover many inputs, not all ([`formal/`](formal/README.md)).
-- **Bounded model checks.** The exhaustive check of the SDK client and owner covers four calls and
-  up to two faults ([`model/`](model/README.md)). Client verdicts across a restart of the owner are
-  checked there, not proved. The check of the lockstep profile covers one stepping client with two
-  steps, three sessions, and one fault in the gate (two in an advisory run), and only the Python
-  SDK; the rounds profile has none.
+- **The SDKs are not proved.** The 48 Lean 4 proofs cover mathematical models of the owner, the
+  client, nameless byte-stream notices, retries, offline transcript verification, unbounded
+  Lockstep (under explicit `SafeRestarts`), and unbounded N-member Rounds. Both SDK owners are
+  tested against the compiled Lean model on 20,000 random traces, client and transcript semantics
+  are checked by 24 cross-SDK oracle tests, and both SDKs pass the shared vectors and 200,000+
+  differential fuzz frames. These checks cover many inputs, not all ([`formal/`](formal/README.md)).
+- **Bounded model checks.** The exhaustive check of the Python SDK client and owner covers four
+  calls and up to two faults (5,150,954 states, [`model/`](model/README.md)). Client verdicts
+  across an owner restart are checked there, not proved in Lean. The lockstep model check covers
+  one stepping client with two steps, three sessions, and one fault in the gate (565,424 worlds;
+  two faults in an advisory run: 13,621,815 worlds). The rounds model check covers bounded
+  multi-agent rounds in Python (1,862 worlds, 12/12 mutants). The compiled Rust model check covers
+  the core, lockstep, and rounds implementations (36,352 worlds at `faults <= 3`, 3/3 mutants).
 - **One author.** The same author wrote the specification, both SDKs, the vectors, the Lean models,
-  and the model check. The two SDKs are two implementations by one author; no independent
+  and the model checks. The two SDKs are two implementations by one author. No independent
   implementation exists.
-- **Speed since revision 3.** The comparison benchmark ran again with revision 7 (protocol 3): each
-  small call was 1.2 times slower in Rust and 1.5 times slower in Python than with the SDKs before
-  revision 3. A [bisection by revision](benchmarks/comparison/speed-by-revision/README.md) finds nearly all of the cost in revision 3: the copies of the state and the checks that its pure state machines added to every call ([status of NCP 2](docs/NCP-2-STATUS.md#why-revision-7-is-slower)). A speed change of 19
-  November 2026 removed 6.4 µs of the 22.9 µs in Python and nothing measurable in Rust: a small
-  Python call takes 53.6 µs, against 37.1 µs before revision 3. In Python, with the same integrity
-  check, ZeroMQ over ipc is faster at 127 spikes.
-- **Evidence before revision 3.** The NEST and multi-agent benchmarks ran with the SDKs before
-  revision 3 on one macOS laptop, and have not run again for revisions 3 to 7. The fault campaign ran with them, again
-  with revision 7 (protocol 6, over Unix domain sockets and TCP, and protocol 7, over the Zenoh
-  binding with the Python client), and again with the speed changes (protocols 8 and 9), on the
-  same laptop. Neither ran on Linux, and the benchmarks did
-  not run with the Zenoh binding.
-- **Surfaces.** No TypeScript SDK. The Rust SDK has no TLS for TCP and no rounds profile. The
-  supported platforms are Linux and macOS; Windows is not tested. The Rust SDK takes nonces and session identifiers from the generator of the
-  operating system, through `getrandom`, on every platform; if that generator fails, the SDK panics
-  rather than use a weaker source (rule 7.1.5).
-- **Recovery.** A session does not survive a restart of its owner; the last request is then
-  possibly executed. The lockstep profile tells a client whether its last step ran. After a
-  restore after which a step can have started, it gives no verdict rather than a false one. The
-  rounds profile has no recovery of a lost request yet.
-- **Profiles without consumers.** No consumer uses the lockstep or the rounds profile, decline
+- **Speed and comparison limits.** Revision 3 rebuilt both SDKs around pure state machines and
+  slowed small Python calls by 1.5x. Hot-path optimization in December 2026 (`3d9e213`) recovered
+  that slowdown without changing wire rules or immutable state: in the [third speed bisection](benchmarks/comparison/speed-by-revision/README.md#third-run),
+  Python dropped to 35.6 µs (0.913x of pre-rev-1 protocol 2) and Rust dropped to 9.5 µs. In
+  [comparison protocol 6](benchmarks/comparison/README.md#results-of-protocol-6), a small call
+  (0 spikes per call) takes 9.7 µs in Rust and 34.5 µs in Python. In Python without an added
+  integrity check, plain HTTP/1.1 is still faster than NCP 2 at 1,788 spikes per call (21 KiB),
+  and over zero-copy shared memory `iceoryx2` is faster than NCP 2 over byte links up to 1,788
+  spikes per call.
+- **Single-host evidence and pre-rev-3 timing gaps.** Comparison protocol 6 (420 runs),
+  equivalent-semantics baseline (192 runs), Zenoh benchmark (120 runs), fault protocols 10 and 11
+  (5,520 trials over Unix domain sockets, TCP, and Zenoh), NEST exact-content protocol 5 (216
+  trials), and speed bisection run 3 all ran on the December 2026 SDKs (`c07127c`) on one macOS
+  laptop over local links and loopback TCP. The NEST step-timing benchmark, the multi-agent
+  benchmark, and the pipe fault/soak campaign still ran only on pre-revision-3 SDKs. None of the
+  benchmarks or fault campaigns ran on Linux or across separate hosts. Only the test gates run on
+  Linux in hosted CI.
+- **Surfaces.** No TypeScript or C++ SDK exists for NCP 2. The Rust SDK has no TLS for TCP (use
+  Unix domain sockets, an external TLS proxy, or the optional Zenoh binding with mutual TLS). The
+  supported platforms are Linux and macOS. Windows is not tested. The Rust SDK takes nonces and
+  session identifiers from the operating system generator through `getrandom` on every platform.
+  If that generator fails, the SDK panics rather than use a weaker source (rule 7.1.5).
+- **Recovery.** A session does not survive an owner restart. The last request is then possibly
+  executed. The lockstep profile tells a client whether its last step ran. After a restore after
+  which a step could have started, it gives no verdict rather than a false one. The rounds profile
+  has no recovery of a lost request yet.
+- **Profiles without consumers.** No external consumer uses the lockstep or rounds profile, decline
   reasons, or `ncp.reasons` in a contract yet.
 - **Streams** give no delivery guarantee.
-- **Not run:** an external security review, a clean-room reproduction, signatures, an SBOM and
-  provenance for the 2.0.0 artifacts, and their publication.
+- **Not run:** an external security review, an independent second implementation, multi-host
+  network qualification, a clean-room reproduction, final `2.0.0` launch packages, signatures, an
+  SBOM, provenance, and publication.
 
 ## Release-blocking evidence gaps
 

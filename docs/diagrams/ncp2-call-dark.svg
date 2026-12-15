@@ -3,83 +3,83 @@
 <desc id="ncp2-call-desc">A client opens a session, sends two steps and a close, and gets one response for each. Each request carries the identity of the last response as its receipt, so the session forms one hash chain. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
-<marker id="ncp2-call-arrow-lapis" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#8DB2D8"/></marker>
-<marker id="ncp2-call-arrow-turquoise" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#6FC1BD"/></marker>
-<pattern id="ncp2-call-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#D8AA45" stroke-width="3"/></pattern>
+<marker id="ncp2-call-arrow-lapis" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#5DA3FF"/></marker>
+<marker id="ncp2-call-arrow-turquoise" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#34CEB7"/></marker>
+<pattern id="ncp2-call-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#F47E4E" stroke-width="3"/></pattern>
 </defs>
-<rect width="1600" height="1489" fill="#131D26"/>
-<path d="M52 66 L1548 66" stroke="#3D5263" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<path d="M52 66 L260 66" stroke="#D8AA45" stroke-width="7" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="152" width="300" height="122" rx="14" fill="#1A2631" stroke="#8DB2D8" stroke-width="3"/>
-<path d="M52 166 L52 166 Q52 152 66 152 L338 152 Q352 152 352 166 L352 166 Z" fill="#8DB2D8"/>
-<rect x="560" y="152" width="300" height="122" rx="14" fill="#1A2631" stroke="#6FC1BD" stroke-width="3"/>
-<path d="M560 166 L560 166 Q560 152 574 152 L846 152 Q860 152 860 166 L860 166 Z" fill="#6FC1BD"/>
-<rect x="900" y="304" width="648" height="239" rx="14" fill="#1A2631" stroke="#6FC1BD" stroke-width="3"/>
-<path d="M900 318 L900 318 Q900 304 914 304 L1534 304 Q1548 304 1548 318 L1548 318 Z" fill="#6FC1BD"/>
-<circle cx="938" cy="355" r="21.2" fill="#6FC1BD"/>
-<path d="M926 384 L1522 384" stroke="#3D5263" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="900" y="557" width="648" height="239" rx="14" fill="#1A2631" stroke="#8DB2D8" stroke-width="3"/>
-<path d="M900 571 L900 571 Q900 557 914 557 L1534 557 Q1548 557 1548 571 L1548 571 Z" fill="#8DB2D8"/>
-<circle cx="938" cy="608" r="21.2" fill="#8DB2D8"/>
-<path d="M926 637 L1522 637" stroke="#3D5263" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="900" y="810" width="648" height="239" rx="14" fill="#1A2631" stroke="#6FC1BD" stroke-width="3"/>
-<path d="M900 824 L900 824 Q900 810 914 810 L1534 810 Q1548 810 1548 824 L1548 824 Z" fill="#6FC1BD"/>
-<circle cx="938" cy="861" r="21.2" fill="#6FC1BD"/>
-<path d="M926 890 L1522 890" stroke="#3D5263" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="900" y="1063" width="648" height="206" rx="14" fill="#1A2631" stroke="#6FC1BD" stroke-width="3"/>
-<path d="M900 1077 L900 1077 Q900 1063 914 1063 L1534 1063 Q1548 1063 1548 1077 L1548 1077 Z" fill="#6FC1BD"/>
-<circle cx="938" cy="1114" r="21.2" fill="#6FC1BD"/>
-<path d="M926 1143 L1522 1143" stroke="#3D5263" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<path d="M202 274 L202 1293" stroke="#AAB7BE" stroke-width="3" fill="none" stroke-linecap="butt" stroke-dasharray="4 8"/>
-<path d="M710 274 L710 1293" stroke="#AAB7BE" stroke-width="3" fill="none" stroke-linecap="butt" stroke-dasharray="4 8"/>
-<rect x="52" y="1319" width="1496" height="130" rx="10" fill="#1E3240"/>
-<rect x="52" y="1319" width="10" height="130" rx="5" fill="#D8AA45"/>
-<path d="M208 393.5 L704 393.5" fill="none" stroke="#8DB2D8" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-lapis)"/>
-<path d="M704 473.5 L208 473.5" fill="none" stroke="#6FC1BD" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-turquoise)"/>
-<path d="M208 646.5 L704 646.5" fill="none" stroke="#8DB2D8" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-lapis)"/>
-<path d="M704 726.5 L208 726.5" fill="none" stroke="#6FC1BD" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-turquoise)"/>
-<path d="M208 899.5 L704 899.5" fill="none" stroke="#8DB2D8" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-lapis)"/>
-<path d="M704 979.5 L208 979.5" fill="none" stroke="#6FC1BD" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-turquoise)"/>
-<path d="M208 1136 L704 1136" fill="none" stroke="#8DB2D8" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-lapis)"/>
-<path d="M704 1216 L208 1216" fill="none" stroke="#6FC1BD" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-turquoise)"/>
-<text x="52" y="46" class="s" font-size="24" fill="#AAB7BE" font-weight="700" letter-spacing="2">NCP 2 EXCHANGE</text>
-<text x="52" y="114" class="s" font-size="38" fill="#8DB2D8" font-weight="700">One request and one response for each step</text>
-<text x="78" y="212" class="s" font-size="28" fill="#ECE5D5" font-weight="700">Client</text>
-<text x="78" y="244" class="s" font-size="25" fill="#6FC1BD" font-weight="600">Runs the experiment</text>
-<text x="586" y="212" class="s" font-size="28" fill="#ECE5D5" font-weight="700">Owner</text>
-<text x="586" y="244" class="s" font-size="25" fill="#6FC1BD" font-weight="600">Runs one program</text>
-<text x="938" y="363.5" class="s" font-size="24" fill="#10202B" font-weight="700" letter-spacing="1" text-anchor="middle">1</text>
-<text x="970" y="364" class="s" font-size="28" fill="#ECE5D5" font-weight="700">Open the session</text>
-<text x="926" y="422" class="r" font-size="25" fill="#ECE5D5">The client names the application and its contract by</text>
-<text x="926" y="455" class="r" font-size="25" fill="#ECE5D5">identity. The owner answers with the largest frame</text>
-<text x="926" y="488" class="r" font-size="25" fill="#ECE5D5">size of the session and a fresh nonce, so no two</text>
-<text x="926" y="521" class="r" font-size="25" fill="#ECE5D5">openings share a chain.</text>
-<text x="938" y="616.5" class="s" font-size="24" fill="#10202B" font-weight="700" letter-spacing="1" text-anchor="middle">2</text>
-<text x="970" y="617" class="s" font-size="28" fill="#ECE5D5" font-weight="700">The receipt rides along</text>
-<text x="926" y="675" class="r" font-size="25" fill="#ECE5D5">Each later request carries the identity of the last</text>
-<text x="926" y="708" class="r" font-size="25" fill="#ECE5D5">response: the SHA-256 fingerprint of its bytes. That</text>
-<text x="926" y="741" class="r" font-size="25" fill="#ECE5D5">is the acknowledgement, so a step needs one round</text>
-<text x="926" y="774" class="r" font-size="25" fill="#ECE5D5">trip, not two.</text>
-<text x="938" y="869.5" class="s" font-size="24" fill="#10202B" font-weight="700" letter-spacing="1" text-anchor="middle">3</text>
-<text x="970" y="870" class="s" font-size="28" fill="#ECE5D5" font-weight="700">A response is lost</text>
-<text x="926" y="928" class="r" font-size="25" fill="#ECE5D5">On a link that can lose messages, the client sends the</text>
-<text x="926" y="961" class="r" font-size="25" fill="#ECE5D5">same request again. The owner sends its kept</text>
-<text x="926" y="994" class="r" font-size="25" fill="#ECE5D5">response again and does not execute the step a second</text>
-<text x="926" y="1027" class="r" font-size="25" fill="#ECE5D5">time.</text>
-<text x="938" y="1122.5" class="s" font-size="24" fill="#10202B" font-weight="700" letter-spacing="1" text-anchor="middle">4</text>
-<text x="970" y="1123" class="s" font-size="28" fill="#ECE5D5" font-weight="700">One hash chain</text>
-<text x="926" y="1181" class="r" font-size="25" fill="#ECE5D5">Each response names its request, and each request</text>
-<text x="926" y="1214" class="r" font-size="25" fill="#ECE5D5">names the response before it. The identity of the last</text>
-<text x="926" y="1247" class="r" font-size="25" fill="#ECE5D5">response commits to the whole session.</text>
-<text x="456" y="377.5" class="s" font-size="25" fill="#ECE5D5" font-weight="600" text-anchor="middle">open, seq 0, contract identity</text>
-<text x="456" y="457.5" class="s" font-size="25" fill="#ECE5D5" font-weight="600" text-anchor="middle">ok, session frame size</text>
-<text x="456" y="630.5" class="s" font-size="25" fill="#ECE5D5" font-weight="600" text-anchor="middle">step, seq 1, receipt of response 0</text>
-<text x="456" y="710.5" class="s" font-size="25" fill="#ECE5D5" font-weight="600" text-anchor="middle">ok, result of step 1</text>
-<text x="456" y="883.5" class="s" font-size="25" fill="#ECE5D5" font-weight="600" text-anchor="middle">step, seq 2, receipt of response 1</text>
-<text x="456" y="963.5" class="s" font-size="25" fill="#ECE5D5" font-weight="600" text-anchor="middle">ok, result of step 2</text>
-<text x="456" y="1120" class="s" font-size="25" fill="#ECE5D5" font-weight="600" text-anchor="middle">close, seq 3, receipt of response 2</text>
-<text x="456" y="1200" class="s" font-size="25" fill="#ECE5D5" font-weight="600" text-anchor="middle">ok, session closed</text>
-<text x="84" y="1357" class="s" font-size="24" fill="#AAB7BE" font-weight="600">AFTER A FAILURE</text>
-<text x="84" y="1395" class="r" font-size="25" fill="#ECE5D5">If the owner fails while it executes a step, the response says so, and the step is possibly executed. If the connection breaks, the</text>
-<text x="84" y="1428" class="r" font-size="25" fill="#ECE5D5">request without a response is possibly executed. In either case, at most one call of the session is uncertain, and the session ends.</text>
+<rect width="1600" height="1489" fill="#1A1A19"/>
+<path d="M52 66 L1548 66" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<path d="M52 66 L260 66" stroke="#F47E4E" stroke-width="7" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="152" width="300" height="122" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
+<path d="M52 166 L52 166 Q52 152 66 152 L338 152 Q352 152 352 166 L352 166 Z" fill="#5DA3FF"/>
+<rect x="560" y="152" width="300" height="122" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
+<path d="M560 166 L560 166 Q560 152 574 152 L846 152 Q860 152 860 166 L860 166 Z" fill="#34CEB7"/>
+<rect x="900" y="304" width="648" height="239" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
+<path d="M900 318 L900 318 Q900 304 914 304 L1534 304 Q1548 304 1548 318 L1548 318 Z" fill="#34CEB7"/>
+<circle cx="938" cy="355" r="21.2" fill="#34CEB7"/>
+<path d="M926 384 L1522 384" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="900" y="557" width="648" height="239" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
+<path d="M900 571 L900 571 Q900 557 914 557 L1534 557 Q1548 557 1548 571 L1548 571 Z" fill="#5DA3FF"/>
+<circle cx="938" cy="608" r="21.2" fill="#5DA3FF"/>
+<path d="M926 637 L1522 637" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="900" y="810" width="648" height="239" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
+<path d="M900 824 L900 824 Q900 810 914 810 L1534 810 Q1548 810 1548 824 L1548 824 Z" fill="#34CEB7"/>
+<circle cx="938" cy="861" r="21.2" fill="#34CEB7"/>
+<path d="M926 890 L1522 890" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="900" y="1063" width="648" height="206" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
+<path d="M900 1077 L900 1077 Q900 1063 914 1063 L1534 1063 Q1548 1063 1548 1077 L1548 1077 Z" fill="#34CEB7"/>
+<circle cx="938" cy="1114" r="21.2" fill="#34CEB7"/>
+<path d="M926 1143 L1522 1143" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<path d="M202 274 L202 1293" stroke="#ABA9A0" stroke-width="3" fill="none" stroke-linecap="butt" stroke-dasharray="4 8"/>
+<path d="M710 274 L710 1293" stroke="#ABA9A0" stroke-width="3" fill="none" stroke-linecap="butt" stroke-dasharray="4 8"/>
+<rect x="52" y="1319" width="1496" height="130" rx="10" fill="#272724"/>
+<rect x="52" y="1319" width="10" height="130" rx="5" fill="#F47E4E"/>
+<path d="M208 393.5 L704 393.5" fill="none" stroke="#5DA3FF" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-lapis)"/>
+<path d="M704 473.5 L208 473.5" fill="none" stroke="#34CEB7" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-turquoise)"/>
+<path d="M208 646.5 L704 646.5" fill="none" stroke="#5DA3FF" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-lapis)"/>
+<path d="M704 726.5 L208 726.5" fill="none" stroke="#34CEB7" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-turquoise)"/>
+<path d="M208 899.5 L704 899.5" fill="none" stroke="#5DA3FF" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-lapis)"/>
+<path d="M704 979.5 L208 979.5" fill="none" stroke="#34CEB7" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-turquoise)"/>
+<path d="M208 1136 L704 1136" fill="none" stroke="#5DA3FF" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-lapis)"/>
+<path d="M704 1216 L208 1216" fill="none" stroke="#34CEB7" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-call-arrow-turquoise)"/>
+<text x="52" y="46" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">NCP 2 EXCHANGE</text>
+<text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">One request and one response for each step</text>
+<text x="78" y="212" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Client</text>
+<text x="78" y="244" class="s" font-size="25" fill="#34CEB7" font-weight="600">Runs the experiment</text>
+<text x="586" y="212" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Owner</text>
+<text x="586" y="244" class="s" font-size="25" fill="#34CEB7" font-weight="600">Runs one program</text>
+<text x="938" y="363.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">1</text>
+<text x="970" y="364" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Open the session</text>
+<text x="926" y="422" class="r" font-size="25" fill="#F2F1ED">The client names the application and its contract by</text>
+<text x="926" y="455" class="r" font-size="25" fill="#F2F1ED">identity. The owner answers with the largest frame</text>
+<text x="926" y="488" class="r" font-size="25" fill="#F2F1ED">size of the session and a fresh nonce, so no two</text>
+<text x="926" y="521" class="r" font-size="25" fill="#F2F1ED">openings share a chain.</text>
+<text x="938" y="616.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">2</text>
+<text x="970" y="617" class="s" font-size="28" fill="#F2F1ED" font-weight="700">The receipt rides along</text>
+<text x="926" y="675" class="r" font-size="25" fill="#F2F1ED">Each later request carries the identity of the last</text>
+<text x="926" y="708" class="r" font-size="25" fill="#F2F1ED">response: the SHA-256 fingerprint of its bytes. That</text>
+<text x="926" y="741" class="r" font-size="25" fill="#F2F1ED">is the acknowledgement, so a step needs one round</text>
+<text x="926" y="774" class="r" font-size="25" fill="#F2F1ED">trip, not two.</text>
+<text x="938" y="869.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">3</text>
+<text x="970" y="870" class="s" font-size="28" fill="#F2F1ED" font-weight="700">A response is lost</text>
+<text x="926" y="928" class="r" font-size="25" fill="#F2F1ED">On a link that can lose messages, the client sends the</text>
+<text x="926" y="961" class="r" font-size="25" fill="#F2F1ED">same request again. The owner sends its kept</text>
+<text x="926" y="994" class="r" font-size="25" fill="#F2F1ED">response again and does not execute the step a second</text>
+<text x="926" y="1027" class="r" font-size="25" fill="#F2F1ED">time.</text>
+<text x="938" y="1122.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">4</text>
+<text x="970" y="1123" class="s" font-size="28" fill="#F2F1ED" font-weight="700">One hash chain</text>
+<text x="926" y="1181" class="r" font-size="25" fill="#F2F1ED">Each response names its request, and each request</text>
+<text x="926" y="1214" class="r" font-size="25" fill="#F2F1ED">names the response before it. The identity of the last</text>
+<text x="926" y="1247" class="r" font-size="25" fill="#F2F1ED">response commits to the whole session.</text>
+<text x="456" y="377.5" class="s" font-size="25" fill="#F2F1ED" font-weight="600" text-anchor="middle">open, seq 0, contract identity</text>
+<text x="456" y="457.5" class="s" font-size="25" fill="#F2F1ED" font-weight="600" text-anchor="middle">ok, session frame size</text>
+<text x="456" y="630.5" class="s" font-size="25" fill="#F2F1ED" font-weight="600" text-anchor="middle">step, seq 1, receipt of response 0</text>
+<text x="456" y="710.5" class="s" font-size="25" fill="#F2F1ED" font-weight="600" text-anchor="middle">ok, result of step 1</text>
+<text x="456" y="883.5" class="s" font-size="25" fill="#F2F1ED" font-weight="600" text-anchor="middle">step, seq 2, receipt of response 1</text>
+<text x="456" y="963.5" class="s" font-size="25" fill="#F2F1ED" font-weight="600" text-anchor="middle">ok, result of step 2</text>
+<text x="456" y="1120" class="s" font-size="25" fill="#F2F1ED" font-weight="600" text-anchor="middle">close, seq 3, receipt of response 2</text>
+<text x="456" y="1200" class="s" font-size="25" fill="#F2F1ED" font-weight="600" text-anchor="middle">ok, session closed</text>
+<text x="84" y="1357" class="s" font-size="24" fill="#ABA9A0" font-weight="600">AFTER A FAILURE</text>
+<text x="84" y="1395" class="r" font-size="25" fill="#F2F1ED">If the owner fails while it executes a step, the response says so, and the step is possibly executed. If the connection breaks, the</text>
+<text x="84" y="1428" class="r" font-size="25" fill="#F2F1ED">request without a response is possibly executed. In either case, at most one call of the session is uncertain, and the session ends.</text>
 </svg>

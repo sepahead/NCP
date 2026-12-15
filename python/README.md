@@ -15,8 +15,8 @@ pip install ./python
 
 ## An owner and a client
 
-An owner runs an application's operations; a client sends requests to it.
-They agree on a contract, a JSON document that both identify by the SHA-256 digest of its exact bytes (specification, section 11):
+An owner runs an application's operations, and a client sends requests to the owner.
+Both sides agree on a contract, a JSON document identified by the SHA-256 digest of its exact bytes (specification, section 11):
 
 ```json
 {"ncp_contract": 1, "application": "counter", "version": "1", "operations": {"add": {}}, "streams": {}}
@@ -64,10 +64,10 @@ with ncp.Client(ncp.spawn([sys.executable, "owner.py"]), contract) as client:
     print(client.call("add", {"amount": 1}).body)  # {'total': 6}
 ```
 
-`validate` must not change state: a declined request leaves the application as it was.
-Decline a valid request that the application's state does not permit now with `raise ncp.Declined("busy", code="conflict", reason="world.busy")`. A reason is a name for programs; list the reasons of an operation in its contract with `"ncp.reasons": ["world.busy"]`, and the owner gives no other reason of the application for it. Act on `code` and `reason`, never on `detail`, which is for people.
-`execute` runs each admitted request at most once, also when the client sends a request again after a lost response.
-The `with` block opens the session and closes it; closing the channel of `spawn` ends the child.
+`validate` must not change state: a declined request leaves the application unchanged.
+To decline a valid request that current state does not permit, raise `ncp.Declined("busy", code="conflict", reason="world.busy")`. A reason is a machine-readable name. List each operation's allowed reasons in its contract under `"ncp.reasons": ["world.busy"]`, and the owner returns no other application reason for that operation. Act on `code` and `reason`, never on `detail` (which is for human readers).
+`execute` runs each admitted request at most once, even when the client sends a request again after a lost response.
+The `with` block opens and closes the session. Closing the channel returned by `spawn` terminates the child process.
 
 ## Outcomes
 
@@ -111,15 +111,16 @@ An owner can serve several contracts of one application, for example two version
 | Pipes to a child process | `serve_stdio(owner)` | `spawn(argv)` |
 | Unix domain socket | `UnixServer(make_owner, path).start()` | `connect_unix(path)` |
 | TCP | `TcpServer(make_owner, host, port).start()` | `connect_tcp(host, port)` |
+| Composable / in-process channels | `serve_channel(owner, ch)` | `MemoryChannel.pair()`, `TappedChannel(ch, tap)` |
 
-A connection carries one session. `UnixServer` and `TcpServer` call `make_owner()` for each connection, run each session in its own thread, and take `ncp.Limits` for the number of sessions and the time limits of frames and idle sessions.
-`stop()` sends each session the shutdown response, after the owner has answered every request that it read.
-TCP accepts only loopback addresses unless you pass `allow_remote=True`. Between computers, use TLS with certificates on both sides (`tls=ncp.TlsConfig(ca, cert, key, server_name=...)`; a client needs the server's name), or the optional [Zenoh binding](https://github.com/sepahead/NCP/blob/main/bindings/zenoh/README.md) (`ncp_zenoh`) with mutual TLS and access control.
-Put a Unix domain socket in a directory that only the users of the sessions can access; the servers create it with mode 0600.
+A connection carries one session. `UnixServer` and `TcpServer` call `make_owner()` for each connection, run each session in its own thread, and accept `ncp.Limits` for session count, frame timeouts, and idle timeouts.
+`stop()` sends each session the shutdown response after the owner answers every request that it read.
+TCP accepts only loopback addresses unless you pass `allow_remote=True`. Between computers, use TLS with certificates on both sides (`tls=ncp.TlsConfig(ca, cert, key, server_name=...)`, where a client requires `server_name`), or use the optional [Zenoh binding](https://github.com/sepahead/NCP/blob/main/bindings/zenoh/README.md) (`ncp_zenoh`) with mutual TLS and access control.
+Place each Unix domain socket in a directory accessible only to authorized users. The servers create sockets with mode `0600`.
 
-To call many sessions at once, for example one for each agent, use `ncp.call_all(clients, op, bodies)`.
-It sends every request before it reads the first response, so the owners work at the same time without a thread for each session.
-It returns, for each session in its place, the result or the exception; one failed session does not stop the others.
+To call many sessions at once, such as one per agent or subsystem, call `ncp.call_all(clients, op, bodies)` (or pass per-client operations for heterogeneous targets).
+`call_all` sends every request before reading the first response, so owners work in parallel without one thread per session.
+It returns a result or exception in each client's position. One failed session does not stop the others.
 
 ## Profiles
 
@@ -140,10 +141,10 @@ result = client.call("act", {"ncp.round": {"agent": "drone-1", "round": k}, "thr
 record = ncp.RoundRecord.of(result, "drone-1")  # checks that the round applied this request
 ```
 
-For one simulation that steps through ticks, `ncp.Lockstep` and `ncp.LockstepClient` implement revision 5 of the [lockstep profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-LOCKSTEP.md): each step names the tick that it advances to, and one opening at a time holds the ticks. After a lost session, a new session takes the ticks with the request `ncp.lockstep.take`, whose response tells the client whether its last step ran; a delayed copy of that step can no longer run, and a copy of an old `open` takes nothing.
-Open the client with `features={ncp.lockstep.FEATURE: ncp.lockstep.PARAMETERS}`. `LockstepClient.recover` returns `Executed.YES`, `NO`, or `UNKNOWN`, and goes on in the new session in each case; `LockstepClient.take()` takes the ticks again in the same session after a step declined with the reason `ncp.lockstep.holder`.
-The clock has a history identity. To restore a saved clock after a restart, pass `tick=`, `state=`, `request=`, and `term=`; pass `history=` too only if no step started after that clock was saved, for example because the application records the start of each step first. Otherwise the owner draws a new history identity, and a client that lost a step gets no verdict rather than a false "did not run". Serve monitors with `lockstep.reader()`, for example on a second socket: they read the clock and cannot take the ticks.
-Make `Lockstep` the outermost handler of the owner: it holds a lock from the check of a take or a step to its execution, so a handler around it that declines after its check leaves every later take and step waiting. Other operations, and the application's `open`, pass through without that lock.
+For one simulation that steps through ticks, `ncp.Lockstep` and `ncp.LockstepClient` implement revision 5 of the [lockstep profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-LOCKSTEP.md). Each step names its target tick, and one opening at a time holds the ticks. After a lost session, a new session takes the ticks with `ncp.lockstep.take`, whose response tells the client whether its last step ran. A delayed copy of that step can no longer run, and a copy of an old `open` takes nothing.
+Open the client with `features={ncp.lockstep.FEATURE: ncp.lockstep.PARAMETERS}`. `LockstepClient.recover` returns `Executed.YES`, `NO`, or `UNKNOWN`, and continues in the new session in each case. Call `LockstepClient.take()` to take the ticks again in the same session after a decline with reason `ncp.lockstep.holder`.
+The clock has a history identity. To restore a saved clock after a restart, pass `tick=`, `state=`, `request=`, and `term=`. Pass `history=` only when no step started after that clock was saved (for example, when the application records step start first). Otherwise, the owner draws a new history identity so a client that lost a step gets no verdict rather than a false "did not run". Serve read-only monitors with `lockstep.reader()`, for example on a second socket: monitors read the clock and cannot take the ticks.
+Make `Lockstep` the outermost handler of the owner. It holds a lock from validating a take or step until execution finishes, so an outer handler that declines after validation leaves later takes and steps waiting. Other operations and the application's `open` run without that lock.
 
 ## Streams
 
@@ -200,4 +201,4 @@ python -m ncp conformance --decoder PROGRAM --owner PROGRAM   # another implemen
 ```
 
 `NCP_RUST_EXAMPLES=<directory of the Rust examples>` also runs a session with the Rust owner.
-The SDK is tested on Linux and macOS. Windows has no Unix domain sockets in Python, and a receive time limit on a pipe fails there, because `select` accepts only sockets; pipes without a time limit and TCP are not tested on Windows.
+The SDK is tested on Linux and macOS. Windows lacks Unix domain sockets in Python, and a pipe receive timeout fails there because `select` accepts only sockets. Pipes without timeouts and TCP are not tested on Windows.

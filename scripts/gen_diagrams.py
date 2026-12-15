@@ -323,6 +323,49 @@ DARK = {
     "hatch": "#D8AA45",
 }
 THEMES = (LIGHT, DARK)
+NCP2_LIGHT = {
+    "name": "light",
+    "sheet": "#FCFCFB",
+    "card": "#FFFFFF",
+    "tint": "#EEF4FC",
+    "note": "#F0EFE9",
+    "ink": "#111110",
+    "muted": "#595751",
+    "lapis": "#1F64BF",
+    "turquoise": "#0B7365",
+    "mineral": "#DFDDD4",
+    "rule": "#D6D4CA",
+    "saffron": "#D95724",
+    "bronze": "#9A5B06",
+    "pomegranate": "#B52E2E",
+    "on_accent": "#FCFCFB",
+    "hatch": "#D95724",
+}
+NCP2_DARK = {
+    "name": "dark",
+    "sheet": "#1A1A19",
+    "card": "#232321",
+    "tint": "#1F2A38",
+    "note": "#272724",
+    "ink": "#F2F1ED",
+    "muted": "#ABA9A0",
+    "lapis": "#5DA3FF",
+    "turquoise": "#34CEB7",
+    "mineral": "#383834",
+    "rule": "#42423D",
+    "saffron": "#F47E4E",
+    "bronze": "#EBB949",
+    "pomegranate": "#F57676",
+    "on_accent": "#111110",
+    "hatch": "#F47E4E",
+}
+NCP2_THEMES = (NCP2_LIGHT, NCP2_DARK)
+
+
+def themes_for(name: str) -> tuple[dict, dict]:
+    return NCP2_THEMES if name.startswith("ncp2-") else THEMES
+
+
 TEXT_TOKENS = ("ink", "muted", "lapis", "turquoise", "bronze", "pomegranate")
 
 
@@ -3582,9 +3625,9 @@ def ncp2_outcomes() -> Canvas:
         second[0].box.bottom + 34,
         "POSSIBLY EXECUTED",
         "In a session, at most one call can be possibly executed, and it is always the last one. "
-        "Lean proofs cover these rules for a model of the owner and the client, and an exhaustive "
-        "check of the real Python client and owner with up to two faults, in 2.6 million states, "
-        "found no false report.",
+        "Forty-eight Lean 4 claims cover the owner, client, Lockstep, and Rounds models; exhaustive "
+        "SDK checks cover 5.15 million Python states (up to two faults) and 36,352 compiled Rust "
+        "worlds (up to three faults), with zero false reports.",
     ).bottom
     return _finish(c, bottom)
 
@@ -3723,9 +3766,9 @@ def ncp2_bindings() -> Canvas:
         "links-dependencies",
         patterns[0].box.bottom + 34,
         "SMALL BY DESIGN",
-        "The Python SDK uses only the standard library, and the Rust SDK needs four crates. Both "
+        "The Python SDK uses only the standard library, and the Rust SDK needs five crates. Both "
         "SDKs ship composable channels (pipes, sockets, TCP, in-memory, transcript tap) and the "
-        "rounds profile; the Zenoh binding is a separate, optional package for both languages.",
+        "rounds profile. The Zenoh binding is a separate, optional package for both languages.",
     ).bottom
     return _finish(c, bottom)
 
@@ -3871,10 +3914,11 @@ def ncp2_why() -> Canvas:
         table_bottom + 28,
         "HOW TO READ IT",
         [
-            "Medians of comparison protocol 6 on one laptop, 15 December 2026, with no spikes: NCP 2 "
-            "over a pipe, gRPC over a Unix socket, ZeroMQ over ipc, Zenoh and HTTP/1.1 over TCP. With "
-            "the same SHA-256 check added to every system, NCP 2 was the fastest at every size in Rust "
-            "and in Python (pipe for 0 to 1788 spikes, Unix socket for 1\u00a0MiB).",
+            "Medians of comparison protocol 6 on one laptop, 15 December 2026, with 0 spikes per call "
+            "(~16\u00a0B): NCP 2 over a pipe, gRPC over a Unix socket, ZeroMQ over ipc, Zenoh and "
+            "HTTP/1.1 over TCP. With the same SHA-256 check added to every system, NCP 2 was the "
+            "fastest at every payload size in Rust and in Python (pipe for 0 to 1,788 spikes per "
+            "call, up to 21\u00a0KiB, and Unix socket for 87,381 spikes per call, 1\u00a0MiB).",
             "The others have what NCP 2 lacks: gRPC has typed interfaces with code generation, "
             "streaming calls, and deadlines. gRPC, ZeroMQ, and Zenoh authenticate peers without a "
             "shared key. The comparison document lists each difference with its source.",
@@ -4075,9 +4119,9 @@ def ncp2_lockstep():
         c, "lockstep-boundary", results[0].box.bottom + 34, "WHAT A COPY CAN STILL DO",
         "A copy of open opens a session and reads the clock. It cannot take the ticks: a take must "
         "acknowledge the open response of its own opening, which holds a fresh nonce. A restore that a step can "
-        "have followed draws a new history identity, so it gives no verdict instead of a false one. An exhaustive "
-        "check of the Python SDK with one fault found no false verdict, also across restores. The profile is not "
-        "proved.",
+        "have followed draws a new history identity, so it gives no verdict instead of a false one. Unbounded "
+        "Lockstep is proved in Lean 4 under explicit SafeRestarts (with a constructive counterexample when "
+        "violated) and checked in 565,424 Python SDK worlds across restores.",
     ).bottom
     return _finish(c, bottom)
 
@@ -4414,7 +4458,7 @@ def accessibility_problems(
 
 def contrast_problems(canvas: Canvas) -> list[str]:
     problems = []
-    for theme in THEMES:
+    for theme in themes_for(canvas.name):
         for item in canvas.texts:
             container = canvas.nodes.get(item.container or "canvas")
             background = canvas_background(
@@ -4537,7 +4581,7 @@ def build_all() -> tuple[dict[str, str], list[str]]:
         problems.extend(canvas.problems())
         problems.extend(contrast_problems(canvas))
         problems.extend(text_rule_problems(canvas))
-        for theme in THEMES:
+        for theme in themes_for(name):
             filename = f"{name}-{theme['name']}.svg"
             svg = canvas.render(theme)
             problems.extend(accessibility_problems(f"docs/diagrams/{filename}", svg))

@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### NCP 2: December 2026 hardening, formal-proof expansion, benchmarks, and unified publication figures
+
+- **Formal verification expanded and de-obfuscated (`formal/`):** 48 kernel-checked Lean 4 claims
+  (`leanchecker --fresh Audit` clean, `{propext, Classical.choice, Quot.sound}` only) covering the
+  core owner and client, nameless byte-stream notices, bounded retries, offline transcript
+  verification, unbounded Lockstep (with explicit `SafeRestarts` precondition and constructive
+  counterexamples `LockstepTermReuse` and `unsafe_reuse_false_notRun`), and unbounded N-member
+  Rounds. All 51 of 51 adversarial Lean mutants fail their target proofs.
+- **Modular channel parity and Rust `Rounds` profile:** added `rust/src/rounds.rs` (full parity
+  with Python `Rounds`), composable channel abstractions (`MemoryChannel`, `TappedChannel`,
+  `Box<dyn Channel>`, `serve_channel`) across both SDKs, `model/rounds.py` (1,862 worlds, 12/12
+  mutants), `rust/examples/rust_model_check.rs` (36,352 compiled Rust worlds at `faults <= 3`,
+  3/3 mutants), and `test_oracle.py` (24 cross-SDK client and transcript oracle checks).
+- **December 2026 speed recovery (`3d9e213`):** hot-path optimizations in the Python SDK reduced
+  Python calls per exchange from 292 (and 248 after `9df6b71`) to 162 without changing wire rules
+  or pure immutable state machines. In the third speed bisection, Python dropped to 35.6 µs
+  (0.913x of pre-rev-1 protocol 2) and Rust dropped to 9.5 µs.
+- **Refreshed empirical campaigns on clean commit `c07127c`:**
+  - Comparison protocol 6 (420 runs): 9.7 µs Rust and 34.5 µs Python at 0 spikes per call; H1–H4,
+    R2, and R3 hold; H5 (8/9) and R1 fail on block overlap against plain HTTP/1.1 at 1,788 spikes
+    per call (21 KiB).
+  - Equivalent-semantics layered baseline (192 runs): direct measurement of NCP 2 against plain
+    raw transport, raw + SHA-256, and raw + SHA-256 + framing + session/reply cache + transcript.
+  - Zenoh binding benchmark (120 runs): 65.1 µs Rust Zenoh (+12.5 µs, 1.24x over raw Zenoh +
+    SHA-256 at 0 spikes per call; 1.03x at 1 MiB / 87,381 spikes per call).
+  - Fault protocols 10 (4,560 trials over Unix sockets and TCP) and 11 (960 trials over Zenoh):
+    E1–E8 and Z1–Z2 all hold with 0 wrong results, 0 steps run twice, and 0 false verdicts.
+  - NEST exact-content protocol 5 (216 trials across eight networks of seven NEST neuron models):
+    66,165,804 spikes (5,071,542 off-grid) and 172,713,600 float64 Vm samples exact bit for bit.
+- **Computational neuroscience comparison, unified figures, and STE alignment:** expanded
+  `docs/design/NCP-2-COMPARISON.md` with primary-source comparisons against MUSIC, HBP/EBRAINS
+  NRP-core, TVB–NEST, Blue Brain ZeroEQ/Monsteer/Brion and SONATA, CoreNEURON/Neurodamus, Arbor,
+  NEST Server/Desktop/Insite, and PyNN; unified all 86 NCP 2 diagrams, executive figures, and
+  benchmark plots to one publication palette and explicit spikes-per-call notation; aligned
+  maintained NCP 2 documentation to the STE-aligned repository style profile (`DOCUMENTATION_STYLE.md`).
+
 ### NCP 2: checks after revision 7 (no wire change)
 
 - The evidence ran again with the speed changes of `9df6b71`, from the clean commit `47a61a4`, by

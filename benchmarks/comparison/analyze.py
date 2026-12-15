@@ -30,6 +30,18 @@ SPIKES = (0, 127, 1788, 87381)
 NCP1_SPIKES = (0, 127, 1788)
 PAIRS = (("rust", "rust"), ("rust", "python"), ("python", "rust"), ("python", "python"))
 SPIKE_LABEL = {0: "N = 0", 127: "N = 127", 1788: "N = 1788", 87381: "N = 87381 (1 MiB)"}
+PANEL_SPIKE_LABEL = {
+    0: "0 spikes/call\n(~16 B)",
+    127: "127 spikes/call\n(1.5 KiB)",
+    1788: "1,788 spikes/call\n(21 KiB)",
+    87381: "87,381 spikes/call\n(1 MiB)",
+}
+INLINE_SPIKE_LABEL = {
+    0: "0 spikes/call (~16 B)",
+    127: "127 spikes/call (1.5 KiB)",
+    1788: "1,788 spikes/call (21 KiB)",
+    87381: "87,381 spikes/call (1 MiB)",
+}
 LANGUAGE = {"rust": "Rust", "python": "Python"}
 
 # Arms in drawing order (top to bottom) for each language, with their labels.
@@ -90,32 +102,51 @@ NEW_ARMS = {
     "python": INTEGRITY_TIERS["python"][3:],
 }
 
-# Colors: the validated reference palette of the dataviz method (accent slots 1 and 2, checked for
-# color-vision deficiency in both modes), and its chart chrome.
+# Unified NCP 2.0 publication palette (matches scripts/gen_ncp2_figures.py and docs/diagrams/ncp2-*).
 THEMES = {
     "light": {
         "surface": "#fcfcfb",
-        "ink": "#0b0b0b",
-        "ink2": "#52514e",
-        "muted": "#898781",
-        "grid": "#e1e0d9",
-        "axis": "#c3c2b7",
-        "accent": "#2a78d6",
-        "accent2": "#eb6834",
-        "other": "#898781",
-        "floor": "#c3c2b7",
+        "card": "#f4f3ee",
+        "border": "#d6d4ca",
+        "ink": "#111110",
+        "ink2": "#454440",
+        "muted": "#6e6c66",
+        "grid": "#e5e3db",
+        "axis": "#bdbbb0",
+        "blue": "#1f64bf",
+        "orange": "#d95724",
+        "teal": "#0d8574",
+        "purple": "#6d48c4",
+        "gold": "#a8740e",
+        "green": "#1b7c4a",
+        "slate": "#5f646d",
+        "red": "#c43838",
+        "accent": "#1f64bf",
+        "accent2": "#d95724",
+        "other": "#5f646d",
+        "floor": "#8d929b",
     },
     "dark": {
         "surface": "#1a1a19",
-        "ink": "#f0efec",
-        "ink2": "#c3c2b7",
-        "muted": "#898781",
-        "grid": "#2c2c2a",
-        "axis": "#383835",
-        "accent": "#3987e5",
-        "accent2": "#d95926",
-        "other": "#898781",
-        "floor": "#52514e",
+        "card": "#232321",
+        "border": "#3c3c38",
+        "ink": "#f2f1ed",
+        "ink2": "#cbc9c0",
+        "muted": "#95938b",
+        "grid": "#2d2d2a",
+        "axis": "#4a4a44",
+        "blue": "#549dff",
+        "orange": "#f47e4e",
+        "teal": "#2ec7b0",
+        "purple": "#ae8eff",
+        "gold": "#eab848",
+        "green": "#45c983",
+        "slate": "#9ba1ab",
+        "red": "#f26b6b",
+        "accent": "#549dff",
+        "accent2": "#f47e4e",
+        "other": "#9ba1ab",
+        "floor": "#7a808a",
     },
 }
 
@@ -325,12 +356,12 @@ def decomposition(stats: dict) -> list[dict]:
 
 # --------------------------------------------------------------------------- figures
 
-# Every figure is 8.6 inches (619 pt) wide: GitHub shows a README image at about 830 px, so the
-# figure appears at its own size, and its smallest text, 10 pt, at about 13 px.
-WIDTH = 8.6
-SMALL, BASE, PANEL, TITLE = 10.0, 10.5, 11.5, 14.0
-# The record that the figures show; main() sets it from the schedule.
+# Every figure is 9.6 inches wide for crisp publication density with generous panel and label margins.
+WIDTH = 9.6
+KICKER_SIZE, SMALL, BASE, PANEL, TITLE = 8.4, 9.2, 9.8, 10.8, 13.8
+# The record that the figures show; main() sets both from the schedule.
 SOURCE = ""
+KICKER = "NCP 2.0 · COMPARISON BENCHMARK"
 
 
 def style(theme: dict) -> None:
@@ -339,7 +370,7 @@ def style(theme: dict) -> None:
             "font.family": "DejaVu Sans",
             "font.size": BASE,
             "svg.fonttype": "path",
-            "svg.hashsalt": "ncp2-comparison",
+            "svg.hashsalt": "ncp2-comparison-v2",
             "figure.facecolor": theme["surface"],
             "axes.facecolor": theme["surface"],
             "savefig.facecolor": theme["surface"],
@@ -347,14 +378,14 @@ def style(theme: dict) -> None:
             "axes.labelcolor": theme["ink2"],
             "axes.labelsize": BASE,
             "axes.edgecolor": theme["axis"],
-            "xtick.color": theme["muted"],
+            "xtick.color": theme["ink2"],
             "xtick.labelsize": SMALL,
             "ytick.color": theme["ink2"],
-            "ytick.labelsize": BASE,
+            "ytick.labelsize": SMALL,
             "axes.titlecolor": theme["ink"],
             "axes.titlesize": PANEL,
             "axes.titleweight": "bold",
-            "axes.linewidth": 0.8,
+            "axes.linewidth": 0.85,
             "legend.fontsize": SMALL,
         }
     )
@@ -362,59 +393,108 @@ def style(theme: dict) -> None:
 
 def color_of(arm: str, theme: dict) -> str:
     if arm.startswith("ncp2-"):
-        return theme["accent"]
+        return theme["blue"]
+    if arm.startswith("grpc-"):
+        return theme["purple"]
+    if arm.startswith("zenoh-"):
+        return theme["teal"]
+    if arm.startswith("zmq-"):
+        return theme["gold"]
+    if arm.startswith("http-"):
+        return theme["orange"]
+    if arm.startswith("ncp1-"):
+        return theme["red"]
     if arm.startswith("raw-"):
-        return theme["floor"]
+        return theme["slate"]
     return theme["other"]
 
 
+def marker_of(arm: str) -> str:
+    if arm.startswith("ncp2-"):
+        return "o"
+    if arm.startswith("grpc-"):
+        return "s"
+    if arm.startswith("zenoh-"):
+        return "D"
+    if arm.startswith("zmq-"):
+        return "^"
+    if arm.startswith("http-"):
+        return "v"
+    if arm.startswith("ncp1-"):
+        return "X"
+    return "o"
+
+
 def short(label: str) -> str:
-    """The label of an arm in a figure: the subtitle says once what every gray arm adds and which
+    """The label of an arm in a figure: the subtitle says once what every baseline adds and which
     gRPC library each language uses. The tables keep the full labels."""
     for part in (" + SHA-256", " (tonic)", " (grpcio)", ", no protocol"):
         label = label.replace(part, "")
     return label
 
 
-def log_axis(axis, theme: dict) -> None:
+def _fmt_us(v: float, _pos=None) -> str:
+    if v >= 1000:
+        k = v / 1000.0
+        return f"{int(k)}k" if abs(k - round(k)) < 1e-6 else f"{k:g}k"
+    return f"{int(v)}" if v >= 1 else f"{v:g}"
+
+
+def log_axis(axis, theme: dict, compact_k: bool = False) -> None:
     axis.set_xscale("log")
     axis.xaxis.set_minor_formatter(NullFormatter())
-    axis.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
-    axis.grid(axis="x", which="major", color=theme["grid"], linewidth=0.8)
+    axis.xaxis.set_major_formatter(FuncFormatter(_fmt_us if compact_k else (lambda v, _: f"{int(v):,}" if v >= 1 else f"{v:g}")))
+    axis.grid(axis="x", which="major", color=theme["grid"], linewidth=0.75)
     axis.set_axisbelow(True)
     for side in ("top", "right", "left"):
         axis.spines[side].set_visible(False)
     axis.tick_params(axis="y", length=0)
+    axis.tick_params(axis="x", length=3.5, width=0.8, colors=theme["ink2"])
 
 
 def log_ticks(axis) -> None:
-    """Label 1, 2, and 5 times each power of ten on short axes, 1 and 3 times on medium ones."""
+    """Always place 2 to 4 readable, non-overlapping major tick labels inside the visible log span."""
+    from matplotlib.ticker import FixedLocator
+
     low, high = axis.get_xlim()
-    subs = (1.0, 2.0, 5.0) if high / low < 16 else (1.0, 3.0) if high / low < 1000 else (1.0,)
-    axis.xaxis.set_major_locator(LogLocator(base=10, subs=subs))
+    pows = [10**e for e in range(-1, 6) if low * 0.999 <= 10**e <= high * 1.001]
+    if len(pows) >= 3:
+        ticks = pows
+    else:
+        ratio = high / max(low, 1e-9)
+        subs = (1.0, 2.0, 5.0) if ratio < 20 else (1.0, 3.0)
+        cand = [s * (10**e) for e in range(-1, 6) for s in subs if low * 0.999 <= s * (10**e) <= high * 1.001]
+        ticks = cand if len(cand) >= 2 else pows
+    if ticks:
+        axis.xaxis.set_major_locator(FixedLocator(ticks))
+    else:
+        axis.xaxis.set_major_locator(LogLocator(base=10, subs=(1.0,)))
 
 
 def frame(figure, theme: dict, title: str, subtitle: str, legend_rows: int = 0) -> tuple:
-    """Draw the title and the subtitle at the top and the source at the bottom, at fixed distances
-    in inches, and return the rectangle that is left for the panels."""
+    """Draw kicker, title, and subtitle at the top and source at the bottom, at fixed inches,
+    and return the rectangle left for the panels plus the legend y anchor."""
     height = figure.get_figheight()
-    lines = textwrap.wrap(subtitle, 96)
-    figure.text(0.1 / WIDTH, 1 - 0.12 / height, title, ha="left", va="top", fontsize=TITLE,
+    lines = textwrap.wrap(subtitle, 108)
+    x0 = 0.16 / WIDTH
+    figure.text(x0, 1 - 0.12 / height, KICKER.upper(), ha="left", va="top", fontsize=KICKER_SIZE,
+                fontweight="bold", color=theme["blue"])
+    figure.text(x0, 1 - 0.34 / height, title, ha="left", va="top", fontsize=TITLE,
                 fontweight="bold", color=theme["ink"])
-    figure.text(0.1 / WIDTH, 1 - 0.46 / height, "\n".join(lines), ha="left", va="top", fontsize=BASE,
+    figure.text(x0, 1 - 0.68 / height, "\n".join(lines), ha="left", va="top", fontsize=BASE,
                 color=theme["ink2"], linespacing=1.35)
-    source = textwrap.wrap(SOURCE, 100)
-    figure.text(0.1 / WIDTH, 0.1 / height, "\n".join(source), ha="left", va="bottom", fontsize=SMALL,
+    source = textwrap.wrap(SOURCE, 114)
+    figure.text(x0, 0.10 / height, "\n".join(source), ha="left", va="bottom", fontsize=SMALL - 0.6,
                 color=theme["muted"], linespacing=1.3)
-    top = 0.46 + 0.2 * len(lines) + 0.14 + 0.3 * legend_rows
-    bottom = 0.22 + 0.19 * len(source)
-    return (0, bottom / height, 1, 1 - top / height), 1 - (0.46 + 0.2 * len(lines) + 0.08) / height
+    top = 0.68 + 0.19 * len(lines) + 0.16 + 0.36 * legend_rows
+    bottom = 0.22 + 0.18 * len(source)
+    return (0, bottom / height, 1, 1 - top / height), 1 - (0.68 + 0.19 * len(lines) + 0.10) / height
 
 
 def header_height(subtitle: str, legend_rows: int = 0) -> float:
-    """The height of the title, the subtitle, the legend, and the source, in inches."""
-    return 0.46 + 0.2 * len(textwrap.wrap(subtitle, 96)) + 0.14 + 0.3 * legend_rows + 0.22 + 0.19 * len(
-        textwrap.wrap(SOURCE, 100)
+    """The height of the kicker, title, subtitle, legend, and source, in inches."""
+    return 0.68 + 0.19 * len(textwrap.wrap(subtitle, 108)) + 0.16 + 0.36 * legend_rows + 0.22 + 0.18 * len(
+        textwrap.wrap(SOURCE, 114)
     )
 
 
@@ -433,31 +513,62 @@ def save(figure, path: Path, title: str, description: str) -> None:
 
 
 CALLS_TEXT = (
-    "Time of one call: a small request and N spikes back",
-    "N spikes in the response; 87381 spikes are 1 MiB. NCP 2 in blue, other systems in gray, the raw pipe without a protocol as a ring: the floor. Dot: "
-    "median of three block medians; line: the smallest to the largest block median. gRPC is tonic in "
-    "Rust and grpcio in Python.",
+    "Time of One Call: Small Request and N Spikes Returned per Call",
+    "Payload size per call = N spikes x 12 bytes (~16 B at N = 0 up to 1 MiB at N = 87,381). Marker: median of "
+    "three block medians; horizontal bar: block range. Hollow ring: raw pipe without a protocol (OS floor). "
+    "gRPC is tonic in Rust and grpcio in Python.",
     "Time of one call for NCP 2 and other systems",
-    "Small multiples: rows for Rust and Python, columns for N of 0, 127, 1788, and 87381 spikes. Each panel "
-    "shows a dot for the call time of each arm on a log scale, with a line for the range of the block medians. "
-    "Values are in summary.md.",
+    "Small multiples: rows for Rust and Python, columns for 0, 127, 1,788, and 87,381 spikes returned per call "
+    "(~16 B to 1 MiB). Each panel shows the median call time on a log scale with block range bars. Values are in summary.md.",
 )
 INTEGRITY_TEXT = (
-    "Time of one call when every system checks integrity as NCP 2 does",
-    "A small request and N spikes back; 87381 spikes are 1 MiB. Each gray arm adds a SHA-256 digest to every message, which the receiver checks, as NCP 2 does; "
-    "the ring is the raw pipe with the same check. Dot: median of three block medians; line: their range. "
-    "gRPC is tonic in Rust and grpcio in Python.",
+    "Time of One Call with Matching SHA-256 Integrity on Every System",
+    "Payload size per call = N spikes x 12 bytes (~16 B to 1 MiB). Every baseline adds a SHA-256 digest checked "
+    "at both ends, matching NCP 2; hollow ring is the raw pipe with SHA-256. Marker: median of three block medians; "
+    "bar: block range. gRPC is tonic in Rust and grpcio in Python.",
     "Time of one call with the same integrity check",
-    "Small multiples: rows for Rust and Python, columns for N of 0, 127, 1788, and 87381 spikes. NCP 2 over a "
-    "pipe, a Unix socket, and TCP in blue; gRPC, ZeroMQ, HTTP/1.1, Zenoh, and the raw pipe, each with a SHA-256 "
-    "digest of every message checked by the receiver, in gray. Values are in summary.md.",
+    "Small multiples: rows for Rust and Python, columns for 0, 127, 1,788, and 87,381 spikes returned per call "
+    "(~16 B to 1 MiB). NCP 2 against gRPC, ZeroMQ, HTTP/1.1, Zenoh, and a raw pipe, all performing SHA-256 checks. "
+    "Values are in summary.md.",
 )
-ROW = 0.31  # inches for each arm
+ROW = 0.32  # inches for each arm
+
+
+def _protocol_legend_handles(tiers: dict, theme: dict) -> list:
+    present = {arm.split("-")[0] for arms in tiers.values() for arm, _ in arms}
+    specs = [
+        ("ncp2", "NCP 2", "blue", "o", True),
+        ("grpc", "gRPC", "purple", "s", True),
+        ("zenoh", "Zenoh", "teal", "D", True),
+        ("zmq", "ZeroMQ", "gold", "^", True),
+        ("http", "HTTP/1.1", "orange", "v", True),
+        ("ncp1", "NCP 1.0.1", "red", "X", True),
+        ("raw", "Raw pipe (floor)", "slate", "o", False),
+    ]
+    handles = []
+    for key, label, col_key, mk, filled in specs:
+        if key not in present:
+            continue
+        col = theme[col_key]
+        handles.append(
+            plt.Line2D(
+                [],
+                [],
+                linestyle="none",
+                marker=mk,
+                markersize=6.8,
+                markerfacecolor=col if filled else theme["surface"],
+                markeredgecolor=col,
+                markeredgewidth=1.5,
+                label=label,
+            )
+        )
+    return handles
 
 
 def figure_calls(stats: dict, theme: dict, path: Path, tiers: dict = TIERS, text: tuple = CALLS_TEXT) -> None:
     rows = {language: len(arms) for language, arms in tiers.items()}
-    height = ROW * (rows["rust"] + rows["python"]) + 1.3 + header_height(text[1])
+    height = ROW * (rows["rust"] + rows["python"]) + 1.55 + header_height(text[1], legend_rows=1)
     figure, axes = plt.subplots(
         2, 4, figsize=(WIDTH, height), gridspec_kw={"height_ratios": [rows["rust"], rows["python"]]}, sharex="col"
     )
@@ -469,87 +580,111 @@ def figure_calls(stats: dict, theme: dict, path: Path, tiers: dict = TIERS, text
                 entry = stats.get(f"{arm}-n{n}")
                 y = len(arms) - 1 - position
                 if entry is None or "statistic_us" not in entry:
-                    axis.text(1.0, y, "not measured", transform=axis.get_yaxis_transform(), ha="right",
-                              va="center", fontsize=SMALL, color=theme["muted"])
+                    axis.text(0.98, y, "not measured", transform=axis.get_yaxis_transform(), ha="right",
+                              va="center", fontsize=SMALL - 0.6, color=theme["muted"])
                     continue
                 low, high = entry["range_us"]
                 value = entry["statistic_us"]
                 color = color_of(arm, theme)
-                axis.plot([low, high], [y, y], color=color, linewidth=2.2, solid_capstyle="round", zorder=2)
-                if arm.startswith("raw-"):  # the floor: a ring, so that shape marks it as well as color
-                    axis.scatter([value], [y], s=52, facecolors=theme["surface"], edgecolors=theme["muted"],
-                                 linewidths=1.6, zorder=3)
+                mk = marker_of(arm)
+                axis.plot([low, high], [y, y], color=color, linewidth=2.3, solid_capstyle="round", zorder=2)
+                if arm.startswith("raw-"):
+                    axis.scatter([value], [y], s=50, marker="o", facecolors=theme["surface"],
+                                 edgecolors=color, linewidths=1.6, zorder=3)
                 else:
-                    axis.scatter([value], [y], s=52, color=color, zorder=3, linewidths=1.5, edgecolors=theme["surface"])
+                    axis.scatter([value], [y], s=54 if arm.startswith("ncp2-") else 46, marker=mk,
+                                 color=color, zorder=4 if arm.startswith("ncp2-") else 3,
+                                 linewidths=1.0, edgecolors=theme["surface"])
                 if arm.endswith(f"-{language}-pipe") and arm.startswith("ncp2-"):
-                    axis.text(high * 1.35, y, f"{value:.3g} µs", va="center", fontsize=SMALL,
-                              fontweight="bold", color=theme["accent"])
+                    axis.text(high * 1.38, y, f"{value:.3g} µs", va="center", fontsize=SMALL - 0.4,
+                              fontweight="bold", color=theme["blue"])
             axis.set_yticks(range(len(arms)))
             axis.set_yticklabels([short(label) for _, label in reversed(arms)] if column == 0 else [])
             axis.set_ylim(-0.6, len(arms) - 0.4)
-            log_axis(axis, theme)
-            axis.grid(axis="y", color=theme["grid"], linewidth=0.8)
+            log_axis(axis, theme, compact_k=True)
+            axis.grid(axis="y", color=theme["grid"], linewidth=0.7)
             if row == 0:
-                axis.set_title(SPIKE_LABEL[n].removesuffix(" (1 MiB)"), loc="left")
+                axis.set_title(PANEL_SPIKE_LABEL[n], loc="left", fontsize=PANEL - 0.6, pad=7)
             if row == 1:
-                axis.set_xlabel("µs, log scale")
-    axes[0][0].set_ylabel("Rust client and server", fontsize=PANEL, fontweight="bold", color=theme["ink"], labelpad=10)
-    axes[1][0].set_ylabel("Python client and server", fontsize=PANEL, fontweight="bold", color=theme["ink"], labelpad=10)
+                axis.set_xlabel("µs (log scale)", fontsize=SMALL)
+    axes[0][0].set_ylabel("Rust client & server", fontsize=PANEL - 0.4, fontweight="bold", color=theme["ink"], labelpad=10)
+    axes[1][0].set_ylabel("Python client & server", fontsize=PANEL - 0.4, fontweight="bold", color=theme["ink"], labelpad=10)
     for column in range(4):
         low = min(axes[r][column].get_xlim()[0] for r in range(2))
         high = max(axes[r][column].get_xlim()[1] for r in range(2))
-        axes[0][column].set_xlim(low / 1.2, high * 3.2)
+        axes[0][column].set_xlim(low / 1.25, high * 3.8)
         log_ticks(axes[0][column])
-    rect, _ = frame(figure, theme, text[0], text[1])
-    figure.tight_layout(rect=rect, h_pad=1.2, w_pad=0.8)
+    handles = _protocol_legend_handles(tiers, theme)
+    rect, legend_y = frame(figure, theme, text[0], text[1], legend_rows=1)
+    figure.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.16 / WIDTH, legend_y),
+        ncol=len(handles),
+        frameon=True,
+        facecolor=theme["card"],
+        edgecolor=theme["border"],
+        columnspacing=1.1,
+        handletextpad=0.35,
+        borderpad=0.4,
+        fontsize=SMALL - 0.3,
+    )
+    figure.tight_layout(rect=rect, h_pad=1.2, w_pad=0.85)
     save(figure, path, text[2], text[3])
 
 
 def figure_versions(stats: dict, theme: dict, path: Path) -> None:
-    rows = []  # (y, label, NCP 1.0.1, NCP 2); a gap of one row separates the language pairs
+    rows = []  # (y, label, NCP 1.0.1, NCP 2); a gap separates the language pairs
     y = 0.0
     for c, o in reversed(PAIRS):
         for n in reversed(NCP1_SPIKES):
             a = stats.get(f"ncp1-{c}-{o}-pipe-n{n}", {}).get("statistic_us")
             b = stats.get(f"ncp2-{c}-{o}-pipe-n{n}", {}).get("statistic_us")
             if a is not None and b is not None:
-                rows.append((y, f"{LANGUAGE[c]} client, {LANGUAGE[o]} owner, N = {n}", a, b))
+                rows.append((y, f"{LANGUAGE[c]} -> {LANGUAGE[o]}  ·  {INLINE_SPIKE_LABEL[n]}", a, b))
                 y += 1
-        y += 0.6
-    subtitle = ("Call time over pipes for each language pair and N, as the median of three block medians; "
-                "the line joins NCP 1.0.1 (gray) and NCP 2 (blue), and the label gives the ratio.")
-    figure, axis = plt.subplots(figsize=(WIDTH, 0.36 * y + header_height(subtitle, 1) + 0.6))
+        y += 0.65
+    subtitle = ("Median call time over pipes across language pairs and spike counts per call (median of three block medians). "
+                "Each dumbbell spans NCP 2 (blue) to NCP 1.0.1 (red), labeled with the speedup ratio.")
+    figure, axis = plt.subplots(figsize=(WIDTH, 0.36 * y + header_height(subtitle, 1) + 0.65))
     for y, _, a, b in rows:
-        axis.plot([b, a], [y, y], color=theme["axis"], linewidth=2.2, solid_capstyle="round", zorder=1)
-        axis.scatter([a], [y], s=52, color=theme["other"], zorder=2, linewidths=0)
-        axis.scatter([b], [y], s=52, color=theme["accent"], zorder=3, linewidths=0)
-        axis.text(a * 1.25, y, f"{a / b:.3g}× faster", va="center", fontsize=SMALL, color=theme["ink"])
+        axis.plot([b, a], [y, y], color=theme["axis"], linewidth=2.4, solid_capstyle="round", zorder=1)
+        axis.scatter([a], [y], s=58, marker="X", color=theme["red"], zorder=2, linewidths=0)
+        axis.scatter([b], [y], s=58, marker="o", color=theme["blue"], zorder=3, linewidths=0)
+        axis.text(a * 1.24, y, f"{a / b:.3g}x faster", va="center", fontsize=SMALL, fontweight="bold", color=theme["green"])
     axis.set_yticks([row[0] for row in rows])
     axis.set_yticklabels([row[1] for row in rows])
     log_axis(axis, theme)
-    axis.set_xlim(min(row[3] for row in rows) / 1.6, max(row[2] for row in rows) * 5.5)
+    axis.set_xlim(min(row[3] for row in rows) / 1.7, max(row[2] for row in rows) * 5.8)
     log_ticks(axis)
-    axis.set_xlabel("Call time, µs (log scale)")
-    axis.scatter([], [], s=52, color=theme["accent"], label="NCP 2")
-    axis.scatter([], [], s=52, color=theme["other"], label="NCP 1.0.1")
-    rect, legend_y = frame(figure, theme, "NCP 2 against NCP 1.0.1, over pipes", subtitle, legend_rows=1)
-    figure.legend(loc="upper left", bbox_to_anchor=(0.1 / WIDTH, legend_y), ncol=2, frameon=False)
+    axis.set_xlabel("Median call time (µs, log scale)")
+    axis.scatter([], [], s=58, marker="o", color=theme["blue"], label="NCP 2 (pipe)")
+    axis.scatter([], [], s=58, marker="X", color=theme["red"], label="NCP 1.0.1 (pipe)")
+    rect, legend_y = frame(figure, theme, "NCP 2 vs NCP 1.0.1 Call Latency Over Pipes", subtitle, legend_rows=1)
+    figure.legend(
+        loc="upper left",
+        bbox_to_anchor=(0.16 / WIDTH, legend_y),
+        ncol=2,
+        frameon=True,
+        facecolor=theme["card"],
+        edgecolor=theme["border"],
+        borderpad=0.4,
+    )
     figure.tight_layout(rect=rect)
     save(
         figure,
         path,
         "NCP 2 against NCP 1.0.1",
-        "Dumbbell chart: for each language pair and N, the call time of NCP 1.0.1 and of NCP 2 on a log scale, joined "
-        "by a line, with the ratio. Values are in summary.md.",
+        "Dumbbell chart: for each language pair and spikes per call, the call time of NCP 1.0.1 and of NCP 2 on a "
+        "log scale, joined by a line, with the speedup ratio. Values are in summary.md.",
     )
 
 
 def figure_decomposition(parts: list[dict], theme: dict, path: Path) -> None:
-    subtitle = ("For each N, the median call time of NCP 2 over a pipe, split into the raw pipe (the floor), "
-                "the rest of NCP 2, and the comparison of the SHA-256 digest; each panel has its own linear "
-                "scale. Light parts are smaller than the spread of the block medians of their arms: variation "
-                "between runs, not a measured cost.")
-    figure, axes = plt.subplots(2, 2, figsize=(WIDTH, 3.4 + header_height(subtitle, 1)))
+    subtitle = ("For each payload size per call, the median call time of NCP 2 over a pipe split into the raw pipe floor, "
+                "NCP 2 protocol work, and SHA-256 verification; each panel has its own linear scale. Translucent segments "
+                "lie within run-to-run block variation rather than a resolved cost.")
+    figure, axes = plt.subplots(2, 2, figsize=(WIDTH, 3.6 + header_height(subtitle, 1)))
     for index_n, n in enumerate(SPIKES):
         axis = axes[index_n // 2][index_n % 2]
         selected = [p for p in parts if p["spikes"] == n]
@@ -557,50 +692,62 @@ def figure_decomposition(parts: list[dict], theme: dict, path: Path) -> None:
             y = len(selected) - 1 - index
             left = 0.0
             for key, color in (
-                ("floor_us", theme["floor"]),
-                ("protocol_us", theme["accent"]),
-                ("digest_us", theme["accent2"]),
+                ("floor_us", theme["slate"]),
+                ("protocol_us", theme["blue"]),
+                ("digest_us", theme["orange"]),
             ):
                 faint = key.removesuffix("_us") in part["within_variation"]
-                axis.barh(y, part[key], left=left, height=0.6, color=color, linewidth=0, alpha=0.35 if faint else 1.0)
+                axis.barh(y, part[key], left=left, height=0.58, color=color, linewidth=0, alpha=0.35 if faint else 0.92, zorder=3)
                 left += part[key]
-            axis.text(left * 1.03, y, f"{part['total_us']:.3g} µs", va="center", fontsize=SMALL, color=theme["ink"])
+            suffix = " *" if part["below_zero"] else ""
+            axis.text(max(left, part["total_us"]) * 1.03, y, f"{part['total_us']:.3g} µs{suffix}", va="center",
+                      fontsize=SMALL, fontweight="bold", color=theme["ink"])
         axis.set_yticks(range(len(selected)))
         axis.set_yticklabels([LANGUAGE[p["language"]] for p in reversed(selected)])
-        axis.set_xlim(0, max((p["total_us"] for p in selected), default=1) * 1.4)
-        axis.grid(axis="x", color=theme["grid"], linewidth=0.8)
+        max_bar = max((max(p["floor_us"] + p["protocol_us"] + p["digest_us"], p["total_us"]) for p in selected), default=1)
+        axis.set_xlim(0, max_bar * 1.42)
+        axis.grid(axis="x", color=theme["grid"], linewidth=0.75)
         axis.set_axisbelow(True)
         for side in ("top", "right", "left"):
             axis.spines[side].set_visible(False)
         axis.tick_params(axis="y", length=0)
-        axis.set_title(SPIKE_LABEL[n], loc="left")
+        axis.set_title(INLINE_SPIKE_LABEL[n], loc="left", fontsize=PANEL - 0.3)
         axis.set_xlabel("µs")
-    handles = [plt.Rectangle((0, 0), 1, 1, color=theme[key]) for key in ("floor", "accent", "accent2")]
-    rect, legend_y = frame(figure, theme, "Where the time of an NCP 2 call goes, over pipes", subtitle, legend_rows=1)
-    figure.legend(handles, ["Raw pipe (floor)", "Rest of NCP 2", "Digest comparison"], loc="upper left",
-                  bbox_to_anchor=(0.1 / WIDTH, legend_y), ncol=3, frameon=False)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=theme[key]) for key in ("slate", "blue", "orange")]
+    rect, legend_y = frame(figure, theme, "Where the Time of an NCP 2 Pipe Call Goes", subtitle, legend_rows=1)
+    figure.legend(
+        handles,
+        ["OS raw pipe (floor)", "NCP 2 protocol & framing", "SHA-256 verification (* clamped from run noise)"],
+        loc="upper left",
+        bbox_to_anchor=(0.16 / WIDTH, legend_y),
+        ncol=3,
+        frameon=True,
+        facecolor=theme["card"],
+        edgecolor=theme["border"],
+        borderpad=0.4,
+        fontsize=SMALL - 0.4,
+    )
     figure.tight_layout(rect=rect, h_pad=1.4, w_pad=2.0)
     save(
         figure,
         path,
         "Where the time of an NCP 2 call goes",
-        "Stacked horizontal bars for Rust and Python and each N: the raw pipe floor, the rest of NCP 2, and the "
-        "digest comparison, each panel on its own linear scale. Parts smaller than the spread of their block "
-        "medians are drawn light. Values are in summary.md.",
+        "Stacked horizontal bars for Rust and Python at 0, 127, 1,788, and 87,381 spikes per call: raw pipe floor, "
+        "NCP 2 protocol work, and SHA-256 verification on per-panel linear scales. Values are in summary.md.",
     )
 
 
 def figure_tails(stats: dict, theme: dict, path: Path) -> None:
     markers = (
-        ("statistic_us", "o", "Median"),
-        ("p95_statistic_us", "^", "95th percentile"),
-        ("p99_statistic_us", "s", "99th percentile"),
+        ("statistic_us", "o", "Median (p50)"),
+        ("p95_statistic_us", "^", "95th percentile (p95)"),
+        ("p99_statistic_us", "s", "99th percentile (p99)"),
     )
-    subtitle = ("For each arm at N = 127: the median, 95th, and 99th percentile call times, each the median of "
-                "three block values, on a log scale. NCP 2 in blue, other systems in gray.")
+    subtitle = ("Median, 95th, and 99th percentile call times at 127 spikes per call (1.5 KiB payload), each the median "
+                "of three block values, on a log scale. Colored by protocol family matching the main comparison figures.")
     rows = {language: len(TIERS[language]) for language in ("rust", "python")}
     figure, axes = plt.subplots(
-        2, 1, figsize=(WIDTH, ROW * (rows["rust"] + rows["python"]) + 1.4 + header_height(subtitle, 1)),
+        2, 1, figsize=(WIDTH, ROW * (rows["rust"] + rows["python"]) + 1.55 + header_height(subtitle, 1)),
         gridspec_kw={"height_ratios": [rows["rust"], rows["python"]]}, sharex=True,
     )
     for axis, language in zip(axes, ("rust", "python"), strict=True):
@@ -612,31 +759,45 @@ def figure_tails(stats: dict, theme: dict, path: Path) -> None:
             if None in values:
                 continue
             color = color_of(arm, theme)
-            axis.plot([values[0], values[2]], [y, y], color=theme["axis"], linewidth=1.6, zorder=1)
+            axis.plot([values[0], values[2]], [y, y], color=color, alpha=0.45, linewidth=2.0, zorder=1)
             for value, (_, marker, _) in zip(values, markers, strict=True):
-                axis.scatter([value], [y], marker=marker, s=46, color=color, zorder=2, linewidths=0)
+                if arm.startswith("raw-"):
+                    axis.scatter([value], [y], marker=marker, s=48, facecolors=theme["surface"],
+                                 edgecolors=color, linewidths=1.5, zorder=2)
+                else:
+                    axis.scatter([value], [y], marker=marker, s=50, color=color, zorder=3,
+                                 linewidths=0.9, edgecolors=theme["surface"])
         axis.set_yticks(range(len(arms)))
         axis.set_yticklabels([short(label) for _, label in reversed(arms)])
         axis.set_ylim(-0.6, len(arms) - 0.4)
         log_axis(axis, theme)
-        axis.grid(axis="y", color=theme["grid"], linewidth=0.8)
-        axis.set_title(f"{LANGUAGE[language]} client and server", loc="left")
+        axis.grid(axis="y", color=theme["grid"], linewidth=0.7)
+        axis.set_title(f"{LANGUAGE[language]} client & server", loc="left")
     log_ticks(axes[0])
-    axes[1].set_xlabel("Call time, µs (log scale)")
+    axes[1].set_xlabel("Call time (µs, log scale)")
     handles = [
-        plt.Line2D([], [], marker=marker, linestyle="none", color=theme["ink2"], markersize=8)
+        plt.Line2D([], [], marker=marker, linestyle="none", color=theme["ink2"], markersize=7.5)
         for _, marker, _ in markers
     ]
-    rect, legend_y = frame(figure, theme, "Tails at N = 127: median, 95th, and 99th percentiles", subtitle, legend_rows=1)
-    figure.legend(handles, [label for _, _, label in markers], loc="upper left",
-                  bbox_to_anchor=(0.1 / WIDTH, legend_y), ncol=3, frameon=False)
+    rect, legend_y = frame(figure, theme, "Tail Latency at 127 Spikes per Call (1.5 KiB): p50, p95, and p99", subtitle, legend_rows=1)
+    figure.legend(
+        handles,
+        [label for _, _, label in markers],
+        loc="upper left",
+        bbox_to_anchor=(0.16 / WIDTH, legend_y),
+        ncol=3,
+        frameon=True,
+        facecolor=theme["card"],
+        edgecolor=theme["border"],
+        borderpad=0.4,
+    )
     figure.tight_layout(rect=rect, h_pad=1.4)
     save(
         figure,
         path,
-        "Tail call times at N = 127",
-        "For each arm, the median, 95th, and 99th percentile call times on a log scale, as circle, triangle, and "
-        "square. NCP 2 in blue. Values are in summary.md.",
+        "Tail call times at 127 spikes per call",
+        "For each arm at 127 spikes per call (1.5 KiB), median, 95th, and 99th percentile call times on a log scale "
+        "as circle, triangle, and square. Values are in summary.md.",
     )
 
 
@@ -810,7 +971,7 @@ def main() -> None:
         analysis["integrity"] = integrity
     (args.results / "analysis.json").write_text(json.dumps(analysis, indent=1, sort_keys=True) + "\n")
     (args.results / "summary.md").write_text(summary(stats, result, parts, context, integrity))
-    global SOURCE
+    global SOURCE, KICKER
     code = f"commit {schedule['commit'][:7]}" if "commit" in schedule else context["started"][:10]
     number = {"PROTOCOL.md": 1, "PROTOCOL-2.md": 2, "PROTOCOL-3.md": 3, "PROTOCOL-5.md": 5, "PROTOCOL-6.md": 6}[protocol]
     revision = {
@@ -818,8 +979,9 @@ def main() -> None:
         5: "revision 7 with the speed changes",
         6: "revision 7 with December hardening and Python optimizations",
     }.get(number, "before revision 3")
+    KICKER = f"NCP 2.0 · Comparison Benchmark · Protocol {number} ({code})"
     SOURCE = (
-        f"Comparison benchmark, protocol {number}, {context['started'][:10]}, one laptop. NCP 2 SDKs of "
+        f"Comparison benchmark, protocol {number}, {context['started'][:10]}, one laptop (Apple M4 Max). NCP 2 SDKs of "
         f"{code}, {revision}. Values: {args.results.name}/summary.md."
     )
     figures = args.figures or args.results / "figures"

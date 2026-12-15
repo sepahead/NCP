@@ -12,7 +12,7 @@ The [protocol](PROTOCOL.md) was fixed before the runs. It states the questions, 
 
 - **One program can call 256 others in one step in under a millisecond.** With `call_all`, which sends every request before it reads the first response, a Rust host finished a round over 256 owners in 0.92 ms and a Python host in 2.8 ms. That is 1.9 to 3.8 times faster than one thread for each session or one call after another. When every owner first waited 1 ms, the round over 256 owners took 2.3 ms in Rust instead of 406 ms one call after another, because the owners waited at the same time.
 - **Many agents can share one world and agree on every step.** With the rounds profile, every agent received the same result after every round, and the world ended in the same state in every run, although their requests arrived out of member order in nearly every round. Applied in the order of arrival, the same requests left a different state in each run. With 64 agents, a round took 2.6 ms in Python: rounds cost 1.4 to 1.5 times as much as applying each request on arrival up to 64 agents, and 2.3 times with 256.
-- **A parallel simulator can be coupled through its first process.** With 1 to 8 MPI processes, a call took 4 to 11 µs longer than without MPI, up to 1788 spikes, and every one of the 521 million spikes that the client checked, in 48 runs, arrived exactly.
+- **A parallel simulator can be coupled through its first process.** With 1 to 8 MPI processes, a call took 4 to 11 µs longer than without MPI, up to 1,788 spikes per call (21 KiB), and every one of the 521 million spikes that the client checked, in 48 runs, arrived exactly.
 
 <a href="results/figures/fanout_light.svg">
 <picture>
@@ -31,13 +31,13 @@ The [protocol](PROTOCOL.md) was fixed before the runs. It states the questions, 
 <a href="results/figures/mpi_light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/figures/mpi_dark.svg">
-  <img src="results/figures/mpi_light.svg" alt="Three panels for 0, 1788, and 87381 spikes: the time of one call to an owner without MPI and to rank 0 of 1, 2, 4, or 8 MPI ranks. MPI adds 4 to 11 microseconds up to 1788 spikes and 3 to 9 percent at 1 MiB.">
+  <img src="results/figures/mpi_light.svg" alt="Three panels for 0, 1,788, and 87,381 spikes per call (~16 B, 21 KiB, and 1 MiB): the time of one call to an owner without MPI and to rank 0 of 1, 2, 4, or 8 MPI ranks. MPI adds 4 to 11 microseconds up to 1,788 spikes per call and 3 to 9 percent at 1 MiB.">
 </picture>
 </a>
 
 ## Results
 
-The runs followed the [protocol](PROTOCOL.md) (SHA-256 `f80247fb…`) on 3 November 2026, from 09:27 to 09:55 UTC, on the power adapter, at NCP commit `648f7a9` with a clean worktree. Each point is the median of three block medians; [`results/summary.md`](results/summary.md) lists every configuration with the range of its block medians. All 13 hypotheses hold.
+The runs followed the [protocol](PROTOCOL.md) (SHA-256 `f80247fb…`) on 3 November 2026, from 09:27 to 09:55 UTC, on the power adapter, at NCP commit `648f7a9` with a clean worktree. Each point is the median of three block medians, and [`results/summary.md`](results/summary.md) lists every configuration with its block range. All 13 hypotheses hold.
 
 | # | Hypothesis | Holds | Measured |
 | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ The runs followed the [protocol](PROTOCOL.md) (SHA-256 `f80247fb…`) on 3 Novem
 | R4 | Rounds cost at most twice as much as applying requests on arrival up to 64 agents, and at most three times with 256. | yes | 1.37, 1.43, 1.45, 1.46, and 2.26 times for 1, 4, 16, 64, and 256 agents |
 | R5 | A Python owner in rounds serves 64 agents at 200 rounds per second. | yes | 2605.9 µs per round, 384 rounds per second |
 | M1 | The client receives exactly the spikes of all ranks. | yes | every run of part M finished without an error, so every spike matched |
-| M2 | The rank-0 pattern adds little to a call of up to 1788 spikes. | yes | 4.5 to 6.2 µs with 0 spikes and 4.2 to 11.0 µs with 1788, for 1 to 8 ranks |
+| M2 | The rank-0 pattern adds little to a call of up to 1,788 spikes per call (21 KiB). | yes | 4.5 to 6.2 µs with 0 spikes/call and 4.2 to 11.0 µs with 1,788 spikes/call, for 1 to 8 ranks |
 | M3 | The rank-0 pattern adds at most a fifth to a call of 1 MiB. | yes | 3.2 to 8.7 % |
 
 ### Part F: one host and N owners that answer at once
@@ -72,7 +72,7 @@ Median time of one round, in µs:
 | Python | one call after another | 20.0 | 89.6 | 334.5 | 1406.0 | 5807.2 |
 | Python | plain pipes, no protocol | 5.0 | 12.3 | 43.4 | 110.9 | 440.5 |
 
-In Rust, eight threads that each use `call_all` on a share of the sessions were faster than `call_all` alone from 64 owners on; with fewer owners, waking the threads cost more than it saved. In Python, threads take turns, and `call_all` alone was the fastest way at every size. `call_all` stays single-threaded in both SDKs; a Rust host with many sessions can split them over threads itself.
+In Rust, eight threads each running `call_all` on a subset of sessions beat single-threaded `call_all` from 64 owners upward. With fewer owners, thread wakeup cost exceeded the gain. In Python, threads serialize on the GIL, so single-threaded `call_all` stayed fastest at every size. `call_all` stays single-threaded in both SDKs, and a Rust host with many sessions can split them across threads itself.
 
 ### Part R: N agents and one owner
 
@@ -88,7 +88,7 @@ With 256 agents, the owner spends most of a round encoding responses one at a ti
 
 ### Part M: the rank-0 owner of an MPI program
 
-| Ranks | 0 spikes (µs per call) | 1788 spikes | 87381 spikes (1 MiB) |
+| Ranks | 0 spikes/call (~16 B, µs) | 1,788 spikes/call (21 KiB, µs) | 87,381 spikes/call (1 MiB, µs) |
 | --- | --- | --- | --- |
 | no MPI | 29.9 | 50.3 | 953.7 |
 | 1 | 34.3 | 57.7 | 1033.2 |
@@ -98,14 +98,14 @@ With 256 agents, the owner spends most of a round encoding responses one at a ti
 
 ### Deviations and notes
 
-- The schedule was written at 09:17 UTC while the computer ran on battery, as `validity.json` records; the runner waited for the power adapter and started the first timed run at 09:27.
-- Twelve attempts were disturbed: in each, the computer's two clocks drifted apart by 0.8 to 6.6 s, which the runner counts as sleep. The runner repeated them. Two runs of block 0, one call after another to 256 owners that wait 1 ms, one with each host, were still disturbed after three attempts and are left out (protocol, section 6). These two configurations rest on blocks 1 and 2; no hypothesis uses them.
-- The 1 ms wait of the owners took about 1.5 ms (1514.8 µs for one plain pipe), against about 1.3 ms in the pilot runs.
+- The schedule was written at 09:17 UTC on battery, as `validity.json` records. The runner waited for the power adapter and started the first timed run at 09:27.
+- Twelve attempts were disturbed when the two system clocks drifted by 0.8 to 6.6 s (counted as sleep), and the runner repeated them. Two sequential block-0 runs over 256 owners waiting 1 ms (one per host) stayed disturbed after three attempts and are excluded (protocol, section 6). Those two configurations rest on blocks 1 and 2, and no hypothesis uses them.
+- The 1 ms owner wait took about 1.5 ms (1,514.8 µs for one plain pipe), compared with 1.3 ms in pilot runs.
 - No run failed.
 
 ## What the results do not show
 
-Section 11 of the protocol lists the limits. In short: one computer and one operating system; owners that only echo or sleep; the Python implementation of the rounds profile, the only one; all MPI ranks on one computer; and no other system.
+Section 11 of the protocol lists the limits: one computer and one operating system, echo/sleep owners, only the Python implementation of the rounds profile (Rust `Rounds` parity was added later on commit `3d9e213`), all MPI ranks on one computer, and no competing system.
 
 ## Files and how to repeat it
 
@@ -120,5 +120,5 @@ python3 benchmarks/multi-agent/figures.py RESULTS_DIR   # needs matplotlib
 
 The runner needs cargo, a Python 3.11 or later for parts F and R, and a conda environment with Open MPI, mpi4py, and numpy for part M (`CONDA_ENV/bin/python` and `CONDA_ENV/bin/mpirun`).
 It builds the harness and the clock probe of the NEST campaign, runs the validity checks of the protocol, writes the schedule, and then runs three blocks of 125 configurations, waiting before each run for the conditions of [`../conditions.py`](../conditions.py) (macOS).
-It appends each run to `RESULTS_DIR/runs.jsonl`; when it stops, the same command resumes it.
+It appends each run to `RESULTS_DIR/runs.jsonl`. If interrupted, the same command resumes from where it stopped.
 Put `RESULTS_DIR` outside the repository: the runner builds its programs in `RESULTS_DIR/.work`.

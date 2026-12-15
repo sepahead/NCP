@@ -25,13 +25,13 @@ The rest of this document states the requirements of the NCP 1.0 candidate. Sect
   HMAC-SHA-256 in place of the digest (section 13.2). A receiver with a key rejects every other
   frame and never turns the comparison off. A shared key does not tell the two sides apart, and
   its distribution and rotation belong to the deployment.
-- **Peers.** Pipes and Unix domain sockets rely on the access control of the operating system; the
+- **Peers.** Pipes and Unix domain sockets rely on the access control of the operating system. The
   servers of the SDKs create their sockets with mode 0600. TCP endpoints use loopback addresses
   only, unless an explicit option allows others. On networks that are not trusted, use TLS with
   certificates on both sides, or the Zenoh binding with mutual TLS and access control on both
   sides (rule 9.2.6).
-- **Resources.** Lengths are checked against the bound before allocation; a JSON region holds at
-  most 1 MiB, 64 levels of nesting, and 1,024 attachments; the servers limit the number of
+- **Resources.** Lengths are checked against the bound before allocation. A JSON region holds at
+  most 1 MiB, 64 levels of nesting, and 1,024 attachments. The servers limit the number of
   sessions, the time of a frame, and, as an option, the idle time of a session.
 - **Authority.** NCP 2 does not grant authority over physical machines. The body stays the final
   actuator authority, and commands to physical machines need their own signed authority.

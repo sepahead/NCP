@@ -6,7 +6,7 @@ This directory holds the conformance material of two protocol generations.
 
 | File | Content |
 | --- | --- |
-| [`vectors.json`](vectors.json) | The vectors of [NCP 2](../spec/NCP-2.md), revision 7: 64 frames, 39 messages, 4 authenticated frames, 10 owner scenarios, 19 client cases, 17 stream cases, 29 transcripts, 28 contracts, and 40 schema cases, each with its expected result. |
+| [`vectors.json`](vectors.json) | The vectors of [NCP 2](../spec/NCP-2.md), revision 7: 64 frames, 39 messages, 4 authenticated frames, 10 owner scenarios, 19 client cases, 17 stream cases, 34 transcripts, 28 contracts, and 40 schema cases, each with its expected result. |
 | [`generate.py`](generate.py) | Writes `vectors.json` and the package copy `python/ncp/vectors.json`. The vectors are generated. Do not edit them. |
 | [`requirements.json`](requirements.json) | Each normative line of the specification and of its two profiles, with the vectors, tests, model checks, and Lean claims that test it. [`check_ncp2_requirements.py`](../scripts/check_ncp2_requirements.py) requires an entry for each line and checks each reference. |
 | [`fuzz.py`](fuzz.py) | Differential fuzzing: the Python decoder and message checks against another implementation. |
@@ -105,8 +105,8 @@ corpus digest, source revision, and exact executed IDs. Live transport/security/
 fault evidence remains separate and is currently **NOT RUN**.
 
 The released-baseline registry is also the only source for Buf comparison targets.
-The initial `ncp.v1` candidate reports that no released same-major baseline exists;
-it is not compared with incompatible `ncp.v0`. Once a v1 annotated release is added
+The initial `ncp.v1` candidate reports that no released same-major baseline exists.
+It is not compared with incompatible `ncp.v0`. Once a v1 annotated release is added
 to the registry, later v1 work compares with the latest registered v1 peeled commit.
 
 See [`../NEURO_CYBERNETIC_PROTOCOL.md`](../NEURO_CYBERNETIC_PROTOCOL.md) and

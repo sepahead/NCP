@@ -294,7 +294,7 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_l.text(
         1.2,
         1.8,
-        "Core deps: Python = stdlib only (0) · Rust = 4 crates (serde, serde_json, sha2, getrandom)",
+        "Core deps: Python = stdlib only (0) · Rust = 5 crates (serde, serde_json, sha2, socket2, getrandom)",
         fontsize=7.0,
         color=theme["muted"],
         va="center",
@@ -407,7 +407,7 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
         theme,
         "Preregistered Latency Benchmarks · Commit c07127c (worktree_clean = true)",
         "Call Latency vs General Protocols (SHA-256 Matched), DIY Equivalents, and Zenoh Binding",
-        "Apple M4 Max, macOS 26.5.1, AC power, 0 disturbed runs. Medians of 3 randomized blocks across N = 0, 127, 1,788, and 87,381 spikes (1 MiB).",
+        "Apple M4 Max, macOS 26.5.1, AC power, 0 disturbed runs. Medians of 3 randomized blocks across N = 0, 127, 1,788, and 87,381 spikes returned per single call (12 B/spike).",
         "Sources: benchmarks/comparison/results-6 (Protocol 6), benchmarks/equivalent-baseline/results, benchmarks/zenoh-benchmark/results. Lower is faster.",
     )
 
@@ -420,7 +420,7 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
     c6 = data["comp6"]["configurations"]
     sizes = [0, 127, 1788, 87381]
     x = np.arange(len(sizes))
-    size_labels = ["0 B\n(N=0)", "1.5 KiB\n(N=127)", "21 KiB\n(N=1,788)", "1 MiB\n(N=87,381)"]
+    size_labels = ["~16 B\n(0/call)", "1.5 KiB\n(127/call)", "21 KiB\n(1,788/call)", "1 MiB\n(87,381/call)"]
 
     def series6(arm: str) -> list[float]:
         return [c6[f"{arm}-n{n}"]["statistic_us"] for n in sizes]
@@ -502,8 +502,8 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
     v17 = [r[2] for r in rows_b]
     cols_b = [r[3] for r in rows_b]
 
-    ax_b.barh(yb + h / 2, v0, height=h, color=cols_b, alpha=0.92, label="N = 0 (small call)", zorder=3)
-    ax_b.barh(yb - h / 2, v17, height=h, color=cols_b, alpha=0.42, edgecolor=cols_b, linewidth=0.9, label="N = 1,788 (21 KiB)", zorder=3)
+    ax_b.barh(yb + h / 2, v0, height=h, color=cols_b, alpha=0.92, label="0 spikes/call (~16 B)", zorder=3)
+    ax_b.barh(yb - h / 2, v17, height=h, color=cols_b, alpha=0.42, edgecolor=cols_b, linewidth=0.9, label="1,788 spikes/call (21 KiB)", zorder=3)
 
     for yi, a, b, col in zip(yb, v0, v17, cols_b):
         ax_b.text(max(a, b) + 2.2, yi, f"{a:.1f} / {b:.1f}", va="center", ha="left", fontsize=7.1, color=theme["ink2"])
@@ -513,7 +513,7 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_b.set_yticks(yb)
     ax_b.set_yticklabels([r[0] for r in rows_b], fontsize=7.4)
     ax_b.set_xlim(0, 160)
-    ax_b.set_xlabel("Median latency (µs): N=0 / N=1,788", fontsize=8.4)
+    ax_b.set_xlabel("Median latency (µs): 0 / 1,788 spikes per call", fontsize=8.3)
     ax_b.set_title("B.  Equivalent-Semantics Layered Baseline", fontsize=9.4, fontweight="bold", loc="left", pad=9, color=theme["ink"])
     ax_b.legend(
         loc="upper right",
@@ -556,7 +556,7 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_c.text(
         0.97,
         0.04,
-        f"Rs Zenoh vs Raw+SHA:\nN=0: +{ov0['delta_us']:.1f} µs ({ov0['ratio']:.2f}x)\n1 MiB: +{ov1m['delta_us']:.1f} µs ({ov1m['ratio']:.2f}x)",
+        f"Rs Zenoh vs Raw+SHA:\n0/call: +{ov0['delta_us']:.1f} µs ({ov0['ratio']:.2f}x)\n1 MiB: +{ov1m['delta_us']:.1f} µs ({ov1m['ratio']:.2f}x)",
         transform=ax_c.transAxes,
         ha="right",
         va="bottom",
@@ -591,10 +591,10 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
         "Sources: benchmarks/comparison/speed-by-revision/results-3/summary.json and benchmarks/comparison/results-6/analysis.json (commit c07127c).",
     )
 
-    gs_left = fig.add_gridspec(2, 1, left=0.055, right=0.595, top=0.825, bottom=0.155, hspace=0.14, height_ratios=[2.3, 1.0])
+    gs_left = fig.add_gridspec(2, 1, left=0.055, right=0.565, top=0.825, bottom=0.155, hspace=0.14, height_ratios=[2.3, 1.0])
     ax_top = fig.add_subplot(gs_left[0, 0])
     ax_bot = fig.add_subplot(gs_left[1, 0], sharex=ax_top)
-    ax_r = fig.add_axes([0.665, 0.155, 0.315, 0.670])
+    ax_r = fig.add_axes([0.675, 0.155, 0.305, 0.670])
 
     s3 = data["speed3"]
     commits = list(s3["rows"].keys())
@@ -660,7 +660,7 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
 
     ax_top.set_ylim(0, 77)
     ax_top.set_ylabel("Small-call median (µs)", fontsize=8.6)
-    ax_top.set_title("A.  10-Commit Speed Bisection (Pipe, N = 0)", fontsize=9.4, fontweight="bold", loc="left", pad=9, color=theme["ink"])
+    ax_top.set_title("A.  10-Commit Speed Bisection (Pipe, 0 spikes/call)", fontsize=9.4, fontweight="bold", loc="left", pad=9, color=theme["ink"])
     ax_top.tick_params(labelbottom=False)
     ax_top.legend(loc="upper left", fontsize=7.4, frameon=True, facecolor=theme["card"], edgecolor=theme["border"], borderpad=0.4)
 
@@ -681,14 +681,14 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
 
     # Group rows cleanly: Rust (4 sizes) then Python (4 sizes)
     order = [
-        ("rust", 0, "Rust  N=0"),
-        ("rust", 127, "Rust  N=127"),
-        ("rust", 1788, "Rust  N=1,788"),
-        ("rust", 87381, "Rust  1 MiB"),
-        ("python", 0, "Python  N=0"),
-        ("python", 127, "Python  N=127"),
-        ("python", 1788, "Python  N=1,788"),
-        ("python", 87381, "Python  1 MiB"),
+        ("rust", 0, "Rust  0/call (~16 B)"),
+        ("rust", 127, "Rust  127/call (1.5 KiB)"),
+        ("rust", 1788, "Rust  1,788/call (21 KiB)"),
+        ("rust", 87381, "Rust  87k/call (1 MiB)"),
+        ("python", 0, "Py  0/call (~16 B)"),
+        ("python", 127, "Py  127/call (1.5 KiB)"),
+        ("python", 1788, "Py  1,788/call (21 KiB)"),
+        ("python", 87381, "Py  87k/call (1 MiB)"),
     ]
     lookup = {(r["language"], r["spikes"]): r for r in integ}
     yr = np.arange(len(order))[::-1]
@@ -724,8 +724,8 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
 
     ax_r.axhline(3.5, color=theme["border"], linestyle="--", linewidth=0.9, zorder=2)
     ax_r.set_yticks(yr)
-    ax_r.set_yticklabels([o[2] for o in order], fontsize=7.8)
-    ax_r.set_xlim(0, 146)
+    ax_r.set_yticklabels([o[2] for o in order], fontsize=7.4)
+    ax_r.set_xlim(0, 152)
     ax_r.set_xticks([0, 25, 50, 75, 100])
     ax_r.set_xticklabels(["0%", "25%", "50%", "75%", "100%"], fontsize=7.8)
     ax_r.set_xlabel("Share of NCP 2 call time (Protocol 6)", fontsize=8.4)

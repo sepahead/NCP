@@ -16,31 +16,31 @@ They complement the 48 Lean 4 proofs in [`../formal`](../formal/README.md). The 
 The program drives the real state machines of the Python SDK: the client functions `request`, `receive`, `time_out`, and `closed`, and the owner function `step`.
 They exchange real frames. The program only moves frames and checks results. It restates no protocol rule.
 
-It explores two networks:
+It explores two network models:
 
-- **message**, the Zenoh binding: frames can be lost, repeated, delayed, and reordered, and the client sends a request again when its time limit passes;
-- **stream**, a byte-stream binding: one ordered stream in each direction.
+- **message** (Zenoh binding): frames can be lost, repeated, delayed, and reordered, and the client resends requests on timeout.
+- **stream** (byte-stream binding): one ordered stream in each direction.
 
-It explores every order of the client's steps, the owner's steps, the time limits, and these faults, up to a budget:
+It explores every interleaving of client steps, owner steps, timeouts, and these faults up to a budget:
 
-- loss and repetition of any frame (message);
-- a restart of the owner, or the expiry of its session; copies of the earlier opening's requests can still arrive (message);
-- a stop of the owner;
-- requests of a faulty client or of a second writer in the session: a sequence gap, a wrong acknowledgement, another request with the next sequence number, and a request after the end (message);
-- a broken connection, and damaged frames (stream);
-- a response replaced by a `bad_frame` or `shutdown` response from another connection, replayed by a party on the path, as authentication of frames allows (stream).
+- Frame loss and duplication (`message`).
+- Owner restart or session expiry, while copies of earlier-opening requests can still arrive (`message`).
+- Owner stop.
+- Faulty-client or second-writer requests: sequence gap, wrong acknowledgement, conflicting next sequence number, and post-end request (`message`).
+- Broken connections and damaged frames (`stream`).
+- Response replaced by a `bad_frame` or `shutdown` notice replayed from another connection under a shared key (`stream`).
 
-The application declines bodies with `bad`, fails on `fail`, and returns a result too large for the session on `big`.
-Its verdict on a body with `busy` depends on its state, and the search chooses that state at each step of the owner: the application declines with `conflict` and a reason, or it executes the request.
-Five scripts of calls exercise `ok`, `declined` with `body_invalid`, `conflict`, and `unknown_op`, `owner_failure`, `result_too_large`, `ncp.ping`, and `close`.
+The application declines `bad` bodies, fails on `fail`, and returns an oversize result on `big`.
+On `busy` bodies, the search branches between declining with `conflict` (plus reason) and executing the request.
+Five call scripts exercise `ok`, `declined` (`body_invalid`, `conflict`, `unknown_op`), `owner_failure`, `result_too_large`, `ncp.ping`, and `close`.
 
-In every reachable state, the program checks properties 1 to 8 of section 7.7.
-It also checks that a stopped owner admits nothing, and that every run without faults and without expired time limits gives the verdicts that the application decides.
-With two faults, it reaches 5,150,954 states; on an Apple M4 Max it takes 6 to 12 minutes, depending on the load. With one fault, it reaches about 207,000 states in a few seconds.
+In every reachable state, the search checks properties 1 to 8 of section 7.7.
+It also checks that a stopped owner admits nothing and that fault-free runs without timeouts produce the expected verdicts.
+With two faults, it reaches 5,150,954 states (6 to 12 minutes on an Apple M4 Max depending on load). With one fault, it reaches about 207,000 states in a few seconds.
 
-`--self-test` injects thirteen known defects into the SDK machines, one at a time, and requires a violation for each.
-Ten are defects of the owner or the client: no acknowledgement check, accepted gaps, a forgotten kept request, execution after the end, a declined request that is not kept, a `conflict` response that is not kept, so that a copy of the request executes once the application is free (property 5 catches it), a constant nonce, an ignored stop, a client that accepts a response to another request, and a client that reports a time limit as "not executed".
-Three are earlier rules: a client that trusts `session_expired`, a client that treats a rejected call as "not executed", and a client that trusts a response that names no request without checking its binding to the chain, as revision 3 allowed.
+`--self-test` injects thirteen known defects into the SDK state machines one at a time and requires a violation for each.
+Ten defects target core owner and client rules: missing acknowledgement check, accepted gaps, forgotten kept request, post-end execution, unkept decline, unkept `conflict` response (caught by property 5), constant nonce, ignored stop, response accepted for another request, and timeout reported as "not executed".
+Three defects reproduce earlier specification rules: trusting `session_expired`, treating a rejected call as "not executed", and trusting an unbound nameless notice (as revision 3 allowed).
 
 ### What the check found
 
@@ -58,27 +58,27 @@ Rule 7.6.4 of revision 3 closes the gap: a rejection of a request other than `op
 
 ## lockstep.py: an exhaustive check of the lockstep profile
 
-The program works as `simulate.py` does: the real owner of the Python SDK (`ncp.owner.step` with the real `ncp.Lockstep`, revision 5 of the profile) and the pure client machine of `ncp.client` exchange real frames, and a small program drives the client: open, take, step, step. It acts on the reasons of declines: after `ncp.lockstep.holder` it takes the ticks again in the same session, and after `ncp.lockstep.term` it sends the take again with the term of the facts. After a step that is possibly executed, it opens a new session and takes the ticks; the verdict comes from `ncp.lockstep.judge`, which `LockstepClient.recover` also uses.
-After a recovery without a verdict, the client goes on from the clock of the take, as `LockstepClient.recover` does.
-It explores two shapes: one owner for each connection (a byte stream, where a copy of a frame arrives on a new connection) and one owner for each session identifier (as the Zenoh servers keep them), each with new session identifiers and with one identifier reused for all sessions.
-Delay, reordering, and time limits are free. The faults are a copy of any frame that the client sent, the loss of a frame, the expiry of a session, a restart that keeps the latest clock with its history identity, a restart that keeps it with a new history identity, a restart to the same tick with another state, a restart to an earlier saved clock with its state and a new history identity (the initial clock included, as after a restart without a saved clock), and another client that takes the ticks and steps.
+This program drives the real Python SDK (`ncp.owner.step` with `ncp.Lockstep`, revision 5) and `ncp.client` over real frames. A driver runs `open`, `take`, `step`, `step`. It acts on decline reasons: after `ncp.lockstep.holder` it retakes the ticks in the same session, and after `ncp.lockstep.term` it retries `take` with the reported term. After a possibly executed step, it opens a new session, takes the ticks, and computes the verdict with `ncp.lockstep.judge` (the function used by `LockstepClient.recover`).
+After a recovery with no verdict, the client continues from the clock of the take, matching `LockstepClient.recover`.
+The search covers two shapes: one owner per connection (byte stream) and one owner per session identifier (Zenoh), both with fresh and reused session identifiers.
+Delay, reordering, and timeouts are unbounded. Injected faults cover frame duplication, frame loss, session expiry, restart keeping clock and history, restart keeping clock with a new history, restart to the same tick with another state, restart to any earlier saved clock with a new history, and a second client taking and stepping.
 
-In every reachable world it checks:
+In every reachable world, the search checks:
 
-- **S1.** A step with the verdict "did not run" never runs, before or after, also across a restart to an earlier saved clock; "ran" is true.
+- **S1.** A step with verdict "did not run" never runs before or after, even across restores to earlier clocks. "Ran" is always true.
 - **S2.** A step runs only in the opening whose take ran last.
-- **S3.** The ticks count the steps in the owner's state, once each.
-- **S4.** A recovery gives a verdict whenever its take finds the state that the client's known clock describes, with the same history identity, or that state after the client's uncertain step: the clock changed in no other way. Ghost records of the steps in the owner's state make this exact, so a step of another client, or a restart, excuses no verdict that was still possible.
-- **S5.** Accepting an `open` changes neither the clock nor the holder.
-- **S6.** After "did not run", the state when the take ran was the state that the step answered.
-- **S7.** Every decline of the profile names a true reason with true facts: the opening is not the holder, the term moved, the tick or the state is not the owner's, or a value is the largest. A body that no state accepts has no reason.
+- **S3.** Ticks count steps in the owner's state once each.
+- **S4.** Recovery returns a verdict whenever its take finds either the client's known clock (with matching history) or that state after the uncertain step. Ghost records make this check exact so another client's step or a restart never hides a missed verdict.
+- **S5.** Accepting `open` changes neither the clock nor the holder.
+- **S6.** After "did not run", the state at the take matched the state that the step answered.
+- **S7.** Every profile decline names a true reason and true facts (holder, term, tick, state, or max limit). Permanently invalid bodies carry no reason.
 - **L1.** No frame takes the ticks from the client's opening while the owner holds it, unless another client takes them.
-- **Progress.** Runs without faults and time limits finish. The search checks it in the world where no transition other than a fault remains; without faults, that world is the end of the one run.
+- **Progress.** Fault-free runs without timeouts finish. The search checks progress in every world where only fault transitions remain.
 
-With one fault, the search reaches 565,424 worlds, and every property holds. On an Apple M4 Max it takes 60 to 120 seconds, depending on the load.
-With two faults, in a run outside the gate on 18 November 2026 at commit `e6ed8a8`, it reaches 13,621,815 worlds (10,097,050 for one owner for each connection, 3,524,765 for one owner for each session identifier), and every property holds; the two shapes ran in parallel, in 6.5 and 2.7 minutes, with at most 6.8 GB of memory.
-Its self-test injects seventeen known defects, at least one for each property, and detects each. Among them are the holder by session identifier of revision 2 of the profile, the takeover in `open` of revision 3, the verdict of revision 4 without the history identity, a restore that keeps the history identity, and two wrong reasons. A step of the holder with a wrong tick is not reachable in the search, so the facts of `ncp.lockstep.tick` have SDK tests instead.
-Two of them, a take that ignores the term and a take that does not raise it, break only L1: the term keeps the holder stable, and the verdicts do not depend on it.
+With one fault, the search reaches 565,424 worlds (60 to 120 seconds on an Apple M4 Max), and every property holds.
+With two faults (run outside the gate on 18 November 2026 at commit `e6ed8a8`), it reached 13,621,815 worlds (10,097,050 stream and 3,524,765 Zenoh) in 6.5 and 2.7 minutes (at most 6.8 GB RAM), and every property held.
+`--self-test` injects seventeen known defects (at least one per property) and catches all seventeen. Defects include session-ID holders (rev 2), takeover in `open` (rev 3), verdict without history (rev 4), restore keeping history, and wrong decline reasons. Because a holder step with a wrong tick is unreachable here, SDK tests verify `ncp.lockstep.tick` facts directly.
+Two defects (ignoring or failing to advance term) break only L1: terms keep the holder stable, while verdicts do not rely on terms.
 
 ### Limits
 
@@ -105,9 +105,9 @@ An external owner program speaks a command protocol on its standard input and ou
 
 ## rounds.py and rust_model_check.rs
 
-[`rounds.py`](rounds.py) exhaustively explores the real Python `Rounds` implementation across bounded multi-agent worlds with concurrent reservations, additions, deadlines, exclusions, and application failures (1,862 reachable worlds, 3,603 transitions, properties R1–R9, `--self-test` catches 12/12 injected defects).
+[`rounds.py`](rounds.py) explores the real Python `Rounds` implementation across bounded multi-agent worlds with concurrent submissions, deadlines, exclusions, and failures (1,862 reachable worlds, 3,603 transitions, properties R1–R9, 12/12 mutants caught).
 
-[`../rust/examples/rust_model_check.rs`](../rust/examples/rust_model_check.rs) drives the compiled Rust SDK (`owner::step`, `client::{request, receive, time_out, closed}`, `Lockstep`, and `Rounds`) directly over 4 adversarial scripts with loss, duplication, delayed replay, stops, and restarts: 5,507 reachable worlds at `--faults 2` (0.17 s), 36,352 reachable worlds / 137,406 transitions at `--faults 3` (0.59 s), and `--self-test` catches 3/3 injected defects.
+[`../rust/examples/rust_model_check.rs`](../rust/examples/rust_model_check.rs) drives the compiled Rust SDK (`owner::step`, `client::{request, receive, time_out, closed}`, `Lockstep`, and `Rounds`) over four adversarial scripts with loss, duplication, delayed replay, stops, and restarts. It reaches 5,507 worlds at `--faults 2` (0.17 s), 36,352 worlds / 137,406 transitions at `--faults 3` (0.59 s), and catches 3/3 injected mutants.
 
 ## Commands
 
