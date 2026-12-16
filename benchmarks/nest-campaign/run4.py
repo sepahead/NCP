@@ -38,9 +38,10 @@ import run3  # noqa: E402
 
 ROOT = HERE.parents[1]
 PROTOCOL = "PROTOCOL-4.md"
-PROTOCOLS = {"4": "PROTOCOL-4.md", "5": "PROTOCOL-5.md"}
+PROTOCOLS = {"4": "PROTOCOL-4.md", "5": "PROTOCOL-5.md", "6": "PROTOCOL-6.md"}
 # The clock limit at the end of a run: protocol 5 lowered it after protocol 4's pilot (PROTOCOL-5.md).
-END_CLOCK_LIMITS_GHZ = {"4": 4.0, "5": 3.8}
+END_CLOCK_LIMITS_GHZ = {"4": 4.0, "5": 3.8, "6": 3.8}
+ORDER_SEEDS = {"4": 20261027, "5": 20261027, "6": 20261215}
 ORDER_SEED = 20261027
 LOAD_LIMIT = 8.0  # half of the 16 cores of the computer
 CLOCK_MIN_GHZ = 4.0  # an M4 Max performance core runs at up to 4.5 GHz, and at about 3.1 GHz in Low Power Mode
@@ -131,11 +132,12 @@ def main() -> None:
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--only", default=None, help="regular expression on configuration names (smoke only)")
     args = parser.parse_args()
-    global PROTOCOL, END_CLOCK_MIN_GHZ
+    global PROTOCOL, END_CLOCK_MIN_GHZ, ORDER_SEED
     PROTOCOL, END_CLOCK_MIN_GHZ = PROTOCOLS[args.protocol], END_CLOCK_LIMITS_GHZ[args.protocol]
+    ORDER_SEED = ORDER_SEEDS[args.protocol]
     args.results.mkdir(parents=True, exist_ok=True)
     work = args.results / ".work"
-    paths = run3.build(work, args.ncp1)
+    paths = run3.build(work, args.ncp1, rev7=(args.protocol == "6"))
     probe = work / "target" / "release" / "clock-probe"
     configs = {config["name"]: config for config in run3.design()}
     if args.only:

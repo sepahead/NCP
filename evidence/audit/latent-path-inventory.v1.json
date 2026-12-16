@@ -1820,6 +1820,20 @@
         "indexed": true
       },
       {
+        "path": "benchmarks/fault-campaign/PROTOCOL-12.md",
+        "bytes": 2416,
+        "sha256": "5b9ce08a51ad94de4b081c958298f48252d79da519366e864d7516011c9cd7f6",
+        "git_blob_oid": "1feeb9f5d3d94bf7ea505b38a109a5039ebb4e44",
+        "indexed": false
+      },
+      {
+        "path": "benchmarks/fault-campaign/PROTOCOL-12.sha256",
+        "bytes": 81,
+        "sha256": "ba14b28c4c7d3b4bf6f4b5fe3ad7c10e266f2733191f2057585ebf05da523dc0",
+        "git_blob_oid": "1cf315ae5d9233993dbac16d528abb1f4480e26d",
+        "indexed": false
+      },
+      {
         "path": "benchmarks/fault-campaign/PROTOCOL-2.md",
         "bytes": 7414,
         "sha256": "4880b2fa1b39c16b28c4cad9b887a15fae36d5a9171364b66fafd6e4b00aed82",
@@ -1975,9 +1989,9 @@
       },
       {
         "path": "benchmarks/fault-campaign/analyze2.py",
-        "bytes": 8447,
-        "sha256": "1a98056a381fdc7cbdd6d083b1a08d5c8c5b0d1e7737a9d24ebd1702615631d0",
-        "git_blob_oid": "9cdb91d1e8b461ed3db0fcda93c0ea082a7f40c9",
+        "bytes": 8622,
+        "sha256": "3ce65c620bdf088d737c148313d64f6a61e3593a17449403c423f33f59dc1d06",
+        "git_blob_oid": "aad5b25e2aff4ffb1031d91e6927e6422c47a3d7",
         "indexed": true
       },
       {
@@ -2009,6 +2023,13 @@
         "indexed": true
       },
       {
+        "path": "benchmarks/fault-campaign/harness/fault_client12.py",
+        "bytes": 11421,
+        "sha256": "4c6e2f2ad24e484b0e4ecbf84b2f5e33c73ae83f5e3d4a16c928b27d8dfd64f8",
+        "git_blob_oid": "8b35b199061be39ead2f16c421fe7be5884f5ad9",
+        "indexed": false
+      },
+      {
         "path": "benchmarks/fault-campaign/harness/fault_client2.py",
         "bytes": 11172,
         "sha256": "72b5239d3cedf18a71dcf74f53f7ebba66a79878ccbc53f1b29a0e449fd4fbb8",
@@ -2035,6 +2056,13 @@
         "sha256": "dc629b001563382aded2885e3740540fa0a2c81d493af09b2d228c65a4074c15",
         "git_blob_oid": "7af89cd443ea70e7990e8e5f13200b2cc80993db",
         "indexed": true
+      },
+      {
+        "path": "benchmarks/fault-campaign/harness/fault_owner12.py",
+        "bytes": 3390,
+        "sha256": "54fa5261a7cb9c92fdffe021d1b99eaab8221e3f74f67ab729cb7f736200ff5c",
+        "git_blob_oid": "e881c0fa3d47215d92b65c7d47e654c92d04f6ca",
+        "indexed": false
       },
       {
         "path": "benchmarks/fault-campaign/harness/fault_owner2.py",
@@ -2112,6 +2140,13 @@
         "sha256": "eb97bf5082e3600f2d9f97447dde4dffd1a9d0bbfa955a65947ff068acb36dc5",
         "git_blob_oid": "5ebfeb4b9433fa55d08993a3ed517b0cf5ed9510",
         "indexed": true
+      },
+      {
+        "path": "benchmarks/fault-campaign/harness/soak12.py",
+        "bytes": 4022,
+        "sha256": "27c2ce6e689c7edccabfac76bf3112db549bdaeed8a2cd14a64c57aeff30e782",
+        "git_blob_oid": "35d384fbe0bcc529f6408daedfc1446f8462da5d",
+        "indexed": false
       },
       {
         "path": "benchmarks/fault-campaign/harness/soak2.py",
@@ -2402,9 +2437,9 @@
       },
       {
         "path": "benchmarks/fault-campaign/run2.py",
-        "bytes": 6761,
-        "sha256": "9588e1b3864ea8916454db92c80937fe1747745c831fe5be4a27261f68edb80a",
-        "git_blob_oid": "44fbbc1c6c7068b4d02beecad3ce84ea4462ac94",
+        "bytes": 6984,
+        "sha256": "4731b4906fe0050f49596033f7cb2dbc1014a8fb2ede6216710e4fd465ffcd82",
+        "git_blob_oid": "739fafdf23dd0968795c9d9e0c99311eef853542",
         "indexed": true
       },
       {
@@ -2583,6 +2618,20 @@
         "indexed": true
       },
       {
+        "path": "benchmarks/multi-agent/PROTOCOL-2.md",
+        "bytes": 2912,
+        "sha256": "e707c4e0be8a1ae198d9d56ef76a9a0bdb2032df5ac4ad90c4f1b381a0b8c35c",
+        "git_blob_oid": "8e1dbd2547820aa670245976c30d1ffc58b40951",
+        "indexed": false
+      },
+      {
+        "path": "benchmarks/multi-agent/PROTOCOL-2.sha256",
+        "bytes": 80,
+        "sha256": "029bc267e0866e14fa271f20999906399630f07e2de1fff62feb5e615b196ff2",
+        "git_blob_oid": "1b2cb844516a580780896736d5921ae3086acfc8",
+        "indexed": false
+      },
+      {
         "path": "benchmarks/multi-agent/PROTOCOL.md",
         "bytes": 16720,
         "sha256": "f80247fb1901d1577647f65fa65eff3cbcc477714f50e0888303276288b9041e",
@@ -2605,9 +2654,9 @@
       },
       {
         "path": "benchmarks/multi-agent/analyze.py",
-        "bytes": 14084,
-        "sha256": "2675f73791f1a7f9a7ea5f51b33829060e6caf787637b4ff957a71bb100257a3",
-        "git_blob_oid": "0694c7532375027882811be27ccb49f9fe3008ae",
+        "bytes": 16709,
+        "sha256": "c64727dfa491451e65a1ff5bcd3656809b892365e27976b9c71e6aca10595d0a",
+        "git_blob_oid": "dcb94c00d77d2524ddc9f591e0a02ec26e75ea54",
         "indexed": true
       },
       {
@@ -2658,6 +2707,48 @@
         "sha256": "17bc8223d20360c5710920a37054e1c99db72d36f83464740866a82703a7e7d3",
         "git_blob_oid": "559cf7c85a888a891b718da79c75524ebf5102b6",
         "indexed": true
+      },
+      {
+        "path": "benchmarks/multi-agent/harness2/python/fanout.py",
+        "bytes": 5573,
+        "sha256": "53aa23dd4d0c6e7209d955bf675589a9391238b827ba213d74cb6d0d3b1c241d",
+        "git_blob_oid": "e9fff6dbbde7577543637dd51293c24562605fca",
+        "indexed": false
+      },
+      {
+        "path": "benchmarks/multi-agent/harness2/python/mpi_owner.py",
+        "bytes": 3166,
+        "sha256": "626eaa0a9033443f2b43909a5c4ca990950bbf52e91045a80564be9bd976d8d8",
+        "git_blob_oid": "990b207789808eec51b467d0f2cb24947518a4a2",
+        "indexed": false
+      },
+      {
+        "path": "benchmarks/multi-agent/harness2/python/world_owner.py",
+        "bytes": 3758,
+        "sha256": "1504c564b1376e696374c3bcdbe06838a3b283a58bab0602ebead669ec70ab42",
+        "git_blob_oid": "d7632b77c8ac27e3fc1e7bef64404b8192006cc1",
+        "indexed": false
+      },
+      {
+        "path": "benchmarks/multi-agent/harness2/rust/Cargo.lock",
+        "bytes": 6552,
+        "sha256": "0b3aed6e930af846fd5f19aea8913f2aa834161110bb48479dab44751edf724a",
+        "git_blob_oid": "e1f3f2d3d099efbd41e1683a2f9d7a8ea0e737f2",
+        "indexed": false
+      },
+      {
+        "path": "benchmarks/multi-agent/harness2/rust/Cargo.toml",
+        "bytes": 358,
+        "sha256": "5c6f32b1757a976400c404b8d3294e0955041f88b67ca8a3591cee4a8e488a08",
+        "git_blob_oid": "74ef89524b28d88cdc035070c986e5b85cae0430",
+        "indexed": false
+      },
+      {
+        "path": "benchmarks/multi-agent/harness2/rust/src/main.rs",
+        "bytes": 20612,
+        "sha256": "f1d6b209068062be386ac493f2108e6d7fdce11d6a4a4304cc4c3ee1c4ecb757",
+        "git_blob_oid": "4c001c4cca9bf2e9d075672ef7820bccf6967390",
+        "indexed": false
       },
       {
         "path": "benchmarks/multi-agent/results/analysis.json",
@@ -2738,9 +2829,9 @@
       },
       {
         "path": "benchmarks/multi-agent/run.py",
-        "bytes": 18911,
-        "sha256": "eefcc9f4cfaa3fc7017045adf9b15f2eda7952a039927c618ae4c120baa6800f",
-        "git_blob_oid": "d72621b319c10e61eab81069c701d81676d37a52",
+        "bytes": 20508,
+        "sha256": "54638b94a51da4f755ca44643cf0d043b046b9f6b5fe3aa39af190360211de04",
+        "git_blob_oid": "d119044ad8dd3623388eaf4cdbab3cd47fb0efae",
         "indexed": true
       },
       {
@@ -2798,6 +2889,20 @@
         "sha256": "3376a35afae98c4caeae1b313094678c18d9dddce7a196d89c9f0e1b22422a33",
         "git_blob_oid": "236826e5ec24b6e73c53a3bf3cd689a5663e9989",
         "indexed": true
+      },
+      {
+        "path": "benchmarks/nest-campaign/PROTOCOL-6.md",
+        "bytes": 2419,
+        "sha256": "d39a04881568226f3955f87c0b4640979fa62a81ecf5e901abf29acc0e1a31b7",
+        "git_blob_oid": "c363b47fd52a6fc3638e715f04a2a753db98cac0",
+        "indexed": false
+      },
+      {
+        "path": "benchmarks/nest-campaign/PROTOCOL-6.sha256",
+        "bytes": 80,
+        "sha256": "25c67bbdb06239d8bc563fb4caf2e0ce812cca5515c3571467af14cd6ef424a3",
+        "git_blob_oid": "4c3c1fed767c746aff7a7defb171bf71a7225a8b",
+        "indexed": false
       },
       {
         "path": "benchmarks/nest-campaign/PROTOCOL-CONTENT-2.md",
@@ -3080,6 +3185,13 @@
         "indexed": true
       },
       {
+        "path": "benchmarks/nest-campaign/harness/ncp2-rust7/src/bin/ncp2-nest-host6.rs",
+        "bytes": 3179,
+        "sha256": "f2bada60af8cab1cd44a79711b08d859ab105e2ee01dc2561ac5343217596c26",
+        "git_blob_oid": "edfcd56cd3426a1d2d2fce31af07a293b8e42a7c",
+        "indexed": false
+      },
+      {
         "path": "benchmarks/nest-campaign/harness/ncp2-rust7/src/main.rs",
         "bytes": 4449,
         "sha256": "27ea6397bbe3b0d59ede5db3db23e74e7c4d69972646650fa0fd6d72919284cf",
@@ -3101,6 +3213,13 @@
         "indexed": true
       },
       {
+        "path": "benchmarks/nest-campaign/harness/ncp2_host6.py",
+        "bytes": 1685,
+        "sha256": "f3d4e710780a8ba04bf7826915a1b65ceb2ea20da2ee4f36adc6235c5d116c4f",
+        "git_blob_oid": "04871c8acb131224694b64219dfda034a7d5811d",
+        "indexed": false
+      },
+      {
         "path": "benchmarks/nest-campaign/harness/ncp2_host7.py",
         "bytes": 2027,
         "sha256": "c16ba1ca546dcc40ca7ea132035db3fb2883a996f313fac08d3828094daf8024",
@@ -3113,6 +3232,13 @@
         "sha256": "30b8b6886075e9a26191b92a550a73efe383b28e316465cd831fa101ce5b4227",
         "git_blob_oid": "f8aeb138ef15ac2aa1fa195aa65b6850b7b859c6",
         "indexed": true
+      },
+      {
+        "path": "benchmarks/nest-campaign/harness/ncp2_owner6.py",
+        "bytes": 3636,
+        "sha256": "ccb10ac6f93574d5a859ab8e3c9a04c3b092d4623f4b7804bc7e680d91c39ce4",
+        "git_blob_oid": "af49158e0b43089a017aa4ff9a69c8ff759ea3da",
+        "indexed": false
       },
       {
         "path": "benchmarks/nest-campaign/harness/ncp2_owner7.py",
@@ -3529,16 +3655,16 @@
       },
       {
         "path": "benchmarks/nest-campaign/run3.py",
-        "bytes": 9848,
-        "sha256": "1219773317d9e75d22ef8ec3f9e786943919d9f39292565ac6816dfaf80c9c3a",
-        "git_blob_oid": "0ee75cf16f98c89ca29b013d20d606ab75948ef7",
+        "bytes": 10066,
+        "sha256": "5add21bf021909a88b082951c8166e7e5dbbf16e9c5060303e46539813babc72",
+        "git_blob_oid": "c0088dfc2a9aac0debd7f5df8168d60cfef6ff27",
         "indexed": true
       },
       {
         "path": "benchmarks/nest-campaign/run4.py",
-        "bytes": 10852,
-        "sha256": "6170016cf7e4e25648dcfb273d8fe830ddcbd1fcdf8d563337e19fa89bff7867",
-        "git_blob_oid": "a809b876b40cd12d02caeec7e482003c88df5aed",
+        "bytes": 11029,
+        "sha256": "7c1094a05c8497881db9b1431b782a69b4696afa9b428e3c3ace7b57a53ca0de",
+        "git_blob_oid": "37b368022aab66d3373cefc7ea81ee7fd8354f4a",
         "indexed": true
       },
       {
@@ -13907,7 +14033,7 @@
     ]
   },
   "counts": {
-    "text_files": 1947,
+    "text_files": 1965,
     "binary_or_non_utf8_files": 29,
     "occurrences": 391,
     "by_token_id": {
@@ -13940,7 +14066,7 @@
       "VALIDATED_CANONICAL_DEFAULT": 3
     }
   },
-  "scanned_path_set_sha256": "c08e419cc5ad864fc5037b5804cd72caff894fbc5521449826b95bb629193a0e",
+  "scanned_path_set_sha256": "fcefd0882561975babf10804419184c039d01b342bd5e89e09431a7508d53372",
   "occurrences": [
     {
       "id": "NCP-LATENT-05F479E829ACBE3A83E8",

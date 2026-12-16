@@ -36,6 +36,7 @@ sys.path.insert(0, str(HERE.parent))
 import conditions  # noqa: E402
 
 PROTOCOL = "PROTOCOL.md"
+PROTOCOLS = {"1": ("PROTOCOL.md", 20261103), "2": ("PROTOCOL-2.md", 20261215)}
 SEED = 20261103
 BLOCKS = 3
 HOSTS = ("rust", "python")
@@ -43,6 +44,7 @@ MODES = ("all", "pool", "split", "sequential", "raw")
 SESSIONS = (1, 4, 16, 64, 256)
 WAITS_US = (0, 1000)
 WORLD_MODES = ("rounds", "arrival")
+WORLD_MODES_P2 = ("rounds", "rust-rounds", "arrival")
 RANKS = (0, 1, 2, 4, 8)  # 0: the same owner without MPI
 SPIKES = (0, 1788, 87381)
 ROUNDS = (200, 20)  # measured rounds and warm-up rounds of parts F and R
@@ -65,8 +67,15 @@ def cargo_build(manifest: Path, target: Path) -> None:
     subprocess.run(command, check=True, env=dict(os.environ, CARGO_TARGET_DIR=str(target)))
 
 
-def build(work: Path) -> dict[str, Path]:
+def build(work: Path, protocol: str = "1") -> dict[str, Path]:
     """Build the harness and the clock probe of the NEST campaign."""
+    if protocol == "2":
+        cargo_build(HERE / "harness2" / "rust" / "Cargo.toml", work / "harness-target")
+        cargo_build(ROOT / "benchmarks" / "nest-campaign" / "harness" / "ncp2-rust7" / "Cargo.toml", work / "probe-target")
+        return {
+            "harness": work / "harness-target" / "release" / "ncp-multi-agent-bench2",
+            "clock_probe": work / "probe-target" / "release" / "clock-probe",
+        }
     cargo_build(HERE / "harness" / "rust" / "Cargo.toml", work / "harness-target")
     cargo_build(ROOT / "benchmarks" / "nest-campaign" / "harness" / "ncp2-rust" / "Cargo.toml", work / "probe-target")
     return {
@@ -75,7 +84,7 @@ def build(work: Path) -> dict[str, Path]:
     }
 
 
-def configurations() -> dict[str, dict]:
+def configurations(protocol: str = "1") -> dict[str, dict]:
     configs: dict[str, dict] = {}
     for host in HOSTS:
         for mode in MODES:
@@ -83,7 +92,7 @@ def configurations() -> dict[str, dict]:
                 for wait_us in WAITS_US:
                     name = f"F-{host}-{mode}-n{n}-w{wait_us}"
                     configs[name] = {"part": "F", "host": host, "mode": mode, "n": n, "wait_us": wait_us}
-    for mode in WORLD_MODES:
+    for mode in (WORLD_MODES_P2 if protocol == "2" else WORLD_MODES):
         for n in SESSIONS:
             configs[f"R-{mode}-n{n}"] = {"part": "R", "mode": mode, "n": n}
     for ranks in RANKS:
@@ -114,10 +123,16 @@ def stop(process: subprocess.Popen, timeout: float = 10.0) -> None:
             process.wait()
 
 
-def start_server(command: list[str], env: dict[str, str]) -> tuple[subprocess.Popen | None, str]:
+def start_server(command: list[str], env: dict[str, str], *, stdin_pipe: bool = False) -> tuple[subprocess.Popen | None, str]:
     """Start an owner that prints "ready PATH". Returns it, or None and the reason."""
     server = subprocess.Popen(
-        command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True
+        command,
+        stdin=subprocess.PIPE if stdin_pipe else None,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        start_new_session=True,
     )
     line = server.stdout.readline().split(maxsplit=1)  # type: ignore[union-attr]
     if len(line) != 2 or line[0] != "ready":
@@ -141,38 +156,40 @@ def run_client(command: list[str], env: dict[str, str], timeout: float) -> tuple
 
 
 def run_one(
-    config: dict, sizes: tuple[int, int], python: str, mpi_env: Path, binaries: dict[str, Path], env: dict
+    config: dict, sizes: tuple[int, int], python: str, mpi_env: Path, binaries: dict[str, Path], env: dict, protocol: str = "1"
 ) -> tuple[int, dict, list[str]]:
     """Run one configuration. Returns (code, result, stderr tail)."""
     measured, warmup = sizes
     harness = str(binaries["harness"])
+    py_dir = HERE / ("harness2" if protocol == "2" else "harness") / "python"
     part = config["part"]
     if part == "F":
         arguments = [str(config["n"]), str(measured), str(warmup), config["mode"], str(config["wait_us"])]
         if config["host"] == "rust":
             command = [harness, "fanout", *arguments]
         else:
-            command = [python, "-s", str(HERE / "harness" / "python" / "fanout.py"), *arguments, harness]
+            command = [python, "-s", str(py_dir / "fanout.py"), *arguments, harness]
         return run_client(command, env, TIMEOUT_S["F"])
     directory = tempfile.mkdtemp(prefix="ncpma", dir="/tmp")  # socket paths must be short
     socket_path = f"{directory}/s"
     server = None
     try:
         if part == "R":
-            owner = [
-                python,
-                "-s",
-                str(HERE / "harness" / "python" / "world_owner.py"),
-                config["mode"],
-                socket_path,
-                str(config["n"]),
-            ]
-            server, reason = start_server(owner, env)
+            if config["mode"] == "rust-rounds":
+                owner = [harness, "world-owner", socket_path, str(config["n"])]
+                server, reason = start_server(owner, env, stdin_pipe=True)
+            else:
+                owner = [python, "-s", str(py_dir / "world_owner.py"), config["mode"], socket_path, str(config["n"])]
+                server, reason = start_server(owner, env)
             if server is None:
                 return 1, {}, [reason]
             command = [harness, "agents", str(config["n"]), str(measured), str(warmup), socket_path, config["mode"]]
             code, result, tail = run_client(command, env, TIMEOUT_S["R"])
-            server.send_signal(signal.SIGTERM)
+            if config["mode"] == "rust-rounds":
+                assert server.stdin is not None
+                server.stdin.close()
+            else:
+                server.send_signal(signal.SIGTERM)
             try:
                 report, errors = server.communicate(timeout=30)
             except subprocess.TimeoutExpired:
@@ -183,7 +200,7 @@ def run_one(
             if server.returncode != 0 or not lines:
                 return code or 1, result, tail + errors.strip().splitlines()[-3:]
             return code, result, tail
-        script = str(HERE / "harness" / "python" / "mpi_owner.py")
+        script = str(py_dir / "mpi_owner.py")
         mpi_python = str(mpi_env / "bin" / "python")
         if config["ranks"] == 0:
             owner = [mpi_python, "-s", script, socket_path, "--no-mpi"]
@@ -220,7 +237,7 @@ def sizes_of(config: dict, smoke: bool) -> tuple[int, int]:
     return SMOKE_ROUNDS if smoke else ROUNDS
 
 
-def validity(python: str, mpi_env: Path, binaries: dict[str, Path], configs: dict[str, dict], env: dict) -> dict:
+def validity(python: str, mpi_env: Path, binaries: dict[str, Path], configs: dict[str, dict], env: dict, protocol: str = "1") -> dict:
     """The checks that must pass before any timed run: the SDK tests, MPI, and one short run of
     each part."""
     record: dict = {}
@@ -250,14 +267,17 @@ def validity(python: str, mpi_env: Path, binaries: dict[str, Path], configs: dic
             "tail": (process.stdout + process.stderr).strip().splitlines()[-3:],
         }
     full_env = dict(os.environ, **env)
-    for name in ("F-rust-all-n4-w0", "F-python-all-n4-w0", "R-rounds-n4", "R-arrival-n4", "M-ranks2-spikes1788"):
+    smoke_names = ("F-rust-all-n4-w0", "F-python-all-n4-w0", "R-rounds-n4", "R-arrival-n4", "M-ranks2-spikes1788")
+    if protocol == "2":
+        smoke_names = ("F-rust-all-n4-w0", "F-python-all-n4-w0", "R-rounds-n4", "R-rust-rounds-n4", "R-arrival-n4", "M-ranks2-spikes1788")
+    for name in smoke_names:
         sizes = SMOKE_CALLS if configs[name]["part"] == "M" else SMOKE_ROUNDS
-        code, result, tail = run_one(configs[name], sizes, python, mpi_env, binaries, full_env)
+        code, result, tail = run_one(configs[name], sizes, python, mpi_env, binaries, full_env, protocol)
         record[f"smoke_{name}"] = {"returncode": code, "result": result, "tail": tail}
     return record
 
 
-def describe_environment(python: str, mpi_env: Path) -> dict:
+def describe_environment(python: str, mpi_env: Path, protocol: str = "1") -> dict:
     def safe(command: list[str]) -> str:
         try:
             return out(command)
@@ -296,7 +316,7 @@ def describe_environment(python: str, mpi_env: Path) -> dict:
         "ncp_worktree_clean": safe(["git", "-C", str(ROOT), "status", "--porcelain"]) == "",
         "cargo_lock_sha256": {
             "sdk": digest(ROOT / "rust" / "Cargo.lock"),
-            "harness": digest(HERE / "harness" / "rust" / "Cargo.lock"),
+            "harness": digest(HERE / ("harness2" if protocol == "2" else "harness") / "rust" / "Cargo.lock"),
         },
     }
 
@@ -306,23 +326,25 @@ def main() -> None:
     parser.add_argument("results", type=Path)
     parser.add_argument("--python", required=True)
     parser.add_argument("--mpi-env", type=Path, required=True)
+    parser.add_argument("--protocol", choices=sorted(PROTOCOLS), default="1")
     parser.add_argument("--smoke", action="store_true", help="one short block, for testing the runner")
     args = parser.parse_args()
+    protocol_file, protocol_seed = PROTOCOLS[args.protocol]
     args.results.mkdir(parents=True, exist_ok=True)
     work = args.results / ".work"
     work.mkdir(exist_ok=True)
-    binaries = build(work)
-    configs = configurations()
+    binaries = build(work, args.protocol)
+    configs = configurations(args.protocol)
     env = environment()
     schedule_path = args.results / "schedule.json"
     if not schedule_path.exists():
-        record = validity(args.python, args.mpi_env, binaries, configs, env)
-        record["environment"] = describe_environment(args.python, args.mpi_env)
+        record = validity(args.python, args.mpi_env, binaries, configs, env, args.protocol)
+        record["environment"] = describe_environment(args.python, args.mpi_env, args.protocol)
         (args.results / "validity.json").write_text(json.dumps(record, indent=1) + "\n")
         failed = [name for name, entry in record.items() if name != "environment" and entry["returncode"]]
         if failed:
             sys.exit(f"validity checks failed: {failed}; no timed runs")
-        rng = random.Random(SEED)
+        rng = random.Random(protocol_seed)
         blocks = 1 if args.smoke else BLOCKS
         order = []
         for block in range(blocks):
@@ -330,9 +352,9 @@ def main() -> None:
             rng.shuffle(names)
             order += [{"block": block, "config": name} for name in names]
         schedule = {
-            "protocol": PROTOCOL,
-            "protocol_sha256": hashlib.sha256((HERE / PROTOCOL).read_bytes()).hexdigest(),
-            "seed": SEED,
+            "protocol": protocol_file,
+            "protocol_sha256": hashlib.sha256((HERE / protocol_file).read_bytes()).hexdigest(),
+            "seed": protocol_seed,
             "blocks": blocks,
             "smoke": args.smoke,
             "rounds": ROUNDS,
@@ -384,7 +406,7 @@ def main() -> None:
             load = os.getloadavg()
             started = now()
             clocks_before = conditions.clocks()
-            code, result, tail = run_one(config, sizes, args.python, args.mpi_env, binaries, full_env)
+            code, result, tail = run_one(config, sizes, args.python, args.mpi_env, binaries, full_env, args.protocol)
             clocks_after = conditions.clocks()
             after = conditions.read(binaries["clock_probe"])
             disturbed, slept = conditions.disturbed(clocks_before, clocks_after, after)

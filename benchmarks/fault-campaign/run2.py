@@ -25,7 +25,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 # Protocol: its file and the seed of the order of its blocks. Protocol 3 differs from protocol 2
 # in the harness (the relay's own seed) and in the analysis of the soaks.
-PROTOCOLS = {"2": ("PROTOCOL-2.md", 20261103), "3": ("PROTOCOL-3.md", 20261104)}
+PROTOCOLS = {
+    "2": ("PROTOCOL-2.md", 20261103),
+    "3": ("PROTOCOL-3.md", 20261104),
+    "12": ("PROTOCOL-12.md", 20261215),
+}
 BLOCKS = 3
 # (scenario, owner, trials per block)
 PLAN = [
@@ -120,10 +124,12 @@ def main() -> None:
         started = now()
         if entry["scenario"] == "soak":
             calls = 20_000 if schedule["smoke"] else SOAK_CALLS[entry["owner"]]
-            command = [sys.executable, "-s", str(HERE / "harness" / "soak2.py"), entry["owner"], str(calls)]
+            soak_script = "soak12.py" if args.protocol == "12" else "soak2.py"
+            command = [sys.executable, "-s", str(HERE / "harness" / soak_script), entry["owner"], str(calls)]
             limit = SOAK_LIMIT_S
         else:
-            command = [sys.executable, "-s", str(HERE / "harness" / "fault_client2.py"), entry["scenario"], str(entry["seed"]), entry["owner"]]
+            client_script = "fault_client12.py" if args.protocol == "12" else "fault_client2.py"
+            command = [sys.executable, "-s", str(HERE / "harness" / client_script), entry["scenario"], str(entry["seed"]), entry["owner"]]
             limit = TRIAL_LIMIT_S
         try:
             process = subprocess.run(command, capture_output=True, text=True, env=env, timeout=limit)

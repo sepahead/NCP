@@ -72,7 +72,7 @@ def design() -> list[dict]:
     return [config for config in configs if not any(re.search(pattern, config["name"]) for pattern in EXCLUDE)]
 
 
-def build(work: Path, ncp1: Path) -> dict:
+def build(work: Path, ncp1: Path, *, rev7: bool = False) -> dict:
     """Build the NCP 1.0.1 Rust host and the NCP 2 Rust host."""
     work.mkdir(parents=True, exist_ok=True)
     project = work / "ncp1-host"
@@ -89,24 +89,18 @@ def build(work: Path, ncp1: Path) -> dict:
         check=True,
         env=env,
     )
-    subprocess.run(
-        [
-            "cargo",
-            "build",
-            "--release",
-            "--locked",
-            "--quiet",
-            "--manifest-path",
-            str(HARNESS / "ncp2-rust" / "Cargo.toml"),
-        ],
-        check=True,
-        env=env,
-    )
+    crate = "ncp2-rust7" if rev7 else "ncp2-rust"
+    host_bin = "ncp2-nest-host6" if rev7 else "ncp2-nest-host"
+    cmd = ["cargo", "build", "--release", "--locked", "--quiet", "--manifest-path", str(HARNESS / crate / "Cargo.toml")]
+    if rev7:
+        cmd.append("--bins")
+    subprocess.run(cmd, check=True, env=env)
     return {
         "ncp1_python": ncp1 / "local" / "python",
         "ncp2_python": ROOT / "python",
         "ncp1_host": work / "target/release/ncp-nest-campaign-host",
-        "ncp2_host": work / "target/release/ncp2-nest-host",
+        "ncp2_host": work / f"target/release/{host_bin}",
+        "rev7": rev7,
     }
 
 
@@ -134,12 +128,14 @@ def run_config(
     elif arm in PIPE_ARMS:
         command = [py, "-s", str(HARNESS / "pipe_arm.py"), arm] + spec
     elif arm.startswith("ncp2-py"):
-        command = [py, "-s", str(HARNESS / "ncp2_host.py"), payload] + spec
+        host_py = "ncp2_host6.py" if paths.get("rev7") else "ncp2_host.py"
+        command = [py, "-s", str(HARNESS / host_py), payload] + spec
     elif arm.startswith("ncp2-rs"):
+        owner_py = "ncp2_owner6.py" if paths.get("rev7") else "ncp2_owner.py"
         command = (
             [str(paths["ncp2_host"]), payload]
             + spec
-            + [str(HARNESS / "ncp2_contract.json"), py, "-s", str(HARNESS / "ncp2_owner.py")]
+            + [str(HARNESS / "ncp2_contract.json"), py, "-s", str(HARNESS / owner_py)]
         )
     elif arm.startswith("ncp-py"):
         command = [py, "-s", str(HARNESS / "py_host.py"), payload] + spec

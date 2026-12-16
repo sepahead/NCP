@@ -182,6 +182,34 @@ def main() -> None:
             checks.append((f"N={n}: rounds / arrival = {rounds / arrival:.2f} <= {limit}", rounds / arrival <= limit))
     decide("R4", checks)
     decide("R5", [(f"rounds N=64 = {stat('R-rounds-n64')} < 5000", below(stat("R-rounds-n64"), 5000.0))])
+    rust_rounds_rows = [row for row in r_rows if row["mode"] == "rust-rounds"]
+    if rust_rounds_rows:
+        failed_rr = [row for row in rust_rounds_rows if row["returncode"] != 0]
+        checks = [(f"{len(failed_rr)} of {len(rust_rounds_rows)} recorded rust-rounds runs ended with an error", not failed_rr)]
+        for n in SESSIONS:
+            rr_blocks = configs.get(f"R-rust-rounds-n{n}", {}).get("blocks", {})
+            py_blocks = configs.get(f"R-rounds-n{n}", {}).get("blocks", {})
+            rr_states = {row["result"].get("owner", {}).get("final_state") for row in rr_blocks.values()}
+            py_states = {row["result"].get("owner", {}).get("final_state") for row in py_blocks.values()}
+            for block, row in sorted(rr_blocks.items()):
+                result = row["result"]
+                total = result["rounds"] + result["warmup"]
+                fine = (
+                    result.get("states_agree") is True
+                    and result.get("records_checked") == n * total
+                    and result.get("owner", {}).get("excluded") == []
+                )
+                checks.append((f"rust-rounds N={n} block {block}: states agree, {result.get('records_checked')} records, none excluded", fine))
+            checks.append(
+                (
+                    f"rust-rounds N={n}: {len(rr_blocks)} runs, exact final_state match with Python rounds",
+                    len(rr_blocks) == 3 and len(rr_states) == 1 and rr_states == py_states,
+                )
+            )
+            if n >= 16:
+                rr_stat, py_stat = stat(f"R-rust-rounds-n{n}"), stat(f"R-rounds-n{n}")
+                checks.append((f"N={n}: rust-rounds {rr_stat} < python rounds {py_stat}", below(rr_stat, py_stat)))
+        decide("R6", checks)
 
     # Part M
     m_rows = [row for row in rows if row["part"] == "M"]
@@ -286,15 +314,24 @@ def summary(analysis: dict) -> str:
                 ]
                 lines.append(f"| {n} | " + " | ".join(cells) + " |")
             lines.append("")
-    lines += ["## Part R", "", "| N | rounds | arrival | rounds / arrival |", "| --- | --- | --- | --- |"]
-    for n in SESSIONS:
-        r, a = configs.get(f"R-rounds-n{n}"), configs.get(f"R-arrival-n{n}")
-        ratio = (
-            f"{r['statistic_us'] / a['statistic_us']:.2f}"
-            if r and a and "statistic_us" in r and "statistic_us" in a
-            else "–"
-        )
-        lines.append(f"| {n} | {cell(r)} | {cell(a)} | {ratio} |")
+    has_rust_rounds = any(f"R-rust-rounds-n{n}" in configs for n in SESSIONS)
+    if has_rust_rounds:
+        lines += ["## Part R", "", "| N | rounds (Python) | rust-rounds (Rust) | arrival | py rounds / arrival | py / rust rounds |", "| --- | --- | --- | --- | --- | --- |"]
+        for n in SESSIONS:
+            r, rr, a = configs.get(f"R-rounds-n{n}"), configs.get(f"R-rust-rounds-n{n}"), configs.get(f"R-arrival-n{n}")
+            ratio = f"{r['statistic_us'] / a['statistic_us']:.2f}" if r and a and "statistic_us" in r and "statistic_us" in a else "–"
+            speedup = f"{r['statistic_us'] / rr['statistic_us']:.2f}x" if r and rr and "statistic_us" in r and "statistic_us" in rr else "–"
+            lines.append(f"| {n} | {cell(r)} | {cell(rr)} | {cell(a)} | {ratio} | {speedup} |")
+    else:
+        lines += ["## Part R", "", "| N | rounds | arrival | rounds / arrival |", "| --- | --- | --- | --- |"]
+        for n in SESSIONS:
+            r, a = configs.get(f"R-rounds-n{n}"), configs.get(f"R-arrival-n{n}")
+            ratio = (
+                f"{r['statistic_us'] / a['statistic_us']:.2f}"
+                if r and a and "statistic_us" in r and "statistic_us" in a
+                else "–"
+            )
+            lines.append(f"| {n} | {cell(r)} | {cell(a)} | {ratio} |")
     lines += ["", "## Part M", "", "| Ranks | 0 spikes | 1788 spikes | 87381 spikes |", "| --- | --- | --- | --- |"]
     for ranks in (0, 1, 2, 4, 8):
         label = "no MPI" if ranks == 0 else str(ranks)

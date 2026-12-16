@@ -48,8 +48,9 @@ def main() -> None:
     schedule = json.loads((results / "schedule.json").read_text())
     rows = [json.loads(line) for line in (results / "trials.jsonl").read_text().splitlines() if line.strip()]
     trials = [row for row in rows if row["scenario"] != "soak"]
-    three = schedule["protocol"] == "PROTOCOL-3.md"
-    soaks = [soak(row, three) for row in rows if row["scenario"] == "soak"]
+    drop_last = schedule["protocol"] in ("PROTOCOL-3.md", "PROTOCOL-12.md")
+    rev7 = schedule["protocol"] == "PROTOCOL-12.md"
+    soaks = [soak(row, drop_last) for row in rows if row["scenario"] == "soak"]
     failed_to_run = [f"{r['scenario']} {r['owner']} block {r['block']} #{r['index']}" for r in trials if r["returncode"] != 0]
     ran = [r for r in trials if r["returncode"] == 0]
     table: dict = defaultdict(lambda: defaultdict(int))
@@ -94,7 +95,8 @@ def main() -> None:
         views, plan = result["views"], result["plan"]
         if row["scenario"] == "stall":
             k = plan["stall_k"]
-            if views.get(str(k)) != "ended:timeout:unknown" or result["seconds"] > TIMEOUT_S + 1.0:
+            expected_timeout = "ended:local.timeout:unknown" if rev7 else "ended:timeout:unknown"
+            if views.get(str(k)) != expected_timeout or result["seconds"] > TIMEOUT_S + 1.0:
                 violations["E7"].append(f"{label}: {views.get(str(k))}, {result['seconds']} s")
             entry["max_seconds"] = max(entry.get("max_seconds", 0), result["seconds"])
         if row["scenario"] == "oversize-response" and views.get(str(plan["oversize_k"])) != "ended:result_too_large:yes":
@@ -130,7 +132,7 @@ def main() -> None:
     decided["E9"] = {
         "criterion": "In each soak, every call returns the right result, the memory of client and owner grows by "
         "less than 10 % after the first tenth, and their open descriptors stay constant after the first tenth"
-        + (", except in the last sample." if three else "."),
+        + (", except in the last sample." if drop_last else "."),
         "holds": all_ran and soak_ok and len(soaks) == 3 * (1 if schedule.get("smoke") else 3),
     }
     analysis = {
