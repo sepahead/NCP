@@ -1,0 +1,3522 @@
+{
+ "context": {
+  "protocol": "PROTOCOL-2.md",
+  "protocol_sha256": "e707c4e0be8a1ae198d9d56ef76a9a0bdb2032df5ac4ad90c4f1b381a0b8c35c",
+  "commit": "93fa84a1b567617fb18f7ab12901030eadf3da4e",
+  "worktree_clean": true,
+  "environment": {
+   "computer": "Mac16,5",
+   "chip": "Apple M4 Max",
+   "cores": "16",
+   "performance_cores": "12",
+   "memory_bytes": "137438953472",
+   "os": "26.5.1",
+   "kernel": "25.5.0",
+   "somaxconn": "128",
+   "open_file_limit": [
+    65536,
+    9223372036854775807
+   ],
+   "power": "Now drawing from 'AC Power'",
+   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+   "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+   "python": "3.15.0",
+   "mpi_python": "3.11.15",
+   "mpi_packages": "mpi4py 4.1.2 numpy 1.26.4",
+   "mpirun": "mpirun (Open MPI) 5.0.10",
+   "ncp_commit": "93fa84a1b567617fb18f7ab12901030eadf3da4e",
+   "ncp_worktree_clean": true,
+   "cargo_lock_sha256": {
+    "sdk": "8ff79a3517c1b1aa33ff361b646c944a3d8e018dbf9a9152b41d1bbc84707c2e",
+    "harness": "0b3aed6e930af846fd5f19aea8913f2aa834161110bb48479dab44751edf724a"
+   }
+  },
+  "validity": {
+   "python_sdk_tests": 0,
+   "python_rounds_tests": 0,
+   "rust_sdk_tests": 0,
+   "mpi_python_imports": 0,
+   "smoke_F-rust-all-n4-w0": 0,
+   "smoke_F-python-all-n4-w0": 0,
+   "smoke_R-rounds-n4": 0,
+   "smoke_R-rust-rounds-n4": 0,
+   "smoke_R-arrival-n4": 0,
+   "smoke_M-ranks2-spikes1788": 0
+  },
+  "runs_recorded": 390,
+  "runs_scheduled": 390,
+  "failed_rows": [],
+  "disturbed_attempts": 0,
+  "still_disturbed": [],
+  "missing": [],
+  "started_utc": "2026-12-16T00:55:26.646924Z",
+  "finished_utc": "2026-12-16T01:20:57.728435Z",
+  "waited_s": 514.6
+ },
+ "configurations": {
+  "F-python-all-n1-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    17.0,
+    17.625,
+    17.625
+   ],
+   "statistic_us": 17.625,
+   "range_us": [
+    17.0,
+    17.625
+   ],
+   "p95_statistic_us": 24.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-all-n1-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1536.25,
+    1539.291,
+    1536.125
+   ],
+   "statistic_us": 1536.25,
+   "range_us": [
+    1536.125,
+    1539.291
+   ],
+   "p95_statistic_us": 1644.833,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-all-n16-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    175.917,
+    189.75,
+    188.834
+   ],
+   "statistic_us": 188.834,
+   "range_us": [
+    175.917,
+    189.75
+   ],
+   "p95_statistic_us": 196.666,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-all-n16-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    1682.458,
+    1689.834,
+    1691.291
+   ],
+   "statistic_us": 1689.834,
+   "range_us": [
+    1682.458,
+    1691.291
+   ],
+   "p95_statistic_us": 2154.459,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-all-n256-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    2997.959,
+    2976.583,
+    2968.834
+   ],
+   "statistic_us": 2976.583,
+   "range_us": [
+    2968.834,
+    2997.959
+   ],
+   "p95_statistic_us": 3076.416,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-all-n256-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    3373.333,
+    3386.791,
+    3347.333
+   ],
+   "statistic_us": 3373.333,
+   "range_us": [
+    3347.333,
+    3386.791
+   ],
+   "p95_statistic_us": 3520.334,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-all-n4-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    51.5,
+    49.0,
+    50.041
+   ],
+   "statistic_us": 50.041,
+   "range_us": [
+    49.0,
+    51.5
+   ],
+   "p95_statistic_us": 54.958,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-all-n4-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    1565.791,
+    1570.875,
+    1567.416
+   ],
+   "statistic_us": 1567.416,
+   "range_us": [
+    1565.791,
+    1570.875
+   ],
+   "p95_statistic_us": 1751.75,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-all-n64-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    733.875,
+    751.625,
+    728.416
+   ],
+   "statistic_us": 733.875,
+   "range_us": [
+    728.416,
+    751.625
+   ],
+   "p95_statistic_us": 767.042,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-all-n64-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    2040.375,
+    2062.917,
+    2031.375
+   ],
+   "statistic_us": 2040.375,
+   "range_us": [
+    2031.375,
+    2062.917
+   ],
+   "p95_statistic_us": 2959.292,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n1-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    25.833,
+    25.084,
+    32.416
+   ],
+   "statistic_us": 25.833,
+   "range_us": [
+    25.084,
+    32.416
+   ],
+   "p95_statistic_us": 35.5,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n1-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1561.584,
+    1550.375,
+    1554.542
+   ],
+   "statistic_us": 1554.542,
+   "range_us": [
+    1550.375,
+    1561.584
+   ],
+   "p95_statistic_us": 1729.458,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n16-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    459.541,
+    460.833,
+    456.792
+   ],
+   "statistic_us": 459.541,
+   "range_us": [
+    456.792,
+    460.833
+   ],
+   "p95_statistic_us": 492.5,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n16-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    1954.167,
+    1831.5,
+    1921.875
+   ],
+   "statistic_us": 1921.875,
+   "range_us": [
+    1831.5,
+    1954.167
+   ],
+   "p95_statistic_us": 2301.5,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n256-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    8087.416,
+    8092.959,
+    8118.334
+   ],
+   "statistic_us": 8092.959,
+   "range_us": [
+    8087.416,
+    8118.334
+   ],
+   "p95_statistic_us": 8618.958,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n256-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    9232.209,
+    9570.75,
+    9204.542
+   ],
+   "statistic_us": 9232.209,
+   "range_us": [
+    9204.542,
+    9570.75
+   ],
+   "p95_statistic_us": 9895.667,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n4-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    129.959,
+    124.667,
+    129.75
+   ],
+   "statistic_us": 129.75,
+   "range_us": [
+    124.667,
+    129.959
+   ],
+   "p95_statistic_us": 145.875,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n4-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    1623.833,
+    1648.709,
+    1629.25
+   ],
+   "statistic_us": 1629.25,
+   "range_us": [
+    1623.833,
+    1648.709
+   ],
+   "p95_statistic_us": 1871.708,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n64-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    1804.292,
+    1774.958,
+    1763.708
+   ],
+   "statistic_us": 1774.958,
+   "range_us": [
+    1763.708,
+    1804.292
+   ],
+   "p95_statistic_us": 1880.416,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-pool-n64-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "pool",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    2616.542,
+    2668.208,
+    2628.542
+   ],
+   "statistic_us": 2628.542,
+   "range_us": [
+    2616.542,
+    2668.208
+   ],
+   "p95_statistic_us": 2728.375,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n1-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    5.541,
+    4.958,
+    4.958
+   ],
+   "statistic_us": 4.958,
+   "range_us": [
+    4.958,
+    5.541
+   ],
+   "p95_statistic_us": 6.834,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n1-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1515.875,
+    1513.333,
+    1513.458
+   ],
+   "statistic_us": 1513.458,
+   "range_us": [
+    1513.333,
+    1515.875
+   ],
+   "p95_statistic_us": 1547.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n16-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    41.75,
+    34.5,
+    38.875
+   ],
+   "statistic_us": 38.875,
+   "range_us": [
+    34.5,
+    41.75
+   ],
+   "p95_statistic_us": 53.334,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n16-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    1575.959,
+    1562.083,
+    1569.583
+   ],
+   "statistic_us": 1569.583,
+   "range_us": [
+    1562.083,
+    1575.959
+   ],
+   "p95_statistic_us": 1620.291,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n256-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    440.625,
+    442.875,
+    437.0
+   ],
+   "statistic_us": 440.625,
+   "range_us": [
+    437.0,
+    442.875
+   ],
+   "p95_statistic_us": 503.458,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n256-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    1947.208,
+    1959.875,
+    1915.458
+   ],
+   "statistic_us": 1947.208,
+   "range_us": [
+    1915.458,
+    1959.875
+   ],
+   "p95_statistic_us": 2071.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n4-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    8.541,
+    13.417,
+    8.208
+   ],
+   "statistic_us": 8.541,
+   "range_us": [
+    8.208,
+    13.417
+   ],
+   "p95_statistic_us": 14.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n4-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    1527.208,
+    1521.916,
+    1525.792
+   ],
+   "statistic_us": 1525.792,
+   "range_us": [
+    1521.916,
+    1527.208
+   ],
+   "p95_statistic_us": 1587.5,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n64-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    115.167,
+    119.542,
+    124.833
+   ],
+   "statistic_us": 119.542,
+   "range_us": [
+    115.167,
+    124.833
+   ],
+   "p95_statistic_us": 136.958,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-raw-n64-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "raw",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    1645.042,
+    1638.083,
+    1655.958
+   ],
+   "statistic_us": 1645.042,
+   "range_us": [
+    1638.083,
+    1655.958
+   ],
+   "p95_statistic_us": 1800.875,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n1-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    20.166,
+    17.0,
+    18.208
+   ],
+   "statistic_us": 18.208,
+   "range_us": [
+    17.0,
+    20.166
+   ],
+   "p95_statistic_us": 19.666,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n1-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1534.459,
+    1532.375,
+    1539.125
+   ],
+   "statistic_us": 1534.459,
+   "range_us": [
+    1532.375,
+    1539.125
+   ],
+   "p95_statistic_us": 1655.333,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n16-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    341.875,
+    363.125,
+    360.916
+   ],
+   "statistic_us": 360.916,
+   "range_us": [
+    341.875,
+    363.125
+   ],
+   "p95_statistic_us": 399.083,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n16-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    25427.459,
+    25961.25,
+    25958.667
+   ],
+   "statistic_us": 25958.667,
+   "range_us": [
+    25427.459,
+    25961.25
+   ],
+   "p95_statistic_us": 26637.458,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n256-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    6491.75,
+    6306.667,
+    6651.417
+   ],
+   "statistic_us": 6491.75,
+   "range_us": [
+    6306.667,
+    6651.417
+   ],
+   "p95_statistic_us": 7196.833,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n256-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    406563.625,
+    406623.667,
+    407363.416
+   ],
+   "statistic_us": 406623.667,
+   "range_us": [
+    406563.625,
+    407363.416
+   ],
+   "p95_statistic_us": 412210.167,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n4-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    88.541,
+    87.459,
+    84.25
+   ],
+   "statistic_us": 87.459,
+   "range_us": [
+    84.25,
+    88.541
+   ],
+   "p95_statistic_us": 104.084,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n4-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    6369.834,
+    6452.792,
+    6270.75
+   ],
+   "statistic_us": 6369.834,
+   "range_us": [
+    6270.75,
+    6452.792
+   ],
+   "p95_statistic_us": 6652.0,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n64-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    1553.375,
+    1535.709,
+    1498.583
+   ],
+   "statistic_us": 1535.709,
+   "range_us": [
+    1498.583,
+    1553.375
+   ],
+   "p95_statistic_us": 1636.083,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-sequential-n64-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "sequential",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    101430.5,
+    104207.541,
+    104264.125
+   ],
+   "statistic_us": 104207.541,
+   "range_us": [
+    101430.5,
+    104264.125
+   ],
+   "p95_statistic_us": 106273.25,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n1-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    27.5,
+    26.334,
+    27.75
+   ],
+   "statistic_us": 27.5,
+   "range_us": [
+    26.334,
+    27.75
+   ],
+   "p95_statistic_us": 36.542,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n1-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1560.208,
+    1554.25,
+    1559.541
+   ],
+   "statistic_us": 1559.541,
+   "range_us": [
+    1554.25,
+    1560.208
+   ],
+   "p95_statistic_us": 1756.25,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n16-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    395.042,
+    393.542,
+    383.0
+   ],
+   "statistic_us": 393.542,
+   "range_us": [
+    383.0,
+    395.042
+   ],
+   "p95_statistic_us": 422.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n16-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    1794.0,
+    1796.875,
+    1918.167
+   ],
+   "statistic_us": 1796.875,
+   "range_us": [
+    1794.0,
+    1918.167
+   ],
+   "p95_statistic_us": 2228.5,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n256-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    4046.375,
+    4036.875,
+    4074.709
+   ],
+   "statistic_us": 4046.375,
+   "range_us": [
+    4036.875,
+    4074.709
+   ],
+   "p95_statistic_us": 4304.917,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n256-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    5413.625,
+    5487.375,
+    5470.209
+   ],
+   "statistic_us": 5470.209,
+   "range_us": [
+    5413.625,
+    5487.375
+   ],
+   "p95_statistic_us": 5840.584,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n4-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    130.375,
+    130.417,
+    128.166
+   ],
+   "statistic_us": 130.375,
+   "range_us": [
+    128.166,
+    130.417
+   ],
+   "p95_statistic_us": 149.25,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n4-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    1632.667,
+    1632.375,
+    1638.416
+   ],
+   "statistic_us": 1632.667,
+   "range_us": [
+    1632.375,
+    1638.416
+   ],
+   "p95_statistic_us": 1846.417,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n64-w0": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    1152.542,
+    1122.917,
+    1132.833
+   ],
+   "statistic_us": 1132.833,
+   "range_us": [
+    1122.917,
+    1152.542
+   ],
+   "p95_statistic_us": 1190.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-python-split-n64-w1000": {
+   "part": "F",
+   "host": "python",
+   "mode": "split",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    2222.417,
+    2272.083,
+    2222.917
+   ],
+   "statistic_us": 2222.917,
+   "range_us": [
+    2222.417,
+    2272.083
+   ],
+   "p95_statistic_us": 3121.458,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n1-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    11.041,
+    11.0,
+    11.083
+   ],
+   "statistic_us": 11.041,
+   "range_us": [
+    11.0,
+    11.083
+   ],
+   "p95_statistic_us": 13.125,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n1-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1522.125,
+    1521.6660000000002,
+    1523.916
+   ],
+   "statistic_us": 1522.125,
+   "range_us": [
+    1521.6660000000002,
+    1523.916
+   ],
+   "p95_statistic_us": 1581.25,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n16-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    74.458,
+    71.583,
+    71.45899999999999
+   ],
+   "statistic_us": 71.583,
+   "range_us": [
+    71.45899999999999,
+    74.458
+   ],
+   "p95_statistic_us": 83.583,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n16-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    1603.125,
+    1642.0829999999999,
+    1610.875
+   ],
+   "statistic_us": 1610.875,
+   "range_us": [
+    1603.125,
+    1642.0829999999999
+   ],
+   "p95_statistic_us": 1778.084,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n256-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    1030.542,
+    1031.167,
+    1013.292
+   ],
+   "statistic_us": 1030.542,
+   "range_us": [
+    1013.292,
+    1031.167
+   ],
+   "p95_statistic_us": 1213.958,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n256-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    2329.041,
+    2265.0,
+    2262.167
+   ],
+   "statistic_us": 2265.0,
+   "range_us": [
+    2262.167,
+    2329.041
+   ],
+   "p95_statistic_us": 2362.2909999999997,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n4-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    27.0,
+    26.791,
+    25.167
+   ],
+   "statistic_us": 26.791,
+   "range_us": [
+    25.167,
+    27.0
+   ],
+   "p95_statistic_us": 29.375,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n4-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    1546.417,
+    1560.5829999999999,
+    1549.3329999999999
+   ],
+   "statistic_us": 1549.3329999999999,
+   "range_us": [
+    1546.417,
+    1560.5829999999999
+   ],
+   "p95_statistic_us": 1620.666,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n64-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    260.334,
+    248.667,
+    269.166
+   ],
+   "statistic_us": 260.334,
+   "range_us": [
+    248.667,
+    269.166
+   ],
+   "p95_statistic_us": 280.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-all-n64-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "all",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    1756.75,
+    1748.709,
+    1755.25
+   ],
+   "statistic_us": 1755.25,
+   "range_us": [
+    1748.709,
+    1756.75
+   ],
+   "p95_statistic_us": 2209.375,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n1-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    17.0,
+    17.791999999999998,
+    17.208
+   ],
+   "statistic_us": 17.208,
+   "range_us": [
+    17.0,
+    17.791999999999998
+   ],
+   "p95_statistic_us": 22.667,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n1-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1529.875,
+    1530.166,
+    1528.541
+   ],
+   "statistic_us": 1529.875,
+   "range_us": [
+    1528.541,
+    1530.166
+   ],
+   "p95_statistic_us": 1600.9170000000001,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n16-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    165.458,
+    169.0,
+    164.5
+   ],
+   "statistic_us": 165.458,
+   "range_us": [
+    164.5,
+    169.0
+   ],
+   "p95_statistic_us": 205.959,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n16-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    1702.708,
+    1717.25,
+    1693.4579999999999
+   ],
+   "statistic_us": 1702.708,
+   "range_us": [
+    1693.4579999999999,
+    1717.25
+   ],
+   "p95_statistic_us": 1828.375,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n256-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    1771.916,
+    2053.375,
+    1999.208
+   ],
+   "statistic_us": 1999.208,
+   "range_us": [
+    1771.916,
+    2053.375
+   ],
+   "p95_statistic_us": 2756.167,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n256-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    3236.0,
+    3312.708,
+    3677.0409999999997
+   ],
+   "statistic_us": 3312.708,
+   "range_us": [
+    3236.0,
+    3677.0409999999997
+   ],
+   "p95_statistic_us": 4029.959,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n4-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    37.958,
+    36.0,
+    34.708
+   ],
+   "statistic_us": 36.0,
+   "range_us": [
+    34.708,
+    37.958
+   ],
+   "p95_statistic_us": 49.75,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n4-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    1578.833,
+    1567.625,
+    1572.333
+   ],
+   "statistic_us": 1572.333,
+   "range_us": [
+    1567.625,
+    1578.833
+   ],
+   "p95_statistic_us": 1668.917,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n64-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    483.29200000000003,
+    549.833,
+    475.54200000000003
+   ],
+   "statistic_us": 483.29200000000003,
+   "range_us": [
+    475.54200000000003,
+    549.833
+   ],
+   "p95_statistic_us": 577.9580000000001,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-pool-n64-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "pool",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    2050.4579999999996,
+    2034.75,
+    2059.625
+   ],
+   "statistic_us": 2050.4579999999996,
+   "range_us": [
+    2034.75,
+    2059.625
+   ],
+   "p95_statistic_us": 2507.292,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n1-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    3.958,
+    3.9160000000000004,
+    4.082999999999999
+   ],
+   "statistic_us": 3.958,
+   "range_us": [
+    3.9160000000000004,
+    4.082999999999999
+   ],
+   "p95_statistic_us": 5.958,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n1-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1512.7910000000002,
+    1512.833,
+    1514.875
+   ],
+   "statistic_us": 1512.833,
+   "range_us": [
+    1512.7910000000002,
+    1514.875
+   ],
+   "p95_statistic_us": 1539.667,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n16-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    41.583,
+    31.792,
+    34.916999999999994
+   ],
+   "statistic_us": 34.916999999999994,
+   "range_us": [
+    31.792,
+    41.583
+   ],
+   "p95_statistic_us": 46.584,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n16-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    1561.792,
+    1554.5,
+    1555.292
+   ],
+   "statistic_us": 1555.292,
+   "range_us": [
+    1554.5,
+    1561.792
+   ],
+   "p95_statistic_us": 1627.5829999999999,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n256-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    416.625,
+    421.0,
+    516.416
+   ],
+   "statistic_us": 421.0,
+   "range_us": [
+    416.625,
+    516.416
+   ],
+   "p95_statistic_us": 708.375,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n256-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    1881.75,
+    1914.75,
+    1882.6660000000002
+   ],
+   "statistic_us": 1882.6660000000002,
+   "range_us": [
+    1881.75,
+    1914.75
+   ],
+   "p95_statistic_us": 2216.833,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n4-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    9.875,
+    11.708,
+    9.875
+   ],
+   "statistic_us": 9.875,
+   "range_us": [
+    9.875,
+    11.708
+   ],
+   "p95_statistic_us": 13.25,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n4-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    1522.25,
+    1533.083,
+    1528.0829999999999
+   ],
+   "statistic_us": 1528.0829999999999,
+   "range_us": [
+    1522.25,
+    1533.083
+   ],
+   "p95_statistic_us": 1604.75,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n64-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    107.75,
+    107.458,
+    111.083
+   ],
+   "statistic_us": 107.75,
+   "range_us": [
+    107.458,
+    111.083
+   ],
+   "p95_statistic_us": 118.75,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-raw-n64-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "raw",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    1638.292,
+    1635.333,
+    1643.667
+   ],
+   "statistic_us": 1638.292,
+   "range_us": [
+    1635.333,
+    1643.667
+   ],
+   "p95_statistic_us": 1784.5829999999999,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n1-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    10.875,
+    10.75,
+    12.791
+   ],
+   "statistic_us": 10.875,
+   "range_us": [
+    10.75,
+    12.791
+   ],
+   "p95_statistic_us": 12.75,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n1-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1520.75,
+    1523.333,
+    1522.75
+   ],
+   "statistic_us": 1522.75,
+   "range_us": [
+    1520.75,
+    1523.333
+   ],
+   "p95_statistic_us": 1576.583,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n16-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    220.667,
+    225.709,
+    232.459
+   ],
+   "statistic_us": 225.709,
+   "range_us": [
+    220.667,
+    232.459
+   ],
+   "p95_statistic_us": 252.58399999999997,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n16-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    24254.083,
+    24969.709,
+    24270.334000000003
+   ],
+   "statistic_us": 24270.334000000003,
+   "range_us": [
+    24254.083,
+    24969.709
+   ],
+   "p95_statistic_us": 25097.333,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n256-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    4074.9999999999995,
+    4056.7090000000003,
+    4084.9579999999996
+   ],
+   "statistic_us": 4074.9999999999995,
+   "range_us": [
+    4056.7090000000003,
+    4084.9579999999996
+   ],
+   "p95_statistic_us": 4500.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n256-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    389317.833,
+    400212.75,
+    389104.292
+   ],
+   "statistic_us": 389317.833,
+   "range_us": [
+    389104.292,
+    400212.75
+   ],
+   "p95_statistic_us": 393621.66599999997,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n4-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    54.375,
+    47.416999999999994,
+    48.792
+   ],
+   "statistic_us": 48.792,
+   "range_us": [
+    47.416999999999994,
+    54.375
+   ],
+   "p95_statistic_us": 57.958000000000006,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n4-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    6084.417,
+    6260.625,
+    6106.916
+   ],
+   "statistic_us": 6106.916,
+   "range_us": [
+    6084.417,
+    6260.625
+   ],
+   "p95_statistic_us": 6341.708,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n64-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    943.625,
+    962.666,
+    959.833
+   ],
+   "statistic_us": 959.833,
+   "range_us": [
+    943.625,
+    962.666
+   ],
+   "p95_statistic_us": 1059.875,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-sequential-n64-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "sequential",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    97368.917,
+    100110.91699999999,
+    97488.958
+   ],
+   "statistic_us": 97488.958,
+   "range_us": [
+    97368.917,
+    100110.91699999999
+   ],
+   "p95_statistic_us": 99310.0,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n1-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 1,
+   "wait_us": 0,
+   "measures_us": [
+    18.083,
+    18.959,
+    18.666
+   ],
+   "statistic_us": 18.666,
+   "range_us": [
+    18.083,
+    18.959
+   ],
+   "p95_statistic_us": 22.166999999999998,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n1-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 1,
+   "wait_us": 1000,
+   "measures_us": [
+    1528.4579999999999,
+    1531.209,
+    1529.3329999999999
+   ],
+   "statistic_us": 1529.3329999999999,
+   "range_us": [
+    1528.4579999999999,
+    1531.209
+   ],
+   "p95_statistic_us": 1585.75,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n16-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 16,
+   "wait_us": 0,
+   "measures_us": [
+    93.333,
+    89.708,
+    93.083
+   ],
+   "statistic_us": 93.083,
+   "range_us": [
+    89.708,
+    93.333
+   ],
+   "p95_statistic_us": 120.417,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n16-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 16,
+   "wait_us": 1000,
+   "measures_us": [
+    1645.084,
+    1651.75,
+    1645.166
+   ],
+   "statistic_us": 1645.166,
+   "range_us": [
+    1645.084,
+    1651.75
+   ],
+   "p95_statistic_us": 1853.333,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n256-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 256,
+   "wait_us": 0,
+   "measures_us": [
+    640.375,
+    681.3340000000001,
+    644.5
+   ],
+   "statistic_us": 644.5,
+   "range_us": [
+    640.375,
+    681.3340000000001
+   ],
+   "p95_statistic_us": 691.5,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n256-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 256,
+   "wait_us": 1000,
+   "measures_us": [
+    2106.083,
+    2234.708,
+    2079.875
+   ],
+   "statistic_us": 2106.083,
+   "range_us": [
+    2079.875,
+    2234.708
+   ],
+   "p95_statistic_us": 3090.3329999999996,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n4-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 4,
+   "wait_us": 0,
+   "measures_us": [
+    35.75,
+    36.75,
+    37.083
+   ],
+   "statistic_us": 36.75,
+   "range_us": [
+    35.75,
+    37.083
+   ],
+   "p95_statistic_us": 53.667,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n4-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 4,
+   "wait_us": 1000,
+   "measures_us": [
+    1564.25,
+    1586.791,
+    1567.0829999999999
+   ],
+   "statistic_us": 1567.0829999999999,
+   "range_us": [
+    1564.25,
+    1586.791
+   ],
+   "p95_statistic_us": 1641.75,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n64-w0": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 64,
+   "wait_us": 0,
+   "measures_us": [
+    183.875,
+    190.333,
+    190.417
+   ],
+   "statistic_us": 190.333,
+   "range_us": [
+    183.875,
+    190.417
+   ],
+   "p95_statistic_us": 215.833,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "F-rust-split-n64-w1000": {
+   "part": "F",
+   "host": "rust",
+   "mode": "split",
+   "n": 64,
+   "wait_us": 1000,
+   "measures_us": [
+    1778.958,
+    1782.125,
+    1738.3329999999999
+   ],
+   "statistic_us": 1778.958,
+   "range_us": [
+    1738.3329999999999,
+    1782.125
+   ],
+   "p95_statistic_us": 2173.417,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks0-spikes0": {
+   "part": "M",
+   "ranks": 0,
+   "spikes": 0,
+   "measures_us": [
+    35.291,
+    35.166000000000004,
+    31.374999999999996
+   ],
+   "statistic_us": 35.166000000000004,
+   "range_us": [
+    31.374999999999996,
+    35.291
+   ],
+   "p95_statistic_us": 38.875,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks0-spikes1788": {
+   "part": "M",
+   "ranks": 0,
+   "spikes": 1788,
+   "measures_us": [
+    56.042,
+    56.041000000000004,
+    56.125
+   ],
+   "statistic_us": 56.042,
+   "range_us": [
+    56.041000000000004,
+    56.125
+   ],
+   "p95_statistic_us": 64.584,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks0-spikes87381": {
+   "part": "M",
+   "ranks": 0,
+   "spikes": 87381,
+   "measures_us": [
+    1123.9170000000001,
+    1066.042,
+    1051.75
+   ],
+   "statistic_us": 1066.042,
+   "range_us": [
+    1051.75,
+    1123.9170000000001
+   ],
+   "p95_statistic_us": 1213.875,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks1-spikes0": {
+   "part": "M",
+   "ranks": 1,
+   "spikes": 0,
+   "measures_us": [
+    38.167,
+    38.417,
+    39.084
+   ],
+   "statistic_us": 38.417,
+   "range_us": [
+    38.167,
+    39.084
+   ],
+   "p95_statistic_us": 45.75,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks1-spikes1788": {
+   "part": "M",
+   "ranks": 1,
+   "spikes": 1788,
+   "measures_us": [
+    59.0,
+    60.25,
+    59.25
+   ],
+   "statistic_us": 59.25,
+   "range_us": [
+    59.0,
+    60.25
+   ],
+   "p95_statistic_us": 68.54100000000001,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks1-spikes87381": {
+   "part": "M",
+   "ranks": 1,
+   "spikes": 87381,
+   "measures_us": [
+    1171.125,
+    1175.583,
+    1145.917
+   ],
+   "statistic_us": 1171.125,
+   "range_us": [
+    1145.917,
+    1175.583
+   ],
+   "p95_statistic_us": 1270.292,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks2-spikes0": {
+   "part": "M",
+   "ranks": 2,
+   "spikes": 0,
+   "measures_us": [
+    33.417,
+    32.542,
+    32.375
+   ],
+   "statistic_us": 32.542,
+   "range_us": [
+    32.375,
+    33.417
+   ],
+   "p95_statistic_us": 38.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks2-spikes1788": {
+   "part": "M",
+   "ranks": 2,
+   "spikes": 1788,
+   "measures_us": [
+    55.5,
+    54.958,
+    55.541000000000004
+   ],
+   "statistic_us": 55.5,
+   "range_us": [
+    54.958,
+    55.541000000000004
+   ],
+   "p95_statistic_us": 62.792,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks2-spikes87381": {
+   "part": "M",
+   "ranks": 2,
+   "spikes": 87381,
+   "measures_us": [
+    1076.25,
+    1080.375,
+    1095.167
+   ],
+   "statistic_us": 1080.375,
+   "range_us": [
+    1076.25,
+    1095.167
+   ],
+   "p95_statistic_us": 1151.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks4-spikes0": {
+   "part": "M",
+   "ranks": 4,
+   "spikes": 0,
+   "measures_us": [
+    34.125,
+    33.125,
+    33.542
+   ],
+   "statistic_us": 33.542,
+   "range_us": [
+    33.125,
+    34.125
+   ],
+   "p95_statistic_us": 40.625,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks4-spikes1788": {
+   "part": "M",
+   "ranks": 4,
+   "spikes": 1788,
+   "measures_us": [
+    56.041000000000004,
+    56.583,
+    55.666
+   ],
+   "statistic_us": 56.041000000000004,
+   "range_us": [
+    55.666,
+    56.583
+   ],
+   "p95_statistic_us": 68.708,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks4-spikes87381": {
+   "part": "M",
+   "ranks": 4,
+   "spikes": 87381,
+   "measures_us": [
+    1075.791,
+    1060.25,
+    1087.6670000000001
+   ],
+   "statistic_us": 1075.791,
+   "range_us": [
+    1060.25,
+    1087.6670000000001
+   ],
+   "p95_statistic_us": 1179.292,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks8-spikes0": {
+   "part": "M",
+   "ranks": 8,
+   "spikes": 0,
+   "measures_us": [
+    35.583,
+    36.25,
+    36.0
+   ],
+   "statistic_us": 36.0,
+   "range_us": [
+    35.583,
+    36.25
+   ],
+   "p95_statistic_us": 47.583,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks8-spikes1788": {
+   "part": "M",
+   "ranks": 8,
+   "spikes": 1788,
+   "measures_us": [
+    59.917,
+    59.416000000000004,
+    59.209
+   ],
+   "statistic_us": 59.416000000000004,
+   "range_us": [
+    59.209,
+    59.917
+   ],
+   "p95_statistic_us": 85.833,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "M-ranks8-spikes87381": {
+   "part": "M",
+   "ranks": 8,
+   "spikes": 87381,
+   "measures_us": [
+    1064.7079999999999,
+    1095.959,
+    1075.625
+   ],
+   "statistic_us": 1075.625,
+   "range_us": [
+    1064.7079999999999,
+    1095.959
+   ],
+   "p95_statistic_us": 1161.583,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-arrival-n1": {
+   "part": "R",
+   "mode": "arrival",
+   "n": 1,
+   "measures_us": [
+    20.916999999999998,
+    20.334,
+    21.208000000000002
+   ],
+   "statistic_us": 20.916999999999998,
+   "range_us": [
+    20.334,
+    21.208000000000002
+   ],
+   "p95_statistic_us": 24.416,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-arrival-n16": {
+   "part": "R",
+   "mode": "arrival",
+   "n": 16,
+   "measures_us": [
+    376.541,
+    385.708,
+    428.25
+   ],
+   "statistic_us": 385.708,
+   "range_us": [
+    376.541,
+    428.25
+   ],
+   "p95_statistic_us": 442.958,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-arrival-n256": {
+   "part": "R",
+   "mode": "arrival",
+   "n": 256,
+   "measures_us": [
+    6340.292,
+    6362.625,
+    6686.459
+   ],
+   "statistic_us": 6362.625,
+   "range_us": [
+    6340.292,
+    6686.459
+   ],
+   "p95_statistic_us": 7129.875,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-arrival-n4": {
+   "part": "R",
+   "mode": "arrival",
+   "n": 4,
+   "measures_us": [
+    94.458,
+    89.625,
+    93.958
+   ],
+   "statistic_us": 93.958,
+   "range_us": [
+    89.625,
+    94.458
+   ],
+   "p95_statistic_us": 106.0,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-arrival-n64": {
+   "part": "R",
+   "mode": "arrival",
+   "n": 64,
+   "measures_us": [
+    1671.708,
+    1651.2079999999999,
+    1593.541
+   ],
+   "statistic_us": 1651.2079999999999,
+   "range_us": [
+    1593.541,
+    1671.708
+   ],
+   "p95_statistic_us": 1824.083,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rounds-n1": {
+   "part": "R",
+   "mode": "rounds",
+   "n": 1,
+   "measures_us": [
+    32.542,
+    42.0,
+    42.208
+   ],
+   "statistic_us": 42.0,
+   "range_us": [
+    32.542,
+    42.208
+   ],
+   "p95_statistic_us": 48.0,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rounds-n16": {
+   "part": "R",
+   "mode": "rounds",
+   "n": 16,
+   "measures_us": [
+    625.75,
+    648.666,
+    612.334
+   ],
+   "statistic_us": 625.75,
+   "range_us": [
+    612.334,
+    648.666
+   ],
+   "p95_statistic_us": 682.9590000000001,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rounds-n256": {
+   "part": "R",
+   "mode": "rounds",
+   "n": 256,
+   "measures_us": [
+    16098.958999999999,
+    16602.458,
+    16009.958
+   ],
+   "statistic_us": 16098.958999999999,
+   "range_us": [
+    16009.958,
+    16602.458
+   ],
+   "p95_statistic_us": 17147.417,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rounds-n4": {
+   "part": "R",
+   "mode": "rounds",
+   "n": 4,
+   "measures_us": [
+    158.25,
+    155.917,
+    151.708
+   ],
+   "statistic_us": 155.917,
+   "range_us": [
+    151.708,
+    158.25
+   ],
+   "p95_statistic_us": 187.917,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rounds-n64": {
+   "part": "R",
+   "mode": "rounds",
+   "n": 64,
+   "measures_us": [
+    2681.0409999999997,
+    2699.042,
+    2697.083
+   ],
+   "statistic_us": 2697.083,
+   "range_us": [
+    2681.0409999999997,
+    2699.042
+   ],
+   "p95_statistic_us": 2931.2090000000003,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rust-rounds-n1": {
+   "part": "R",
+   "mode": "rust-rounds",
+   "n": 1,
+   "measures_us": [
+    20.125,
+    16.541,
+    21.125
+   ],
+   "statistic_us": 20.125,
+   "range_us": [
+    16.541,
+    21.125
+   ],
+   "p95_statistic_us": 23.583000000000002,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rust-rounds-n16": {
+   "part": "R",
+   "mode": "rust-rounds",
+   "n": 16,
+   "measures_us": [
+    203.416,
+    202.542,
+    203.167
+   ],
+   "statistic_us": 203.167,
+   "range_us": [
+    202.542,
+    203.416
+   ],
+   "p95_statistic_us": 296.375,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rust-rounds-n256": {
+   "part": "R",
+   "mode": "rust-rounds",
+   "n": 256,
+   "measures_us": [
+    4059.0419999999995,
+    3953.292,
+    4028.4170000000004
+   ],
+   "statistic_us": 4028.4170000000004,
+   "range_us": [
+    3953.292,
+    4059.0419999999995
+   ],
+   "p95_statistic_us": 4806.25,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rust-rounds-n4": {
+   "part": "R",
+   "mode": "rust-rounds",
+   "n": 4,
+   "measures_us": [
+    56.416000000000004,
+    54.292,
+    55.541000000000004
+   ],
+   "statistic_us": 55.541000000000004,
+   "range_us": [
+    54.292,
+    56.416000000000004
+   ],
+   "p95_statistic_us": 70.95899999999999,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  "R-rust-rounds-n64": {
+   "part": "R",
+   "mode": "rust-rounds",
+   "n": 64,
+   "measures_us": [
+    751.0,
+    747.083,
+    749.5419999999999
+   ],
+   "statistic_us": 749.5419999999999,
+   "range_us": [
+    747.083,
+    751.0
+   ],
+   "p95_statistic_us": 971.4590000000001,
+   "blocks": [
+    "0",
+    "1",
+    "2"
+   ]
+  }
+ },
+ "hypotheses": {
+  "F1": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "rust all N=64 W=0 = 260.334 < 1000",
+     "holds": true
+    },
+    {
+     "check": "python all N=64 W=0 = 733.875 < 1000",
+     "holds": true
+    }
+   ]
+  },
+  "F2": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "rust all 1755.25 < 0.1 x sequential 97488.958",
+     "holds": true
+    },
+    {
+     "check": "python all 2040.375 < 0.1 x sequential 104207.541",
+     "holds": true
+    }
+   ]
+  },
+  "F3": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "rust N=4: all 26.791 < pool 36.0",
+     "holds": true
+    },
+    {
+     "check": "rust N=4: all 26.791 < sequential 48.792",
+     "holds": true
+    },
+    {
+     "check": "rust N=16: all 71.583 < pool 165.458",
+     "holds": true
+    },
+    {
+     "check": "rust N=16: all 71.583 < sequential 225.709",
+     "holds": true
+    },
+    {
+     "check": "rust N=64: all 260.334 < pool 483.29200000000003",
+     "holds": true
+    },
+    {
+     "check": "rust N=64: all 260.334 < sequential 959.833",
+     "holds": true
+    },
+    {
+     "check": "rust N=256: all 1030.542 < pool 1999.208",
+     "holds": true
+    },
+    {
+     "check": "rust N=256: all 1030.542 < sequential 4074.9999999999995",
+     "holds": true
+    },
+    {
+     "check": "python N=4: all 50.041 < pool 129.75",
+     "holds": true
+    },
+    {
+     "check": "python N=4: all 50.041 < sequential 87.459",
+     "holds": true
+    },
+    {
+     "check": "python N=16: all 188.834 < pool 459.541",
+     "holds": true
+    },
+    {
+     "check": "python N=16: all 188.834 < sequential 360.916",
+     "holds": true
+    },
+    {
+     "check": "python N=64: all 733.875 < pool 1774.958",
+     "holds": true
+    },
+    {
+     "check": "python N=64: all 733.875 < sequential 1535.709",
+     "holds": true
+    },
+    {
+     "check": "python N=256: all 2976.583 < pool 8092.959",
+     "holds": true
+    },
+    {
+     "check": "python N=256: all 2976.583 < sequential 6491.75",
+     "holds": true
+    }
+   ]
+  },
+  "F4": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "rust: (all - raw) / 256 at N=256 = 2.38 < (all - raw) at N=1 = 7.08",
+     "holds": true
+    },
+    {
+     "check": "python: (all - raw) / 256 at N=256 = 9.91 < (all - raw) at N=1 = 12.67",
+     "holds": true
+    }
+   ]
+  },
+  "F5": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "rust split 644.5 < all 1030.542",
+     "holds": true
+    },
+    {
+     "check": "python split 4046.375 > all 2976.583",
+     "holds": true
+    }
+   ]
+  },
+  "R1": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "0 of 15 recorded rounds runs ended with an error",
+     "holds": true
+    },
+    {
+     "check": "N=1 block 0: states agree, 220 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=1 block 1: states agree, 220 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=1 block 2: states agree, 220 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=4 block 0: states agree, 880 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=4 block 1: states agree, 880 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=4 block 2: states agree, 880 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=16 block 0: states agree, 3520 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=16 block 1: states agree, 3520 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=16 block 2: states agree, 3520 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=64 block 0: states agree, 14080 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=64 block 1: states agree, 14080 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=64 block 2: states agree, 14080 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=256 block 0: states agree, 56320 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=256 block 1: states agree, 56320 records checked, none excluded",
+     "holds": true
+    },
+    {
+     "check": "N=256 block 2: states agree, 56320 records checked, none excluded",
+     "holds": true
+    }
+   ]
+  },
+  "R2": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "N=1: 3 runs, 1 final state(s)",
+     "holds": true
+    },
+    {
+     "check": "N=4: 3 runs, 1 final state(s)",
+     "holds": true
+    },
+    {
+     "check": "N=4 block 0: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=4 block 1: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=4 block 2: 219 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=16: 3 runs, 1 final state(s)",
+     "holds": true
+    },
+    {
+     "check": "N=16 block 0: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=16 block 1: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=16 block 2: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=64: 3 runs, 1 final state(s)",
+     "holds": true
+    },
+    {
+     "check": "N=64 block 0: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=64 block 1: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=64 block 2: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=256: 3 runs, 1 final state(s)",
+     "holds": true
+    },
+    {
+     "check": "N=256 block 0: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=256 block 1: 220 of 220 rounds out of member order",
+     "holds": true
+    },
+    {
+     "check": "N=256 block 2: 220 of 220 rounds out of member order",
+     "holds": true
+    }
+   ]
+  },
+  "R3": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "N=4: 3 runs, 3 final states",
+     "holds": true
+    },
+    {
+     "check": "N=16: 3 runs, 3 final states",
+     "holds": true
+    },
+    {
+     "check": "N=64: 3 runs, 3 final states",
+     "holds": true
+    },
+    {
+     "check": "N=256: 3 runs, 3 final states",
+     "holds": true
+    }
+   ]
+  },
+  "R4": {
+   "holds": false,
+   "checks": [
+    {
+     "check": "N=1: rounds / arrival = 2.01 <= 2.0",
+     "holds": false
+    },
+    {
+     "check": "N=4: rounds / arrival = 1.66 <= 2.0",
+     "holds": true
+    },
+    {
+     "check": "N=16: rounds / arrival = 1.62 <= 2.0",
+     "holds": true
+    },
+    {
+     "check": "N=64: rounds / arrival = 1.63 <= 2.0",
+     "holds": true
+    },
+    {
+     "check": "N=256: rounds / arrival = 2.53 <= 3.0",
+     "holds": true
+    }
+   ]
+  },
+  "R5": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "rounds N=64 = 2697.083 < 5000",
+     "holds": true
+    }
+   ]
+  },
+  "R6": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "0 of 15 recorded rust-rounds runs ended with an error",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=1 block 0: states agree, 220 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=1 block 1: states agree, 220 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=1 block 2: states agree, 220 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=1: 3 runs, exact final_state match with Python rounds",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=4 block 0: states agree, 880 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=4 block 1: states agree, 880 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=4 block 2: states agree, 880 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=4: 3 runs, exact final_state match with Python rounds",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=16 block 0: states agree, 3520 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=16 block 1: states agree, 3520 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=16 block 2: states agree, 3520 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=16: 3 runs, exact final_state match with Python rounds",
+     "holds": true
+    },
+    {
+     "check": "N=16: rust-rounds 203.167 < python rounds 625.75",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=64 block 0: states agree, 14080 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=64 block 1: states agree, 14080 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=64 block 2: states agree, 14080 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=64: 3 runs, exact final_state match with Python rounds",
+     "holds": true
+    },
+    {
+     "check": "N=64: rust-rounds 749.5419999999999 < python rounds 2697.083",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=256 block 0: states agree, 56320 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=256 block 1: states agree, 56320 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=256 block 2: states agree, 56320 records, none excluded",
+     "holds": true
+    },
+    {
+     "check": "rust-rounds N=256: 3 runs, exact final_state match with Python rounds",
+     "holds": true
+    },
+    {
+     "check": "N=256: rust-rounds 4028.4170000000004 < python rounds 16098.958999999999",
+     "holds": true
+    }
+   ]
+  },
+  "M1": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "0 of 45 recorded runs of part M ended with an error",
+     "holds": true
+    }
+   ]
+  },
+  "M2": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "R=1 S=0: 38.417 - 35.166000000000004 <= 30",
+     "holds": true
+    },
+    {
+     "check": "R=1 S=1788: 59.25 - 56.042 <= 30",
+     "holds": true
+    },
+    {
+     "check": "R=2 S=0: 32.542 - 35.166000000000004 <= 30",
+     "holds": true
+    },
+    {
+     "check": "R=2 S=1788: 55.5 - 56.042 <= 30",
+     "holds": true
+    },
+    {
+     "check": "R=4 S=0: 33.542 - 35.166000000000004 <= 30",
+     "holds": true
+    },
+    {
+     "check": "R=4 S=1788: 56.041000000000004 - 56.042 <= 30",
+     "holds": true
+    },
+    {
+     "check": "R=8 S=0: 36.0 - 35.166000000000004 <= 30",
+     "holds": true
+    },
+    {
+     "check": "R=8 S=1788: 59.416000000000004 - 56.042 <= 30",
+     "holds": true
+    }
+   ]
+  },
+  "M3": {
+   "holds": true,
+   "checks": [
+    {
+     "check": "R=1: 1171.125 <= 1.2 x 1066.042",
+     "holds": true
+    },
+    {
+     "check": "R=2: 1080.375 <= 1.2 x 1066.042",
+     "holds": true
+    },
+    {
+     "check": "R=4: 1075.791 <= 1.2 x 1066.042",
+     "holds": true
+    },
+    {
+     "check": "R=8: 1075.625 <= 1.2 x 1066.042",
+     "holds": true
+    }
+   ]
+  }
+ },
+ "exploratory": {
+  "added_per_session_us": {
+   "rust-w0-n1": 7.083,
+   "rust-w0-n4": 4.229,
+   "rust-w0-n16": 2.292,
+   "rust-w0-n64": 2.384,
+   "rust-w0-n256": 2.381,
+   "rust-w1000-n1": 9.292,
+   "rust-w1000-n4": 5.312,
+   "rust-w1000-n16": 3.474,
+   "rust-w1000-n64": 1.827,
+   "rust-w1000-n256": 1.493,
+   "python-w0-n1": 12.667,
+   "python-w0-n4": 10.375,
+   "python-w0-n16": 9.372,
+   "python-w0-n64": 9.599,
+   "python-w0-n256": 9.906,
+   "python-w1000-n1": 22.792,
+   "python-w1000-n4": 10.406,
+   "python-w1000-n16": 7.516,
+   "python-w1000-n64": 6.177,
+   "python-w1000-n256": 5.571
+  },
+  "split_faster_than_all": {
+   "rust-w0-n1": false,
+   "rust-w0-n4": false,
+   "rust-w0-n16": false,
+   "rust-w0-n64": true,
+   "rust-w0-n256": true,
+   "rust-w1000-n1": false,
+   "rust-w1000-n4": false,
+   "rust-w1000-n16": false,
+   "rust-w1000-n64": false,
+   "rust-w1000-n256": true,
+   "python-w0-n1": false,
+   "python-w0-n4": false,
+   "python-w0-n16": false,
+   "python-w0-n64": false,
+   "python-w0-n256": false,
+   "python-w1000-n1": false,
+   "python-w1000-n4": false,
+   "python-w1000-n16": false,
+   "python-w1000-n64": false,
+   "python-w1000-n256": false
+  }
+ }
+}

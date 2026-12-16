@@ -76,13 +76,13 @@ In every reachable world, the search checks:
 - **Progress.** Fault-free runs without timeouts finish. The search checks progress in every world where only fault transitions remain.
 
 With one fault, the search reaches 565,424 worlds (60 to 120 seconds on an Apple M4 Max), and every property holds.
-With two faults (run outside the gate on 18 November 2026 at commit `e6ed8a8`), it reached 13,621,815 worlds (10,097,050 stream and 3,524,765 Zenoh) in 6.5 and 2.7 minutes (at most 6.8 GB RAM), and every property held.
+With two faults (re-run on 15 December 2026 on the December 2026 optimized SDKs at commit `9ae9aa6`, repeating the 18 November 2026 run at `e6ed8a8`), it reached **13,621,815 worlds** and **36,363,645 transitions** (`6,788,542` stream new-ID, `2,892,652` Zenoh new-ID, `3,308,508` stream single-ID, and `632,113` Zenoh single-ID) in 14.7 minutes, and S1 to S7, L1, and progress all held.
 `--self-test` injects seventeen known defects (at least one per property) and catches all seventeen. Defects include session-ID holders (rev 2), takeover in `open` (rev 3), verdict without history (rev 4), restore keeping history, and wrong decline reasons. Because a holder step with a wrong tick is unreachable here, SDK tests verify `ncp.lockstep.tick` facts directly.
 Two defects (ignoring or failing to advance term) break only L1: terms keep the holder stable, while verdicts do not rely on terms.
 
 ### Limits
 
-- The runs are bounded: one stepping client with two steps, at most three sessions, and one fault in the gate. Runs outside the gate checked revision 4 of the profile with two faults on 15 November 2026, and revision 5 on 18 November 2026.
+- The runs are bounded: one stepping client with two steps, at most three sessions, and one fault in the gate. Runs outside the gate checked revision 4 with two faults on 15 November 2026, revision 5 on 18 November 2026, and revision 5 on the December 2026 optimized SDKs (`9ae9aa6`) on 15 December 2026.
 - Each owner step is atomic in the search, so the wait of a take for a running step is outside it. The SDK tests check that wait in both languages.
 - The check does not cover an application that fails in a step (profile, rule 5.5), `result_too_large`, a stopping owner, bad frames, readers (rule 3.5), or more than one stepping client: the other client is atomic and steps once.
 - The program drives the session client of the SDK and its own stepping program, and shares only `judge` with `LockstepClient`. The checks of `LockstepClient` and `take` on the responses (profile, rules 3.4, 6.1, 6.2, and 6.3) have SDK tests in both languages instead.

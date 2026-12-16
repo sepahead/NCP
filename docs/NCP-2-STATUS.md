@@ -16,17 +16,18 @@ NCP 2 is a release candidate. It is not tagged, not published, and not certified
 - The December 2026 hardening and optimization (`3d9e213` and `c07127c`) recovered the full revision-3 Python slowdown without changing wire rules or mutable state. In the [third speed bisection](../benchmarks/comparison/speed-by-revision/README.md#third-run), Python dropped to **35.6 µs** (162 calls per exchange, **0.913x** of pre-rev-1 protocol 2) and Rust dropped to **9.5 µs**. In [comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6), a small call (0 spikes per call) took **9.7 µs** in Rust and **34.5 µs** in Python.
 - Both SDKs ship composable channel abstractions (`MemoryChannel`, `TappedChannel`, `Box<dyn Channel>`, `serve_channel`) and full `Rounds` profile parity (`rust/src/rounds.rs` and `python/ncp/rounds.py`).
 - Formal verification grew from 22 to **48 de-obfuscated, kernel-checked Lean 4 claims**. They cover core exchange, nameless notices, retries, offline transcript verification, unbounded Lockstep (with explicit `SafeRestarts` and counterexamples `LockstepTermReuse` and `unsafe_reuse_false_notRun`), and unbounded N-member Rounds. All **51/51** mutants fail their target proofs, and the proofs use only `{propext, Classical.choice, Quot.sound}`.
-- All refreshed empirical campaigns ran cleanly (`worktree_clean = true` on `c07127c`): comparison protocol 6 (420 runs), equivalent-semantics baseline (192 runs), Zenoh binding benchmark (120 runs), fault protocols 10 and 11 (5,520 trials), NEST exact-content protocol 5 (216 trials), and speed bisection run 3 (400 runs). Nearly all measurements still come from one computer and one author.
+- All single-host empirical and fault campaigns ran cleanly (`worktree_clean = true` on `c07127c` and `93fa84a`): comparison protocol 6 (420 runs), equivalent-semantics baseline (192 runs), Zenoh binding benchmark (120 runs), speed bisection run 3 (400 runs), fault protocols 10, 11, and 12 (9,690 trials across pipes, Unix sockets, TCP, and Zenoh plus 9 bounded soaks totaling 6.6M calls), NEST exact-content protocol 5 (216 trials), multi-agent protocol 2 (390 runs including Rust `Rounds`), and NEST step-timing protocol 6 (774 runs against NEST 3.10.0 and MUSIC), plus the 2-fault Lockstep model check (13.6M worlds on `9ae9aa6`). All measurements still come from one computer and one author.
 
 ## What the evidence shows
 
-| Evidence | Result on commit `c07127c` / 15 December 2026 | Where |
+| Evidence | Result on December 2026 SDKs (`c07127c`, `9ae9aa6`, `93fa84a`) | Where |
 | --- | --- | --- |
 | Proofs | 48 de-obfuscated claims in Lean 4 (`{propext, Classical.choice, Quot.sound}` only, `leanchecker --fresh Audit` clean), covering core owner/client, nameless notices, retries, offline transcript scan, unbounded Lockstep, and unbounded N-member Rounds; 51/51 mutants killed; explicit `SafeRestarts` precondition and counterexamples (`LockstepTermReuse`, `unsafe_reuse_false_notRun`). | [`formal/`](../formal/README.md), [branch audit](../formal/AUDIT.md) |
-| Exhaustive model checks | Python core (5,150,954 states, 13/13 mutants), Python lockstep (565,424 worlds in gate / 13.6M outside, 17/17 mutants), Python rounds (1,862 worlds, 12/12 mutants), compiled Rust core+profiles (`rust_model_check.rs`: 36,352 worlds at `faults <= 3`, 3/3 mutants). | [`model/`](../model/README.md) |
+| Exhaustive model checks | Python core (5,150,954 states, 13/13 mutants), Python lockstep (565,424 worlds in gate, 13,621,815 worlds / 36,363,645 transitions with 2 faults on `9ae9aa6`, 17/17 mutants), Python rounds (1,862 worlds, 12/12 mutants), compiled Rust core+profiles (`rust_model_check.rs`: 36,352 worlds at `faults <= 3`, 3/3 mutants). | [`model/`](../model/README.md) |
 | Cross-SDK oracle & fuzzing | 20,000 random Lean-to-SDK owner traces (159,841 requests, 10/10 defects caught), 24 client/transcript oracle checks across Python & Rust (`test_oracle.py`), and 200,000+ differential fuzz frames per gate. | [`formal/ORACLE.md`](../formal/ORACLE.md) |
-| Fault campaigns | 4,560 trials over Unix sockets and TCP (protocol 10) and 960 trials over Zenoh (protocol 11): 0 wrong results, 0 steps run twice, 0 false verdicts (E1–E8 and Z1–Z2 hold; 840/840 Zenoh network-only recoveries). | [Fault campaign](../benchmarks/fault-campaign/README.md#results-of-protocols-10-and-11) |
-| Exact content with NEST | 216 trials of eight networks of seven NEST neuron models (content protocol 5): 66,165,804 spikes (5,071,542 off-grid) and 172,713,600 float64 Vm samples exact bit for bit across Python and Rust hosts. | [NEST campaign](../benchmarks/nest-campaign/README.md#results-of-content-protocol-5) |
+| Fault & soak campaigns | **9,690 fault trials** across Unix sockets and TCP (protocol 10: 4,560), Zenoh (protocol 11: 960), and pipes (protocol 12: 4,170) plus **9 bounded soaks (6.6M calls, +0.00% Rust/Py-Py RSS growth)**: 0 wrong results, 0 steps run twice, 0 false verdicts (E1–E9 and Z1–Z2 hold; 840/840 Zenoh network-only recoveries). | [Fault campaign](../benchmarks/fault-campaign/README.md#protocol-12-pipes-and-bounded-soaks-on-the-december-2026-sdks) |
+| Exact content & step timing with NEST + MUSIC | Exact content protocol 5 (216 trials across 8 networks of 7 NEST models: 66,165,804 spikes, 5,071,542 off-grid, 172,713,600 float64 Vm samples bit-exact) + step-timing protocol 6 (`93fa84a`: 774/774 runs, 0 disturbed, 23.3–34.0 µs Rust / 46.9–66.5 µs Python per 1 ms step, 39.1–130.7 µs full spikes, G1/G2/G4–G7 hold). | [NEST campaign](../benchmarks/nest-campaign/README.md#in-short-protocol-6-and-content-protocol-5-december-2026-sdks) |
+| Multi-agent, Rust `Rounds`, & MPI | Multi-agent protocol 2 (`93fa84a`: 390/390 runs, 0 disturbed, 0 failed): Rust `Rounds` 749.5 µs at 64 agents / 4.03 ms at 256 agents (2.09–4.00x faster than Python `Rounds`, bit-exact SHA-256 `final_state` parity, R6 holds), Rust `split` 644.5 µs at 256 owners, MPI <= 3.4 µs up to 21 KiB. | [Multi-agent](../benchmarks/multi-agent/README.md#results-of-protocol-2-december-2026-sdks) |
 | Speed & baselines | Comparison protocol 6 (9.7 µs Rust, 34.5 µs Python), equivalent-semantics layered baseline (192 runs), Zenoh binding benchmark (120 runs: 65.1 µs Rust Zenoh, +12.5 µs over raw+SHA-256), and 10-commit speed bisection run 3. | [Comparison](../benchmarks/comparison/README.md#results-of-protocol-6), [Equivalent baseline](../benchmarks/equivalent-baseline/README.md), [Zenoh benchmark](../benchmarks/zenoh-benchmark/README.md) |
 | Tests & advisories | `check_ncp2.sh`, `check_ncp2_zenoh.sh`, and `check_ncp2_advisories.sh` run on Linux and macOS in hosted CI on each push. | [`check_ncp2.sh`](../scripts/check_ncp2.sh) |
 
@@ -47,7 +48,6 @@ Limits of this evidence:
 2. **Co-author review & final launch packaging.** Package versions stay at `2.0.0rc7` / `2.0.0-rc.7`
    until the owner finalizes co-authors and decides to freeze and cut `2.0.0` archives.
 3. **Evidence that remains NOT RUN for the current candidate:**
-   - re-running NEST step-timing and multi-agent timings on the current SDKs (pre-rev-3 timings remain the only timing runs for those two campaigns),
    - multi-host Linux network qualification across separate machines,
    - an implementation by another author,
    - an external review and independent security audit,
@@ -87,7 +87,7 @@ certified emergency stop ([known limitations](../KNOWN_LIMITATIONS.md)).
 ## Path to the tag
 
 1. Decide the freeze scope (owner action).
-2. Finalize co-authors and confirm whether to re-run NEST step-timing and multi-agent timings on the final revision.
+2. Finalize co-authors and confirm whether any SDK or formal proof changes remain before freezing.
 3. If the SDKs change again, re-run the fault campaigns, NEST exact-content check, comparison benchmark, and speed bisection.
 4. Confirm both NCP 2 gates pass in hosted CI on the commit that the tag names.
 5. Bump versions to `2.0.0`, rebuild deterministic archives, tag, and publish ([owner steps](release/NCP-2.0.0.md#owner-steps)).

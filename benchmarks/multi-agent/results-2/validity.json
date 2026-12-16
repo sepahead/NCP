@@ -1,0 +1,213 @@
+{
+ "python_sdk_tests": {
+  "returncode": 0,
+  "tail": [
+   "Ran 139 tests in 2.809s",
+   "",
+   "OK (skipped=4)"
+  ]
+ },
+ "python_rounds_tests": {
+  "returncode": 0,
+  "tail": [
+   "Ran 16 tests in 1.344s",
+   "",
+   "OK"
+  ]
+ },
+ "rust_sdk_tests": {
+  "returncode": 0,
+  "tail": [
+   "running 0 tests",
+   "",
+   "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+  ]
+ },
+ "mpi_python_imports": {
+  "returncode": 0,
+  "tail": [
+   "4.1.2 1.26.4"
+  ]
+ },
+ "smoke_F-rust-all-n4-w0": {
+  "returncode": 0,
+  "result": {
+   "host": "rust",
+   "mode": "all",
+   "n": 4,
+   "part": "F",
+   "round": {
+    "max_us": 72.208,
+    "mean_us": 44.7563,
+    "median_us": 42.416000000000004,
+    "n": 20,
+    "p05_us": 38.125,
+    "p95_us": 54.25,
+    "p99_us": 72.208
+   },
+   "rounds": 20,
+   "wait_us": 0,
+   "warmup": 2
+  },
+  "tail": []
+ },
+ "smoke_F-python-all-n4-w0": {
+  "returncode": 0,
+  "result": {
+   "part": "F",
+   "host": "python",
+   "mode": "all",
+   "n": 4,
+   "wait_us": 0,
+   "rounds": 20,
+   "warmup": 2,
+   "round": {
+    "n": 20,
+    "median_us": 51.625,
+    "p05_us": 48.833,
+    "p95_us": 53.542,
+    "p99_us": 54.833,
+    "mean_us": 51.2561,
+    "max_us": 54.833
+   }
+  },
+  "tail": []
+ },
+ "smoke_R-rounds-n4": {
+  "returncode": 0,
+  "result": {
+   "last_state_agent_0": "4e7af915fd19caa70c3d06ae425157f12eb16fa94b1c53e09d965e3edb985ca3",
+   "mode": "rounds",
+   "n": 4,
+   "part": "R",
+   "records_checked": 88,
+   "round": {
+    "max_us": 198.75,
+    "mean_us": 171.1646,
+    "median_us": 168.416,
+    "n": 20,
+    "p05_us": 151.541,
+    "p95_us": 194.583,
+    "p99_us": 198.75
+   },
+   "rounds": 20,
+   "states_agree": true,
+   "warmup": 2,
+   "owner": {
+    "mode": "rounds",
+    "n": 4,
+    "final_state": "4e7af915fd19caa70c3d06ae425157f12eb16fa94b1c53e09d965e3edb985ca3",
+    "rounds_closed": 22,
+    "excluded": [],
+    "rounds_out_of_member_order": 22,
+    "rounds_recorded": 22
+   }
+  },
+  "tail": []
+ },
+ "smoke_R-rust-rounds-n4": {
+  "returncode": 0,
+  "result": {
+   "last_state_agent_0": "4e7af915fd19caa70c3d06ae425157f12eb16fa94b1c53e09d965e3edb985ca3",
+   "mode": "rust-rounds",
+   "n": 4,
+   "part": "R",
+   "records_checked": 88,
+   "round": {
+    "max_us": 96.541,
+    "mean_us": 69.7854,
+    "median_us": 68.167,
+    "n": 20,
+    "p05_us": 57.25,
+    "p95_us": 89.66600000000001,
+    "p99_us": 96.541
+   },
+   "rounds": 20,
+   "states_agree": true,
+   "warmup": 2,
+   "owner": {
+    "excluded": [],
+    "final_state": "4e7af915fd19caa70c3d06ae425157f12eb16fa94b1c53e09d965e3edb985ca3",
+    "mode": "rust-rounds",
+    "n": 4,
+    "rounds_closed": 22
+   }
+  },
+  "tail": []
+ },
+ "smoke_R-arrival-n4": {
+  "returncode": 0,
+  "result": {
+   "last_state_agent_0": "94207a4aa6443558e21d6455213c84f41cfac58e92e8a411803d0161f3599839",
+   "mode": "arrival",
+   "n": 4,
+   "part": "R",
+   "records_checked": 0,
+   "round": {
+    "max_us": 157.08399999999997,
+    "mean_us": 105.5146,
+    "median_us": 97.541,
+    "n": 20,
+    "p05_us": 87.458,
+    "p95_us": 140.625,
+    "p99_us": 157.08399999999997
+   },
+   "rounds": 20,
+   "states_agree": false,
+   "warmup": 2,
+   "owner": {
+    "mode": "arrival",
+    "n": 4,
+    "final_state": "25a41fef35a5ac589e2b1f114fb5ee9c54d732e6b9a058db605e3f49149b998f"
+   }
+  },
+  "tail": []
+ },
+ "smoke_M-ranks2-spikes1788": {
+  "returncode": 0,
+  "result": {
+   "call": {
+    "max_us": 373.375,
+    "mean_us": 64.77404,
+    "median_us": 56.333,
+    "n": 50,
+    "p05_us": 54.541,
+    "p95_us": 80.5,
+    "p99_us": 373.375
+   },
+   "calls": 50,
+   "part": "M",
+   "spikes": 1788,
+   "spikes_checked": 98340,
+   "warmup": 5
+  },
+  "tail": []
+ },
+ "environment": {
+  "computer": "Mac16,5",
+  "chip": "Apple M4 Max",
+  "cores": "16",
+  "performance_cores": "12",
+  "memory_bytes": "137438953472",
+  "os": "26.5.1",
+  "kernel": "25.5.0",
+  "somaxconn": "128",
+  "open_file_limit": [
+   65536,
+   9223372036854775807
+  ],
+  "power": "Now drawing from 'AC Power'",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+  "python": "3.15.0",
+  "mpi_python": "3.11.15",
+  "mpi_packages": "mpi4py 4.1.2 numpy 1.26.4",
+  "mpirun": "mpirun (Open MPI) 5.0.10",
+  "ncp_commit": "93fa84a1b567617fb18f7ab12901030eadf3da4e",
+  "ncp_worktree_clean": true,
+  "cargo_lock_sha256": {
+   "sdk": "8ff79a3517c1b1aa33ff361b646c944a3d8e018dbf9a9152b41d1bbc84707c2e",
+   "harness": "0b3aed6e930af846fd5f19aea8913f2aa834161110bb48479dab44751edf724a"
+  }
+ }
+}

@@ -260,17 +260,26 @@ def fanout(configs: dict, theme: dict, path: Path) -> None:
 
 def rounds(configs: dict, hypotheses: dict, theme: dict, path: Path) -> None:
     style(theme)
+    has_rust = any(f"R-rust-rounds-n{n}" in configs for n in SESSIONS)
     figure, axis, geometry = framed(
-        "N agents share one Python owner; in each round, every agent sends one request. Each point is the "
+        "N agents share one owner; in each round, every agent sends one request. Each point is the "
         "median of three block medians, and its bar spans them; both axes are logarithmic.",
-        3.4, 2,
+        3.8 if has_rust else 3.4,
+        3 if has_rust else 2,
     )
-    same = "the same final state in every run" if hypotheses["R2"]["holds"] else "final states as analysed"
-    differ = "final states that differ between runs" if hypotheses["R3"]["holds"] else "final states as analysed"
+    same = "the same final state in every run" if hypotheses["R2"]["holds"] else "final states as analyzed"
+    differ = "final states that differ between runs" if hypotheses["R3"]["holds"] else "final states as analyzed"
     arms = [
-        ("rounds", f"Rounds (fixed order): {same}", "blue", "o", True, "-"),
-        ("arrival", f"Order of arrival: {differ}", "orange", "s", False, "--"),
+        ("rounds", f"Python Rounds (fixed order): {same}", "blue", "o", True, "-"),
     ]
+    if has_rust:
+        rs_same = (
+            "identical final state to Python, 2.1-4.0x faster"
+            if hypotheses.get("R6", {}).get("holds")
+            else "fixed order"
+        )
+        arms.append(("rust-rounds", f"Rust Rounds (fixed order): {rs_same}", "teal", "^", True, "-"))
+    arms.append(("arrival", f"Python order of arrival: {differ}", "orange", "s", False, "--"))
     for mode, _, role, marker, filled, line in arms:
         series(axis, theme, [(n, configs.get(f"R-{mode}-n{n}")) for n in SESSIONS], role, marker, filled, line)
     log_axes(axis, theme, "agents (N)", "time of one round (µs)")
@@ -280,7 +289,7 @@ def rounds(configs: dict, hypotheses: dict, theme: dict, path: Path) -> None:
             [],
             linestyle=line,
             color=theme[role],
-            linewidth=2.2 if role == "blue" else 1.8,
+            linewidth=2.2 if role in ("blue", "teal") else 1.8,
             label=label,
             **{k: v for k, v in marker_style(theme, role, marker, filled).items() if k != "color"},
         )
@@ -358,11 +367,19 @@ def main() -> None:
     configs, hypotheses = analysis["configurations"], analysis["hypotheses"]
     schedule = json.loads((results / "schedule.json").read_text())
     global SOURCE, KICKER
-    KICKER = f"NCP 2.0 · Multi-Agent Benchmark · Pre-Rev-3 ({schedule['commit'][:7]})"
-    SOURCE = (
-        f"Multi-agent benchmark, {schedule['created_utc'][:10]}, one laptop (Apple M4 Max). NCP 2 SDKs of commit "
-        f"{schedule['commit'][:7]}, before revision 3. Values: {results.name}/summary.md."
-    )
+    is_p2 = schedule.get("protocol") == "PROTOCOL-2.md"
+    if is_p2:
+        KICKER = f"NCP 2.0 · Multi-Agent Benchmark · Protocol 2 (Dec 2026 SDKs, {schedule['commit'][:7]})"
+        SOURCE = (
+            f"Multi-agent benchmark, protocol 2, {schedule['created_utc'][:10]}, one laptop (Apple M4 Max). "
+            f"December 2026 hardened and optimized rev-7 SDKs (commit {schedule['commit'][:7]}). Values: {results.name}/summary.md."
+        )
+    else:
+        KICKER = f"NCP 2.0 · Multi-Agent Benchmark · Pre-Rev-3 ({schedule['commit'][:7]})"
+        SOURCE = (
+            f"Multi-agent benchmark, {schedule['created_utc'][:10]}, one laptop (Apple M4 Max). NCP 2 SDKs of commit "
+            f"{schedule['commit'][:7]}, before revision 3. Values: {results.name}/summary.md."
+        )
     out = results / "figures"
     out.mkdir(exist_ok=True)
     for name, theme in THEMES.items():

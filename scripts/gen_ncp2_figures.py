@@ -197,7 +197,7 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
         "NCP 2.0 Release Candidate (Rev 7) · System Design & Evidence",
         "Domain-Agnostic Modular Stack and 5-Tier Verification Ladder",
         "Pure state machines separated from transport bindings and opt-in profiles; verified from unbounded Lean 4 proofs down to real NEST simulations.",
-        "Commit c07127c · Lean axioms: {propext, Classical.choice, Quot.sound} only · Explicit SafeRestarts + counterexamples (formal/AUDIT.md) · Single-host benchmarks.",
+        "Dec 2026 SDKs (c07127c / 93fa84a) · Lean axioms: {propext, Classical.choice, Quot.sound} only · Explicit SafeRestarts + counterexamples (formal/AUDIT.md) · Single-host benchmarks.",
     )
 
     # Left panel: Modular Architecture (coordinates 0..100 x 0..100)
@@ -317,7 +317,8 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
     )
 
     nest_tot = data["nest"]["totals"]
-    fault_total = data["fault10"]["rows"] + data["fault11"]["rows"]
+    fault_total = data["fault10"]["rows"] + data["fault11"]["rows"] + (data["fault12"]["rows"] - len(data["fault12"]["soaks"]))
+    soak_calls = sum(s["calls"] for s in data["fault12"]["soaks"])
 
     tiers = [
         (
@@ -333,7 +334,7 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
             theme["purple"],
             theme["purple_soft"],
             "TIER 2 · EXHAUSTIVE STATE-SPACE MODEL CHECKS",
-            "5.15M Py core · 565k Py lockstep · 1,862 Py rounds · 36.4k Rust",
+            "5.15M Py core · 13.6M Py lockstep (f<=2) · 1,862 rounds · 36.4k Rust",
             "Real SDK code driven through faults; 45/45 mutants killed (42 Python + 3 Rust).",
         ),
         (
@@ -348,16 +349,16 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
             23.5,
             theme["orange"],
             theme["orange_soft"],
-            "TIER 4 · REAL-PROCESS FAULT CAMPAIGNS (PROTOCOLS 10 & 11)",
-            f"{fault_total:,} trials (4,560 Unix/TCP + 960 Zenoh) · 0 violations",
-            "Flips, cuts, dups, stalls, kills, restarts, 2-faults. E1-E8 & Z1-Z2 hold; 0 false YES/NO.",
+            "TIER 4 · REAL-PROCESS FAULT & SOAK CAMPAIGNS (PROTOCOLS 10-12)",
+            f"{fault_total:,} fault trials (Pipes, Unix, TCP, Zenoh) + {soak_calls/1e6:.1f}M soak calls",
+            "0 wrong results, 0 steps run twice, 0 false verdicts; E1-E9 & Z1-Z2 all hold.",
         ),
         (
             5.0,
             theme["green"],
             theme["green_soft"],
-            "TIER 5 · COUPLED BIOLOGICAL SIMULATION (NEST PROTOCOL 5)",
-            f"216/216 exact trials · {nest_tot['spikes_compared']/1e6:.2f}M spikes · {nest_tot['vm_compared']/1e6:.2f}M Vm",
+            "TIER 5 · COUPLED BIOLOGICAL SIMULATION (NEST PROTOCOLS 5 & 6)",
+            f"774/774 timing + 216/216 exact · {nest_tot['spikes_compared']/1e6:.2f}M spikes · {nest_tot['vm_compared']/1e6:.2f}M Vm",
             f"8 networks, 7 models, 1-8 threads, Py & Rs hosts; {nest_tot['off_grid_spikes']/1e6:.2f}M off-grid bit-exact.",
         ),
     ]
@@ -745,34 +746,46 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Figure 4: Fault-Injection Reliability (5,520 Trials) & Mutant Kill Matrix
+# Figure 4: Fault-Injection Reliability (9,690 Trials + 6.6M Soak) & Mutant Matrix
 # ─────────────────────────────────────────────────────────────────────────────
 def fig_reliability(theme: dict[str, str], data: dict) -> plt.Figure:
+    f10 = data["fault10"]["by_scenario"]
+    f11 = data["fault11"]["by_scenario"]
+    f12 = data["fault12"]["by_scenario"]
+    soaks12 = data["fault12"]["soaks"]
+    p10_n = data["fault10"]["rows"]
+    p11_n = data["fault11"]["rows"]
+    p12_n = data["fault12"]["rows"] - len(soaks12)
+    grand_n = p10_n + p11_n + p12_n
+    soak_m = sum(s["calls"] for s in soaks12) / 1e6
+
     fig = plt.figure(figsize=(15.0, 6.2))
     add_header_footer(
         fig,
         theme,
-        "Fault-Injection Reliability & Verification Strength · Commit c07127c",
-        "5,520 Real-Process Fault Trials (0 Violations) and 106/106 Adversarial Mutants Killed",
-        "Every injected wire, process, and Zenoh network fault ended cleanly or failed closed with truthful verdicts (E1-E8 & Z1-Z2 all hold).",
-        "Sources: benchmarks/fault-campaign/results-10 (4,560 Unix/TCP trials), results-11 (960 Zenoh trials), formal/README.md, model/README.md, rust_model_check.rs.",
+        "Fault-Injection Reliability & Verification Strength · Dec 2026 SDKs (c07127c / 93fa84a)",
+        f"{grand_n:,} Real-Process Fault Trials + {soak_m:.1f}M Soak Calls (0 Violations) & 106/106 Mutants Killed",
+        "Every wire, process, pipe, socket, TCP, and Zenoh network fault ended cleanly or failed closed with truthful verdicts (E1-E9 & Z1-Z2 all hold).",
+        "Sources: benchmarks/fault-campaign/results-10 (4,560 Unix/TCP), results-11 (960 Zenoh), results-12 (4,170 pipes + 9 soaks), formal/, model/.",
     )
 
     gs = fig.add_gridspec(1, 2, left=0.145, right=0.980, top=0.825, bottom=0.140, wspace=0.33, width_ratios=[1.48, 1.0])
     ax_l = fig.add_subplot(gs[0, 0])
     ax_r = fig.add_subplot(gs[0, 1])
 
-    # Aggregate Protocol 10 & Protocol 11 scenarios directly from JSON
-    f10 = data["fault10"]["by_scenario"]
-    f11 = data["fault11"]["by_scenario"]
-
-    agg10: dict[str, dict[str, int]] = collections.defaultdict(lambda: {"trials": 0, "completed": 0, "detected": 0, "wrong": 0})
+    agg_stream: dict[str, dict[str, int]] = collections.defaultdict(lambda: {"trials": 0, "completed": 0, "detected": 0, "wrong": 0})
     for key, v in f10.items():
         scen = key.split(" | ")[0]
-        agg10[scen]["trials"] += v["trials"]
-        agg10[scen]["completed"] += v.get("completed", v.get("owner_served_again", 0))
-        agg10[scen]["detected"] += v.get("detected", 0)
-        agg10[scen]["wrong"] += v.get("wrong_accepted", 0)
+        agg_stream[scen]["trials"] += v["trials"]
+        agg_stream[scen]["completed"] += v.get("completed", v.get("owner_served_again", 0))
+        agg_stream[scen]["detected"] += v.get("detected", 0)
+        agg_stream[scen]["wrong"] += v.get("wrong_accepted", 0)
+    for key, v in f12.items():
+        scen = key.split(" ")[0]
+        agg_stream[scen]["trials"] += v["trials"]
+        agg_stream[scen]["completed"] += v.get("completed", v.get("owner_exited", 0))
+        agg_stream[scen]["detected"] += v.get("detected", 0)
+        agg_stream[scen]["wrong"] += v.get("wrong_accepted", 0)
 
     agg11: dict[str, dict[str, int]] = collections.defaultdict(lambda: {"trials": 0, "completed": 0, "ended": 0})
     for key, v in f11.items():
@@ -781,16 +794,14 @@ def fig_reliability(theme: dict[str, str], data: dict) -> plt.Figure:
         agg11[scen]["completed"] += v["completed"]
         agg11[scen]["ended"] += v["ended_early"]
 
-    # Build clean combined scenario rows
     rows = [
-        # Protocol 10 (Unix + TCP)
-        ("Bit flips (c2o + o2c)", agg10["flip-c2o"]["completed"] + agg10["flip-o2c"]["completed"], agg10["flip-c2o"]["detected"] + agg10["flip-o2c"]["detected"]),
-        ("Truncations (c2o + o2c)", agg10["truncate-c2o"]["completed"] + agg10["truncate-o2c"]["completed"], agg10["truncate-c2o"]["detected"] + agg10["truncate-o2c"]["detected"]),
-        ("Duplicate frames (c2o + o2c)", agg10["duplicate-c2o"]["completed"] + agg10["duplicate-o2c"]["completed"], agg10["duplicate-c2o"]["detected"] + agg10["duplicate-o2c"]["detected"]),
-        ("Kill owner / Kill client", agg10["kill-owner"]["completed"] + agg10["kill-client"]["completed"], agg10["kill-owner"]["detected"] + agg10["kill-client"]["detected"]),
-        ("Oversize request / response", agg10["oversize-request"]["completed"] + agg10["oversize-response"]["completed"], agg10["oversize-request"]["detected"] + agg10["oversize-response"]["detected"]),
-        ("Backend exception", agg10["backend-raise"]["completed"], agg10["backend-raise"]["detected"]),
-        ("Owner stall (timeout)", agg10["stall"]["completed"], agg10["stall"]["detected"]),
+        ("Bit flips (c2o + o2c)", agg_stream["flip-c2o"]["completed"] + agg_stream["flip-o2c"]["completed"], agg_stream["flip-c2o"]["detected"] + agg_stream["flip-o2c"]["detected"]),
+        ("Truncations (c2o + o2c)", agg_stream["truncate-c2o"]["completed"] + agg_stream["truncate-o2c"]["completed"], agg_stream["truncate-c2o"]["detected"] + agg_stream["truncate-o2c"]["detected"]),
+        ("Duplicate frames (c2o + o2c)", agg_stream["duplicate-c2o"]["completed"] + agg_stream["duplicate-o2c"]["completed"], agg_stream["duplicate-c2o"]["detected"] + agg_stream["duplicate-o2c"]["detected"]),
+        ("Kill owner / Kill client", agg_stream["kill-owner"]["completed"] + agg_stream["kill-client"]["completed"], agg_stream["kill-owner"]["detected"] + agg_stream["kill-client"]["detected"]),
+        ("Oversize request / response", agg_stream["oversize-request"]["completed"] + agg_stream["oversize-response"]["completed"], agg_stream["oversize-request"]["detected"] + agg_stream["oversize-response"]["detected"]),
+        ("Backend exception", agg_stream["backend-raise"]["completed"], agg_stream["backend-raise"]["detected"]),
+        ("Owner stall (timeout)", agg_stream["stall"]["completed"], agg_stream["stall"]["detected"]),
         # Protocol 11 (Zenoh)
         ("Zenoh: drop query / reply", agg11["drop-query"]["completed"] + agg11["drop-reply"]["completed"], agg11["drop-query"]["ended"] + agg11["drop-reply"]["ended"]),
         ("Zenoh: dup / delay / replay", agg11["duplicate-query"]["completed"] + agg11["delay-reply"]["completed"] + agg11["replay-open"]["completed"] + agg11["replay-request"]["completed"],
@@ -809,16 +820,16 @@ def fig_reliability(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_l.barh(yl, det, left=comp, height=0.62, color=theme["blue"], alpha=0.88, label="Fail-closed / honest UNKNOWN", zorder=3)
 
     for yi, c, d, t in zip(yl, comp, det, tots):
-        ax_l.text(t + 26, yi, f"{t:,}  (0 wrong)", va="center", ha="left", fontsize=7.4, color=theme["ink2"])
+        ax_l.text(t + 55, yi, f"{t:,}  (0 wrong)", va="center", ha="left", fontsize=7.4, color=theme["ink2"])
 
     ax_l.axhline(3.5, color=theme["border"], linestyle="--", linewidth=1.0, zorder=2)
-    ax_l.text(1420, 4.05, "Protocol 10 · Unix & TCP (4,560)", fontsize=7.2, fontweight="bold", color=theme["muted"], ha="right")
-    ax_l.text(1420, 2.85, "Protocol 11 · Zenoh Binding (960)", fontsize=7.2, fontweight="bold", color=theme["teal"], ha="right")
+    ax_l.text(3280, 4.05, f"Protocols 10 & 12 · Pipes, Unix & TCP ({p10_n + p12_n:,})", fontsize=7.2, fontweight="bold", color=theme["muted"], ha="right")
+    ax_l.text(3280, 2.85, f"Protocol 11 · Zenoh Binding ({p11_n:,})", fontsize=7.2, fontweight="bold", color=theme["teal"], ha="right")
 
     ax_l.set_yticks(yl)
     ax_l.set_yticklabels([r[0] for r in rows], fontsize=7.9)
-    ax_l.set_xlim(0, 2440)
-    ax_l.set_xlabel("Number of real-process fault trials (total = 5,520)", fontsize=8.5)
+    ax_l.set_xlim(0, 5400)
+    ax_l.set_xlabel(f"Number of real-process fault trials (total = {grand_n:,}; + 9 bounded soaks = {soak_m:.1f}M calls)", fontsize=8.3)
     ax_l.set_title("A.  Fault Outcomes by Scenario (Zero Wrong Results or False Verdicts)", fontsize=9.3, fontweight="bold", loc="left", pad=9, color=theme["ink"])
     ax_l.legend(
         loc="lower right",
@@ -829,15 +840,14 @@ def fig_reliability(theme: dict[str, str], data: dict) -> plt.Figure:
         borderpad=0.45,
     )
 
-    # Callout badge inside Panel A
     ax_l.text(
         0.98,
         0.48,
-        "ALL 14 HYPOTHESES HOLD\nE1-E8 (Unix/TCP): 0 / 4,560\nE1-E4, Z1-Z2 (Zenoh): 0 / 960\nZenoh net-only recovery: 840 / 840",
+        f"ALL 23 HYPOTHESES HOLD\nP10 Unix/TCP: 0 / {p10_n:,} (E1-E8)\nP12 Pipes+Soak: 0 / {p12_n:,} + {soak_m:.1f}M (E1-E9)\nP11 Zenoh: 0 / {p11_n:,} (840/840 net recovery)",
         transform=ax_l.transAxes,
         ha="right",
         va="center",
-        fontsize=7.2,
+        fontsize=7.0,
         fontweight="bold",
         color=theme["green"],
         bbox=dict(boxstyle="round,pad=0.45", facecolor=theme["green_soft"], edgecolor=theme["green"], lw=1.0),
@@ -847,7 +857,7 @@ def fig_reliability(theme: dict[str, str], data: dict) -> plt.Figure:
     style_axes(ax_r, theme, grid_axis="x")
     suites = [
         ("Lean 4 Proof Mutants\n(48 claims, unbounded)", 51, 51, theme["blue"]),
-        ("Python Lockstep Model\n(565k states)", 17, 17, theme["purple"]),
+        ("Python Lockstep Model\n(565k gate / 13.6M f<=2)", 17, 17, theme["purple"]),
         ("Python Core Model\n(5.15M states)", 13, 13, theme["teal"]),
         ("Python Rounds Model\n(1,862 worlds)", 12, 12, theme["orange"]),
         ("Lean<->SDK Oracle\n(20k traces, 159.8k req)", 10, 10, theme["gold"]),
@@ -889,10 +899,10 @@ def fig_nest(theme: dict[str, str], data: dict) -> plt.Figure:
     add_header_footer(
         fig,
         theme,
-        "Biological Spiking Network Coupling · NEST 3.10.0 Exact-Content Protocol 5",
-        "Bit-Exact Spike & Membrane-Potential Fidelity Across 8 NEST Networks (216 Trials)",
-        "All 216 trials matched NEST's internal recorder bit-for-bit across Python & Rust hosts, 1-8 OpenMP threads, and delta_t = 1 ms & 5 ms.",
-        "Panel A: NEST Content Protocol 5 (commit c07127c, K1/K2/V1/V2/S1/K3 all hold). Panel B: Protocol 5 timing ranges (pre-rev-3 SDKs, 1 ms step, Brunel 1k-10k).",
+        "Biological Spiking Network Coupling · NEST 3.10.0 Content Protocol 5 & Timing Protocol 6",
+        "Bit-Exact Spike Fidelity (216 Trials) & Per-Step Coupling Overhead (774 Runs, Dec 2026 SDKs)",
+        "All 216 content trials matched NEST bit-for-bit across Python & Rust hosts; all 774 Protocol 6 timing runs completed with 0 disturbed attempts.",
+        "Panel A: NEST Content Protocol 5 (commit c07127c, K1/K2/V1/V2/S1/K3 hold). Panel B: Protocol 6 step timing (commit 93fa84a, 1 ms step, Brunel 1k-10k, G1/G2/G4-G7 hold).",
     )
 
     gs = fig.add_gridspec(1, 2, left=0.145, right=0.980, top=0.825, bottom=0.145, wspace=0.34, width_ratios=[1.35, 1.0])
@@ -940,23 +950,28 @@ def fig_nest(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_l.set_title("A.  Exact-Content Protocol 5 (66.17M Spikes, 172.71M Vm Samples)", fontsize=9.3, fontweight="bold", loc="left", pad=9, color=theme["ink"])
     ax_l.xaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{int(v/1000)}k" if v < 1e6 else f"{v/1e6:g}M"))
 
-    # ── Panel B: Per-Step Coupling Overhead Range (Protocol 5 pre-rev-3) ──
+    # ── Panel B: Per-Step Coupling Overhead Range (Protocol 6, Dec 2026 SDKs) ──
     style_axes(ax_r, theme, grid_axis="x")
-    # Values directly from benchmarks/nest-campaign/README.md (Protocol 5, Brunel 1k & 10k, 1/4/8 threads, 1 ms step)
+    sm = data["nest6"]["step_measures"]
+    d1_1ms = [v for v in sm.values() if v["part"] == "D1" and v["delta_ms"] == 1.0]
+
+    def arm_bounds(arm_key: str) -> tuple[int, int, int, int]:
+        meds = [v["overhead_median_us"][arm_key]["median"] for v in d1_1ms]
+        p99s = [v["overhead_p99_us"][arm_key]["median"] for v in d1_1ms]
+        return (round(min(meds)), round(max(meds)), round(min(p99s)), round(max(p99s)))
+
     couplings = [
-        ("Raw pipe round-trip\n(no protocol)", 8, 11, 13, 23, theme["muted"]),
-        ("NCP 2 · Rust host\n(step control)", 23, 32, 39, 78, theme["blue"]),
-        ("NCP 2 · Python host\n(step control)", 50, 61, 72, 109, theme["orange"]),
-        ("NCP 1.0.1 · Rust host\n(step control)", 228, 248, 279, 324, theme["slate"]),
-        ("NCP 1.0.1 · Python host\n(step control)", 492, 524, 574, 629, theme["red"]),
+        ("Raw pipe round-trip\n(no protocol)", *arm_bounds("chunked-pipe"), theme["muted"]),
+        ("NCP 2 · Rust host\n(step control)", *arm_bounds("ncp2-rs"), theme["blue"]),
+        ("NCP 2 · Python host\n(step control)", *arm_bounds("ncp2-py"), theme["orange"]),
+        ("NCP 1.0.1 · Rust host\n(step control)", *arm_bounds("ncp-rs-1.0.1"), theme["slate"]),
+        ("NCP 1.0.1 · Python host\n(step control)", *arm_bounds("ncp-py-1.0.1"), theme["red"]),
     ]
 
     yr = np.arange(len(couplings))[::-1]
     for yi, (label, m_lo, m_hi, p_lo, p_hi, col) in zip(yr, couplings):
-        # p99 range (lighter thinner bar)
         ax_r.plot([p_lo, p_hi], [yi - 0.16, yi - 0.16], color=col, lw=3.0, alpha=0.45, solid_capstyle="round", zorder=3)
         ax_r.scatter([p_lo, p_hi], [yi - 0.16, yi - 0.16], color=col, s=16, alpha=0.55, zorder=4)
-        # median range (solid thick bar)
         ax_r.plot([m_lo, m_hi], [yi + 0.14, yi + 0.14], color=col, lw=6.0, solid_capstyle="round", zorder=4)
         if m_lo >= 200:
             ax_r.text(m_lo * 0.86, yi, f"med {m_lo}-{m_hi}  |  p99 {p_lo}-{p_hi} µs", va="center", ha="right", fontsize=7.2, color=theme["ink2"])
@@ -968,7 +983,7 @@ def fig_nest(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_r.set_yticks(yr)
     ax_r.set_yticklabels([c[0] for c in couplings], fontsize=7.9)
     ax_r.set_xlabel("Time added per 1 ms NEST step (µs, log scale)", fontsize=8.4)
-    ax_r.set_title("B.  Step Coupling Overhead (Protocol 5, Pre-Rev-3)", fontsize=9.3, fontweight="bold", loc="left", pad=9, color=theme["ink"])
+    ax_r.set_title("B.  Step Coupling Overhead (Protocol 6, Dec 2026 SDKs)", fontsize=9.3, fontweight="bold", loc="left", pad=9, color=theme["ink"])
     ax_r.xaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{int(v)}" if v >= 1 else f"{v:g}"))
 
     # Clean mini legend in wide-open upper-right corner (or lower-left below NCP 2)
@@ -999,7 +1014,9 @@ def main() -> None:
         "zenoh": load_json("benchmarks/zenoh-benchmark/results/analysis.json"),
         "fault10": load_json("benchmarks/fault-campaign/results-10/analysis.json"),
         "fault11": load_json("benchmarks/fault-campaign/results-11/analysis.json"),
+        "fault12": load_json("benchmarks/fault-campaign/results-12/analysis.json"),
         "nest": load_json("benchmarks/nest-campaign/results-content-5/analysis.json"),
+        "nest6": load_json("benchmarks/nest-campaign/results-6/analysis.json"),
     }
 
     generators = [

@@ -21,10 +21,11 @@ of [`spec/NCP-2.md`](spec/NCP-2.md)), has these limits:
 - **Bounded model checks.** The exhaustive check of the Python SDK client and owner covers four
   calls and up to two faults (5,150,954 states, [`model/`](model/README.md)). Client verdicts
   across an owner restart are checked there, not proved in Lean. The lockstep model check covers
-  one stepping client with two steps, three sessions, and one fault in the gate (565,424 worlds;
-  two faults in an advisory run: 13,621,815 worlds). The rounds model check covers bounded
-  multi-agent rounds in Python (1,862 worlds, 12/12 mutants). The compiled Rust model check covers
-  the core, lockstep, and rounds implementations (36,352 worlds at `faults <= 3`, 3/3 mutants).
+  one stepping client with two steps, three sessions, and one fault in the gate (565,424 worlds,
+  and two faults on the December 2026 SDKs at commit `9ae9aa6`: 13,621,815 worlds and 36,363,645
+  transitions). The rounds model check covers bounded multi-agent rounds in Python (1,862 worlds,
+  12/12 mutants). The compiled Rust model check covers the core, lockstep, and rounds
+  implementations (36,352 worlds at `faults <= 3`, 3/3 mutants).
 - **One author.** The same author wrote the specification, both SDKs, the vectors, the Lean models,
   and the model checks. The two SDKs are two implementations by one author. No independent
   implementation exists.
@@ -37,14 +38,14 @@ of [`spec/NCP-2.md`](spec/NCP-2.md)), has these limits:
   integrity check, plain HTTP/1.1 is still faster than NCP 2 at 1,788 spikes per call (21 KiB),
   and over zero-copy shared memory `iceoryx2` is faster than NCP 2 over byte links up to 1,788
   spikes per call.
-- **Single-host evidence and pre-rev-3 timing gaps.** Comparison protocol 6 (420 runs),
-  equivalent-semantics baseline (192 runs), Zenoh benchmark (120 runs), fault protocols 10 and 11
-  (5,520 trials over Unix domain sockets, TCP, and Zenoh), NEST exact-content protocol 5 (216
-  trials), and speed bisection run 3 all ran on the December 2026 SDKs (`c07127c`) on one macOS
-  laptop over local links and loopback TCP. The NEST step-timing benchmark, the multi-agent
-  benchmark, and the pipe fault/soak campaign still ran only on pre-revision-3 SDKs. None of the
-  benchmarks or fault campaigns ran on Linux or across separate hosts. Only the test gates run on
-  Linux in hosted CI.
+- **Single-host evidence only.** All single-host benchmark and fault campaigns now ran on the
+  December 2026 SDKs (`c07127c` and `93fa84a`) on one macOS laptop over local links and loopback
+  TCP: comparison protocol 6 (420 runs), equivalent-semantics baseline (192 runs), Zenoh benchmark
+  (120 runs), speed bisection run 3 (400 runs), fault protocols 10, 11, and 12 (9,690 trials over
+  pipes, Unix sockets, TCP, and Zenoh plus 9 bounded soaks totaling 6.6M calls), NEST exact-content
+  protocol 5 (216 trials), NEST step-timing protocol 6 (774 runs against NEST 3.10.0 and MUSIC),
+  and multi-agent protocol 2 (390 runs including Rust `Rounds`). None of the benchmarks or fault
+  campaigns ran on Linux or across separate hosts. Only the test gates run on Linux in hosted CI.
 - **Surfaces.** No TypeScript or C++ SDK exists for NCP 2. The Rust SDK has no TLS for TCP (use
   Unix domain sockets, an external TLS proxy, or the optional Zenoh binding with mutual TLS). The
   supported platforms are Linux and macOS. Windows is not tested. The Rust SDK takes nonces and

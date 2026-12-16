@@ -118,15 +118,17 @@ table of `formal/README.md`: run `conformance/generate.py` and
 `formal/mutants.py --table`. The Lean proofs use only `propext`,
 `Classical.choice`, and `Quot.sound`.
 
-The NEST step-timing and multi-agent benchmarks ran with the SDKs before revision 3 (23 October to
-3 November 2026). The comparison benchmark ran with those SDKs (protocols 1 and 2), with
-revision 7 (protocols 3 and 4), after commit `9df6b71` (protocol 5), and after the December 2026
-hardening and optimization on commit `c07127c` (protocol 6, equivalent-semantics baseline, Zenoh
+The NEST step-timing and multi-agent benchmarks ran with pre-rev-3 SDKs (23 October to
+3 November 2026) and again on the December 2026 hardened and optimized SDKs at commit `93fa84a`
+(NEST protocol 6 and multi-agent protocol 2, adding Rust `Rounds`). The comparison benchmark ran
+with pre-rev-3 SDKs (protocols 1 and 2), with revision 7 (protocols 3 and 4), after commit
+`9df6b71` (protocol 5), and on commit `c07127c` (protocol 6, equivalent-semantics baseline, Zenoh
 benchmark, and third speed bisection). The fault campaign ran with pre-rev-3 SDKs (protocols 2 to 5),
-with revision 7 (protocols 6 and 7), after `9df6b71` (protocols 8 and 9), and on `c07127c`
-(protocols 10 and 11). NEST exact content ran through content protocol 5 on `c07127c`. Keep their
-records, and state the revision of the SDKs with each new measurement. Run
-`benchmarks/comparison/speed-by-revision/run_bisection.py` after each change of the SDKs.
+with revision 7 (protocols 6 and 7), after `9df6b71` (protocols 8 and 9), on `c07127c` (protocols 10
+and 11), and on `93fa84a` (protocol 12 over pipes plus 9 bounded soaks). NEST exact content ran
+through content protocol 5 on `c07127c`. Keep their records, and state the revision of the SDKs
+with each new measurement. Run `benchmarks/comparison/speed-by-revision/run_bisection.py` after
+each change of the SDKs.
 
 ## Task coordination
 

@@ -248,15 +248,23 @@ def draw(rows: list[dict], suffix: str, theme: dict, path: Path, title: str, des
 def main() -> None:
     results = Path(sys.argv[1])
     analysis = json.loads((results / "analysis.json").read_text())
-    if analysis["protocol"] != "PROTOCOL-5.md":
-        sys.exit(f"figures.py draws protocol 5, not {analysis['protocol']}")
+    if analysis["protocol"] not in ("PROTOCOL-5.md", "PROTOCOL-6.md"):
+        sys.exit(f"figures.py draws protocol 5 or 6, not {analysis['protocol']}")
     schedule = json.loads((results / "schedule.json").read_text())
     global SOURCE, KICKER
-    KICKER = f"NCP 2.0 · NEST Campaign · Protocol 5 (Pre-Rev-3, {schedule['commit'][:7]})"
-    SOURCE = (
-        f"NEST campaign, protocol 5, {schedule['created_utc'][:10]}, one laptop (Apple M4 Max). NCP 2 SDKs of commit "
-        f"{schedule['commit'][:7]}, before revision 3. Values: {results.name}/summary.md."
-    )
+    is_p6 = schedule.get("protocol") == "PROTOCOL-6.md"
+    if is_p6:
+        KICKER = f"NCP 2.0 · NEST Campaign · Protocol 6 (Dec 2026 SDKs, {schedule['commit'][:7]})"
+        SOURCE = (
+            f"NEST campaign, protocol 6, {schedule['created_utc'][:10]}, one laptop (Apple M4 Max). "
+            f"December 2026 hardened and optimized rev-7 SDKs (commit {schedule['commit'][:7]}). Values: {results.name}/summary.md."
+        )
+    else:
+        KICKER = f"NCP 2.0 · NEST Campaign · Protocol 5 (Pre-Rev-3, {schedule['commit'][:7]})"
+        SOURCE = (
+            f"NEST campaign, protocol 5, {schedule['created_utc'][:10]}, one laptop (Apple M4 Max). NCP 2 SDKs of commit "
+            f"{schedule['commit'][:7]}, before revision 3. Values: {results.name}/summary.md."
+        )
     out = results / "figures"
     out.mkdir(exist_ok=True)
     d1 = rows_of(analysis, "D1", 1.0)

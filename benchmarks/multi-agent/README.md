@@ -6,36 +6,62 @@ How NCP 2 behaves when one program works with many others:
 - **Part R, many agents and one owner in rounds.** Up to 256 agents share one simulated world, which applies one request of each agent per round, in a fixed order ([rounds profile](../../spec/NCP-2-ROUNDS.md)).
 - **Part M, an MPI program as the owner.** An owner made of 1 to 8 MPI processes serves one session from its first process, rank 0.
 
-The [protocol](PROTOCOL.md) was fixed before the runs. It states the questions, the programs, the configurations, the hypotheses with their decision rules, and what the results do not show.
+The [protocol 1](PROTOCOL.md) baseline (pre-rev-3, 3 November 2026) and [protocol 2](PROTOCOL-2.md) (December 2026 hardened and optimized rev-7 SDKs plus Rust `Rounds`, 16 December 2026) were each fixed before their runs. They state the questions, programs, configurations, hypotheses with decision rules, and limits.
 
-## In short
+## In short (protocol 2, December 2026 SDKs)
 
-- **One program can call 256 others in one step in under a millisecond.** With `call_all`, which sends every request before it reads the first response, a Rust host finished a round over 256 owners in 0.92 ms and a Python host in 2.8 ms. That is 1.9 to 3.8 times faster than one thread for each session or one call after another. When every owner first waited 1 ms, the round over 256 owners took 2.3 ms in Rust instead of 406 ms one call after another, because the owners waited at the same time.
-- **Many agents can share one world and agree on every step.** With the rounds profile, every agent received the same result after every round, and the world ended in the same state in every run, although their requests arrived out of member order in nearly every round. Applied in the order of arrival, the same requests left a different state in each run. With 64 agents, a round took 2.6 ms in Python: rounds cost 1.4 to 1.5 times as much as applying each request on arrival up to 64 agents, and 2.3 times with 256.
-- **A parallel simulator can be coupled through its first process.** With 1 to 8 MPI processes, a call took 4 to 11 µs longer than without MPI, up to 1,788 spikes per call (21 KiB), and every one of the 521 million spikes that the client checked, in 48 runs, arrived exactly.
+- **One program can call 256 owners in one step in under a millisecond.** With `call_all`, a Rust host finished a round over 64 owners in **260.3 µs** and 256 owners in **1.03 ms** (**644.5 µs** with 8 threads each running `call_all`, or 2.52 µs per owner). A Python host finished 64 owners in **733.9 µs** and 256 owners in **2.98 ms** (`call_all`), 1.9 to 3.9 times faster than one thread per session or sequential calls. When every owner waited 1 ms, a 256-owner round took **2.27 ms** in Rust and **3.37 ms** in Python instead of 389–407 ms sequentially.
+- **Many agents share one world deterministically, and Rust `Rounds` is 2.1–4.0x faster than Python `Rounds`.** With the `Rounds` profile, every agent received the exact same state after every round, and Rust `Rounds` (`ncp::Rounds`) and Python `Rounds` (`ncp.Rounds`) produced the exact same 64-hex SHA-256 `final_state` across all `N = 1..256` and all three blocks. Rust `Rounds` completed a 64-agent round in **749.5 µs** (vs **2,697.1 µs** in Python `Rounds`, **3.60x faster**) and a 256-agent round in **4.03 ms** (vs **16.10 ms** in Python, **4.00x faster**), beating unordered Python `arrival` at every `N`.
+- **A parallel simulator couples cleanly through rank 0.** With 1 to 8 Open MPI ranks, a call added at most 3.4 µs up to 1,788 spikes per call (21 KiB) and 1.0% to 9.9% at 1 MiB (87,381 spikes per call), with 100% bit-exact spike verification.
 
-<a href="results/figures/fanout_light.svg">
+<a href="results-2/figures/fanout_light.svg">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/figures/fanout_dark.svg">
-  <img src="results/figures/fanout_light.svg" alt="Four panels: Rust and Python hosts, owners that answer at once or wait 1 ms. On log scales, the time of one round over 1 to 256 owners: call_all is the lowest NCP 2 line except that eight threads, each with call_all, are lower in Rust from 64 owners; one call after another grows fastest when owners wait.">
+  <source media="(prefers-color-scheme: dark)" srcset="results-2/figures/fanout_dark.svg">
+  <img src="results-2/figures/fanout_light.svg" alt="Protocol 2 fan-out round latency across 1 to 256 owners for Rust and Python hosts, owners answering at once or waiting 1 ms, on December 2026 rev-7 SDKs.">
 </picture>
 </a>
 
-<a href="results/figures/rounds_light.svg">
+<a href="results-2/figures/rounds_light.svg">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/figures/rounds_dark.svg">
-  <img src="results/figures/rounds_light.svg" alt="The time of one round with 1 to 256 agents sharing one Python owner, on log scales: rounds are 1.4 to 1.5 times slower than applying requests on arrival up to 64 agents and 2.3 times with 256, and give the same final state in every run.">
+  <source media="(prefers-color-scheme: dark)" srcset="results-2/figures/rounds_dark.svg">
+  <img src="results-2/figures/rounds_light.svg" alt="Protocol 2 round latency for 1 to 256 agents sharing one owner: Rust Rounds (749.5 us at N=64, 4.03 ms at N=256) is 2.1 to 4.0 times faster than Python Rounds and faster than unordered Python arrival at every N, with identical final state to Python Rounds.">
 </picture>
 </a>
 
-<a href="results/figures/mpi_light.svg">
+<a href="results-2/figures/mpi_light.svg">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/figures/mpi_dark.svg">
-  <img src="results/figures/mpi_light.svg" alt="Three panels for 0, 1,788, and 87,381 spikes per call (~16 B, 21 KiB, and 1 MiB): the time of one call to an owner without MPI and to rank 0 of 1, 2, 4, or 8 MPI ranks. MPI adds 4 to 11 microseconds up to 1,788 spikes per call and 3 to 9 percent at 1 MiB.">
+  <source media="(prefers-color-scheme: dark)" srcset="results-2/figures/mpi_dark.svg">
+  <img src="results-2/figures/mpi_light.svg" alt="Protocol 2 rank-0 MPI owner call latency for 0, 1,788, and 87,381 spikes per call (~16 B, 21 KiB, and 1 MiB) across 0, 1, 2, 4, and 8 MPI ranks.">
 </picture>
 </a>
 
-## Results
+## Results of protocol 2 (December 2026 SDKs)
+
+Protocol 2 ([`PROTOCOL-2.md`](PROTOCOL-2.md), SHA-256 `e707c4e0be8a…`) ran on 16 December 2026 on clean commit `93fa84a` (`worktree_clean = true`), on the power adapter with `RLIMIT_NOFILE = 65536`.
+All **390 of 390** scheduled runs finished with **0 disturbed attempts, 0 failed rows, and 0 missing configurations** ([`results-2/summary.md`](results-2/summary.md), [`results-2/analysis.json`](results-2/analysis.json)).
+**13 of 14 hypotheses hold** (`F1–F5`, `R1–R3`, `R5`, `R6`, `M1–M3`). `R4` missed by `0.01` at `N = 1` only (Python `rounds / arrival = 2.01` against `<= 2.0`, because December optimizations cut single-agent Python `arrival` to `20.9 µs`, while `N = 4, 16, 64, 256` all passed at `1.66, 1.62, 1.63, 2.53`).
+
+### Part R (protocol 2): N agents and one shared owner
+
+| Agents (N) | Python `Rounds` (µs) | Rust `Rounds` (µs) | Python `arrival` (µs) | Python `Rounds` / `arrival` | Python / Rust `Rounds` |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 42.0 | **20.1** | 20.9 | 2.01 | **2.09x** |
+| 4 | 155.9 | **55.5** | 94.0 | 1.66 | **2.81x** |
+| 16 | 625.8 | **203.2** | 385.7 | 1.62 | **3.08x** |
+| 64 | 2,697.1 | **749.5** | 1,651.2 | 1.63 | **3.60x** |
+| 256 | 16,099.0 | **4,028.4** | 6,362.6 | 2.53 | **4.00x** |
+
+### Part F (protocol 2): one host and N owners answering at once (W = 0 µs)
+
+| Host | Mode | N = 1 | 4 | 16 | 64 | 256 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Rust | `call_all` | 11.0 | 26.8 | 71.6 | 260.3 | 1,030.5 |
+| Rust | 8 threads, each with `call_all` | 18.7 | 36.8 | 93.1 | 190.3 | 644.5 |
+| Rust | plain pipes, no protocol | 4.0 | 9.9 | 34.9 | 107.8 | 421.0 |
+| Python | `call_all` | 17.6 | 50.0 | 188.8 | 733.9 | 2,976.6 |
+| Python | plain pipes, no protocol | 5.0 | 8.5 | 38.9 | 119.5 | 440.6 |
+
+## Results of protocol 1 (pre-rev-3 baseline)
 
 The runs followed the [protocol](PROTOCOL.md) (SHA-256 `f80247fb…`) on 3 November 2026, from 09:27 to 09:55 UTC, on the power adapter, at NCP commit `648f7a9` with a clean worktree. Each point is the median of three block medians, and [`results/summary.md`](results/summary.md) lists every configuration with its block range. All 13 hypotheses hold.
 

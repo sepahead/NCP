@@ -3,7 +3,7 @@
 This campaign measures the cost of coupling NEST 3.10.0 to a peer process with NCP 1.0.x, NCP 2, and MUSIC 1.2.1 across three networks, four network sizes, one to eight NEST threads, 1/5/20 ms intervals, and two payloads. It also verifies whether each coupling delivers exact spikes and membrane potentials.
 All runs used the NEST 3.10.0 build in [`../nest-coupling`](../nest-coupling) with Open MPI 5.0.10 and MUSIC 1.2.1 on an Apple MacBook Pro (Mac16,5, M4 Max, macOS 26.5.1).
 
-Seven protocols were fixed before their runs:
+Eight timing protocols and five exact-content protocols were fixed before their runs:
 
 | Protocol | Question | Runs | Status |
 | --- | --- | --- | --- |
@@ -12,35 +12,34 @@ Seven protocols were fixed before their runs:
 | [`PROTOCOL-CONTENT.md`](PROTOCOL-CONTENT.md) | Exact delivery of every spike | 72 trials | The content results |
 | [`PROTOCOL-3.md`](PROTOCOL-3.md) | Cost of the coupling with NCP 2, against NCP 1.0.1 and MUSIC | 774 in run 1 | Content valid; timing disturbed (see below) |
 | [`PROTOCOL-4.md`](PROTOCOL-4.md) | Protocol 3 under controlled conditions, with the time of every step | 43 attempts, then stopped | A pilot: its clock check at the end of a run marked normal readings as disturbed (see below) |
-| [`PROTOCOL-5.md`](PROTOCOL-5.md) | Protocol 4 with a clock limit of 3.8 GHz at the end of a run | 774 | The timing results for NCP 2 against NCP 1.0.1 |
-| [`PROTOCOL-CONTENT-2.md`](PROTOCOL-CONTENT-2.md) | Exact delivery of every spike with NCP 2, also with 10,000 neurons | 96 trials | The content results for NCP 2 |
+| [`PROTOCOL-5.md`](PROTOCOL-5.md) | Protocol 4 with a clock limit of 3.8 GHz at the end of a run (pre-rev-3 SDKs) | 774 | Pre-rev-3 timing results for NCP 2 against NCP 1.0.1 and MUSIC |
+| [`PROTOCOL-6.md`](PROTOCOL-6.md) | Protocol 5 repeated on the December 2026 hardened and optimized rev-7 SDKs (`93fa84a`) | 774 (0 disturbed) | Current December 2026 timing results for NCP 2 against NCP 1.0.1 and MUSIC |
+| [`PROTOCOL-CONTENT-2.md`](PROTOCOL-CONTENT-2.md) to [`PROTOCOL-CONTENT-5.md`](PROTOCOL-CONTENT-5.md) | Exact delivery of every spike and membrane potential across up to 8 NEST networks | 96 to 216 trials | Current content results in [`results-content-5/`](results-content-5/analysis.json) |
 
-[`summary.md`](summary.md) holds the tables of protocols 1, 2, and the content part (`summary.py` writes it from the analysis files). [`results-3/summary.md`](results-3/summary.md) holds protocol 3, and [`results-5/summary.md`](results-5/summary.md) holds protocol 5.
+[`summary.md`](summary.md) holds the tables of protocols 1, 2, and the content part (`summary.py` writes it from the analysis files). [`results-3/summary.md`](results-3/summary.md) holds protocol 3, [`results-5/summary.md`](results-5/summary.md) holds protocol 5, and [`results-6/summary.md`](results-6/summary.md) holds protocol 6.
 
-## In short
+## In short (protocol 6 and content protocol 5, December 2026 SDKs)
 
-In protocol 5, an NCP 2 exchange added 23 to 32 µs to each 1 ms step of the Brunel network with a Rust host, and 50 to 61 µs with a Python host.
-NCP 1.0.1 added 228 to 248 µs and 492 to 524 µs, 8 to 10 times as much.
-A round trip to an echo process without a protocol took 8 to 11 µs.
-When each step returned its spikes, NCP 2 added 36 to 119 µs with a Rust host. NCP 1.0.1 added 434 to 1,365 µs, and it cannot carry the largest steps.
-Every NCP host received exactly the spikes that NEST recorded, with every thread count: NCP 1.0.1 in the content protocol, and NCP 2, with its Python and its Rust host, in all 96 trials of content protocol 2, also with 10,000 neurons.
-MUSIC did so only with one NEST thread.
-With revision 7 of the SDKs, content protocol 3 found the same for eight networks of seven NEST neuron models, among them Hodgkin-Huxley, Izhikevich, stochastic, precise-timing, and plastic networks: in 216 trials, both hosts received every spike and 86,356,800 samples of the membrane potential each, with every float64 equal bit for bit.
+In [protocol 6](PROTOCOL-6.md) (16 December 2026, clean commit `93fa84a`, 774 of 774 runs, **0 disturbed attempts**, reference drift `0.999–1.006`), an NCP 2 exchange added **23.3 to 34.0 µs** to each 1 ms step of the Brunel network with a Rust host, and **46.9 to 66.5 µs** with a Python host (at 1,000 neurons: **23.3–24.7 µs** Rust and **46.9–54.0 µs** Python).
+NCP 1.0.1 added **216.2 to 245.0 µs** (Rust) and **487.1 to 521.3 µs** (Python), **7 to 10.5 times** as much.
+A round trip to an echo process without a protocol took **7.5 to 11.2 µs**.
+When each step returned its full spikes (part D4), NCP 2 added **39.1 to 130.7 µs** with a Rust host and **70.8 to 170.7 µs** with a Python host, whereas NCP 1.0.1 added **433.0 to 1,357.3 µs** (Rust) and **853.6 to 2,487.3 µs** (Python) and could not carry 10,000 neurons at 5 ms because of its 64 KiB frame limit.
+Hypotheses **G1, G2 (0.030 ms), G4, G5, G6, and G7** all hold (`G3` fails only on wall-time variance at 10,000 neurons, 5 ms, while direct per-step overhead `G7` passed at `130.7 µs <= 150 µs`).
 
-These times are measured inside the processes. They leave out one effect: a coupled NEST can do its own work more slowly than NEST alone.
-At 10,000 neurons, that effect varied between runs by more than the time of an exchange, so the campaign does not give the whole cost of a coupling there (protocol 5, G1 and G3).
+Every NCP host received the exact spikes that NEST recorded at every thread count (1 to 8 threads): NCP 2 passed all 216 trials of [content protocol 5](#results-of-content-protocol-5) across eight networks of seven NEST neuron models (66,165,804 spikes including 5,071,542 off-grid, and 172,713,600 float64 membrane-potential samples bit for bit).
+MUSIC delivered exact recorded spikes only with one NEST thread.
 
-<a href="results-5/figures/overhead_light.svg">
+<a href="results-6/figures/overhead_light.svg">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results-5/figures/overhead_dark.svg">
-  <img src="results-5/figures/overhead_light.svg" alt="Time that each coupling adds to an exchange after every 1 ms step of the Brunel network, for 1,000 and 10,000 neurons on 1, 4, and 8 threads, on a logarithmic scale: about 8 to 11 µs for a raw round trip, 23 to 32 µs for NCP 2 with a Rust host, 50 to 61 µs with a Python host, 228 to 248 µs for NCP 1.0.1 with a Rust host, and 492 to 524 µs with a Python host.">
+  <source media="(prefers-color-scheme: dark)" srcset="results-6/figures/overhead_dark.svg">
+  <img src="results-6/figures/overhead_light.svg" alt="Protocol 6 (December 2026 SDKs): time added per 1 ms step of the Brunel network (1,000 and 10,000 neurons, 1, 4, and 8 threads): 7.5 to 11.2 us raw pipe, 23.3 to 34.0 us NCP 2 Rust, 46.9 to 66.5 us NCP 2 Python, 216.2 to 245.0 us NCP 1.0.1 Rust, 487.1 to 521.3 us NCP 1.0.1 Python.">
 </picture>
 </a>
 
-<a href="results-5/figures/spikes_light.svg">
+<a href="results-6/figures/spikes_light.svg">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results-5/figures/spikes_dark.svg">
-  <img src="results-5/figures/spikes_light.svg" alt="Time that each coupling adds to an exchange that returns the spikes of the step, for the Brunel network on 4 threads, on a logarithmic scale: NCP 2 adds 36 to 119 µs with a Rust host and 68 to 160 µs with a Python host; NCP 1.0.1 adds 434 to 2,481 µs and was not run with 10,000 neurons at 5 ms, because some steps exceed its 64 KiB frame.">
+  <source media="(prefers-color-scheme: dark)" srcset="results-6/figures/spikes_dark.svg">
+  <img src="results-6/figures/spikes_light.svg" alt="Protocol 6 (December 2026 SDKs): time added when each step returns its full spikes (Brunel on 4 threads): 39.1 to 130.7 us NCP 2 Rust, 70.8 to 170.7 us NCP 2 Python, versus 433.0 to 2,487.3 us NCP 1.0.1 (which fails at 10,000 neurons, 5 ms due to its 64 KiB frame limit).">
 </picture>
 </a>
 

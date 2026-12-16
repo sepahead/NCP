@@ -1,11 +1,11 @@
 # Fault campaign
 
-This directory holds eleven protocols and a bounded soak.
+This directory holds twelve protocols and a bounded soak.
 Protocol 1 tests NCP 1.0.1.
-[Protocols 2 to 11](#protocol-2-ncp-2) test NCP 2 across pipes, Unix domain sockets, TCP, and the Zenoh binding, with Python and Rust clients and owners.
+[Protocols 2 to 12](#protocol-2-ncp-2) test NCP 2 across pipes, Unix domain sockets, TCP, and the Zenoh binding, with Python and Rust clients and owners.
 [Protocol 6](#protocol-6-protocol-5-with-revision-7-of-the-sdks) runs protocol 5 again with revision 7 of the SDKs, and [protocol 7](#protocol-7-revision-7-over-the-zenoh-binding) runs revision 7 over Zenoh.
 [Protocols 8 and 9](#protocols-8-and-9-protocols-6-and-7-with-the-speed-changes-of-the-sdks) repeat protocols 6 and 7 after the November speed changes.
-[Protocols 10 and 11](#protocols-10-and-11-december-2026-hardened-and-optimized-sdks) repeat them on the December 2026 hardened and optimized SDKs.
+[Protocols 10, 11, and 12](#protocols-10-and-11-december-2026-hardened-and-optimized-sdks) repeat sockets/TCP, Zenoh, and pipes plus nine bounded soaks on the December 2026 hardened and optimized SDKs.
 Protocol 1, from here on, is a campaign of 22 October 2026 that drives local NCP 1.0.1 sessions into the failures that the profile names.
 It asks two questions: what happens in each failure, and does any failure make a client accept a wrong result.
 All trials use SDK 1.0.1 with `LocalClient` and a Python or Rust owner on one computer.
@@ -438,10 +438,33 @@ Both ran on 15 December 2026 on the clean commit `c07127c` (`worktree_clean = tr
 <a href="../../docs/figures/ncp2/ncp2-reliability-faults-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../docs/figures/ncp2/ncp2-reliability-faults-dark.svg">
-  <img src="../../docs/figures/ncp2/ncp2-reliability-faults-light.svg" alt="Fault outcomes across all 5,520 trials of protocols 10 and 11 (Panel A) and 106/106 adversarial mutant kills across six verification suites (Panel B)." width="860">
+  <img src="../../docs/figures/ncp2/ncp2-reliability-faults-light.svg" alt="Fault outcomes across all 9,690 trials of protocols 10, 11, and 12 plus 6.6M soak calls (Panel A) and 106/106 adversarial mutant kills across six verification suites (Panel B)." width="860">
 </picture>
 </a>
 
 - **Protocol 10 (4,560 trials, Unix sockets and TCP):** 1,920 bit flips (`json`: 1,302, `attachments`: 343, `digest`: 201, `header`: 74), 720 truncations, 480 duplicates, 480 owner kills, 240 client kills (owner served a new session in all 240/240), 240 backend exceptions, 240 oversize requests, 120 oversize responses, and 120 stalls (max 2.0111 s against 2.0 s limit). Zero violations across E1–E8.
 - **Protocol 11 (960 trials, Zenoh binding):** all **840 of 840** network-only fault trials (`delay-reply`, `drop-query`, `drop-reply`, `duplicate-query`, `replay-open`, `replay-request`, and `two-faults`, 120 each across Rust and Python owners) completed cleanly. All 60/60 `kill-owner` trials ended early (`45` mid-flight `local.timeout:unknown`). All 60/60 `restart-owner` trials matched the owner execution log (`7` completed cleanly when restarted outside an active step, `47` mid-flight `session_expired:unknown`). Zero violations across E1–E4, Z1, and Z2.
+
+## Protocol 12: pipes and bounded soaks on the December 2026 SDKs
+
+[`PROTOCOL-12.md`](PROTOCOL-12.md) repeats [protocol 3](PROTOCOL-3.md) over private pipes (4,170 fault trials plus 9 bounded soaks totaling 6,600,000 calls) on the December 2026 hardened and optimized revision 7 SDKs (SHA-256 in [`PROTOCOL-12.sha256`](PROTOCOL-12.sha256)).
+Its harness ([`harness/fault_owner12.py`](harness/fault_owner12.py), [`harness/fault_client12.py`](harness/fault_client12.py), and [`harness/soak12.py`](harness/soak12.py)) ports the protocol 3 pipe harness to revision 7 interfaces without changing any trial or soak rule.
+
+### Results of protocol 12
+
+Protocol 12 ran on 16 December 2026 on clean commit `93fa84a` (`worktree_clean = true`), on the power adapter.
+[`results-12/trials.jsonl`](results-12/trials.jsonl) holds all 4,179 records, and [`results-12/analysis.json`](results-12/analysis.json) holds the analysis.
+**Every scheduled trial and soak ran, and all nine hypotheses hold (E1 to E9): 0 wrong results, 0 steps run twice, 0 false verdicts, 3,120 of 3,120 flipped or truncated frames caught, and 120 of 120 killed clients left owners exited.**
+
+- **Damaged and duplicate frames (pipes):** 2,400 bit flips (`json`: 1,657, `attachments`: 393, `digest`: 265, `header`: 85) and 720 truncations all ended early (`3,120/3,120`, 0 wrong). Across 360 duplicate-frame trials, 43 completed when the repeated frame fell after the last step, and 317 ended early (0 steps run twice).
+- **Kills, stalls, bounds, and backend errors:** 240 owner kills (`36/120` Rust owners finished before kill, `120/120` Python and `84/120` Rust ended early), 120 client kills (`120/120` owners exited), 120 oversize requests (all 120 refused before sending and completed), 60 oversize responses, 120 backend exceptions, and 30 stalls (`max 2.2749 s` against the 2.0 s limit, `ended:local.timeout:unknown`).
+- **Bounded soaks (6,600,000 calls across 9 sessions):** every call returned the exact expected body, open descriptors stayed constant across every sample after the first tenth (excluding the final exit sample), and resident memory grew by **+0.00%** in all Rust–Rust and Python–Python sessions and at most **+0.06%** in Python–Rust sessions.
+
+| Soak (protocol 12, `93fa84a`) | Calls per block | Client memory growth (blocks 0–2) | Owner memory growth (blocks 0–2) | Open descriptors, client / owner |
+| --- | ---: | --- | --- | --- |
+| Python client, Python owner | 200,000 | +0.00 %, +0.00 %, +0.00 % | +0.00 %, +0.00 %, +0.00 % | 31 / 27 |
+| Python client, Rust owner | 1,000,000 | +0.06 %, +0.06 %, +0.06 % | +0.00 %, +0.00 %, +0.00 % | 31 / 6 |
+| Rust client, Rust owner | 1,000,000 | +0.00 %, +0.00 %, +0.00 % | +0.00 %, +0.00 %, +0.00 % | 8 / 6 |
+
+Together, protocols 10, 11, and 12 cover **9,690 real-process fault trials** across pipes, Unix domain sockets, TCP, and Zenoh plus **6,600,000 bounded-soak calls** on the December 2026 SDKs with zero violations.
 

@@ -1,0 +1,472 @@
+{
+ "protocol": "PROTOCOL-12.md",
+ "protocol_sha256": "5b9ce08a51ad94de4b081c958298f48252d79da519366e864d7516011c9cd7f6",
+ "commit": "93fa84a1b567617fb18f7ab12901030eadf3da4e",
+ "worktree_clean": true,
+ "rows": 4179,
+ "scheduled": 4179,
+ "failed_to_run": [],
+ "by_scenario": {
+  "backend-raise python": {
+   "trials": 60,
+   "completed": 0,
+   "detected": 60,
+   "wrong_accepted": 0
+  },
+  "backend-raise rust": {
+   "trials": 60,
+   "completed": 0,
+   "detected": 60,
+   "wrong_accepted": 0
+  },
+  "duplicate-c2o python": {
+   "trials": 90,
+   "completed": 5,
+   "detected": 85,
+   "wrong_accepted": 0
+  },
+  "duplicate-c2o rust": {
+   "trials": 90,
+   "completed": 9,
+   "detected": 81,
+   "wrong_accepted": 0
+  },
+  "duplicate-o2c python": {
+   "trials": 90,
+   "completed": 13,
+   "detected": 77,
+   "wrong_accepted": 0
+  },
+  "duplicate-o2c rust": {
+   "trials": 90,
+   "completed": 16,
+   "detected": 74,
+   "wrong_accepted": 0
+  },
+  "flip-c2o python": {
+   "trials": 600,
+   "completed": 0,
+   "detected": 600,
+   "wrong_accepted": 0,
+   "changed": 600
+  },
+  "flip-c2o rust": {
+   "trials": 600,
+   "completed": 0,
+   "detected": 600,
+   "wrong_accepted": 0,
+   "changed": 600
+  },
+  "flip-o2c python": {
+   "trials": 600,
+   "completed": 0,
+   "detected": 600,
+   "wrong_accepted": 0,
+   "changed": 600
+  },
+  "flip-o2c rust": {
+   "trials": 600,
+   "completed": 0,
+   "detected": 600,
+   "wrong_accepted": 0,
+   "changed": 600
+  },
+  "kill-client python": {
+   "trials": 60,
+   "owner_exited": 60
+  },
+  "kill-client rust": {
+   "trials": 60,
+   "owner_exited": 60
+  },
+  "kill-owner python": {
+   "trials": 120,
+   "completed": 0,
+   "detected": 120,
+   "wrong_accepted": 0
+  },
+  "kill-owner rust": {
+   "trials": 120,
+   "completed": 36,
+   "detected": 84,
+   "wrong_accepted": 0
+  },
+  "oversize-request python": {
+   "trials": 60,
+   "completed": 60,
+   "detected": 0,
+   "wrong_accepted": 0
+  },
+  "oversize-request rust": {
+   "trials": 60,
+   "completed": 60,
+   "detected": 0,
+   "wrong_accepted": 0
+  },
+  "oversize-response python": {
+   "trials": 60,
+   "completed": 0,
+   "detected": 60,
+   "wrong_accepted": 0
+  },
+  "stall python": {
+   "trials": 30,
+   "completed": 0,
+   "detected": 30,
+   "wrong_accepted": 0,
+   "max_seconds": 2.2749
+  },
+  "truncate-c2o python": {
+   "trials": 180,
+   "completed": 0,
+   "detected": 180,
+   "wrong_accepted": 0,
+   "changed": 180
+  },
+  "truncate-c2o rust": {
+   "trials": 180,
+   "completed": 0,
+   "detected": 180,
+   "wrong_accepted": 0,
+   "changed": 180
+  },
+  "truncate-o2c python": {
+   "trials": 180,
+   "completed": 0,
+   "detected": 180,
+   "wrong_accepted": 0,
+   "changed": 180
+  },
+  "truncate-o2c rust": {
+   "trials": 180,
+   "completed": 0,
+   "detected": 180,
+   "wrong_accepted": 0,
+   "changed": 180
+  }
+ },
+ "flip_regions": {
+  "attachments": 393,
+  "digest": 265,
+  "header": 85,
+  "json": 1657
+ },
+ "flip_regions_by_frame_index": {
+  "0": {
+   "digest": 34,
+   "header": 15,
+   "json": 241
+  },
+  "1": {
+   "digest": 32,
+   "header": 13,
+   "json": 236
+  },
+  "2": {
+   "attachments": 141,
+   "digest": 21,
+   "header": 8,
+   "json": 142
+  },
+  "3": {
+   "digest": 48,
+   "header": 6,
+   "json": 268
+  },
+  "4": {
+   "attachments": 146,
+   "digest": 19,
+   "header": 8,
+   "json": 128
+  },
+  "5": {
+   "digest": 41,
+   "header": 11,
+   "json": 250
+  },
+  "6": {
+   "attachments": 106,
+   "digest": 36,
+   "header": 8,
+   "json": 153
+  },
+  "7": {
+   "digest": 34,
+   "header": 16,
+   "json": 239
+  }
+ },
+ "soaks": [
+  {
+   "kind": "python-rust",
+   "block": 0,
+   "calls": 1000000,
+   "seconds": 21.69,
+   "valid": true,
+   "median_us": 21.25,
+   "samples": 40,
+   "rss_kb_at_first_tenth": {
+    "client": 28304,
+    "owner": 2560
+   },
+   "rss_growth_after_first_tenth": {
+    "client": 0.0005652911249294235,
+    "owner": 0.0
+   },
+   "descriptors": {
+    "client": [
+     31
+    ],
+    "owner": [
+     6
+    ]
+   }
+  },
+  {
+   "kind": "rust-rust",
+   "block": 0,
+   "calls": 1000000,
+   "seconds": 11.11,
+   "valid": true,
+   "median_us": 10.25,
+   "samples": 21,
+   "rss_kb_at_first_tenth": {
+    "client": 2448,
+    "owner": 2624
+   },
+   "rss_growth_after_first_tenth": {
+    "client": 0.0,
+    "owner": 0.0
+   },
+   "descriptors": {
+    "client": [
+     8
+    ],
+    "owner": [
+     6
+    ]
+   }
+  },
+  {
+   "kind": "python-python",
+   "block": 0,
+   "calls": 200000,
+   "seconds": 8.99,
+   "valid": true,
+   "median_us": 40.625,
+   "samples": 16,
+   "rss_kb_at_first_tenth": {
+    "client": 28320,
+    "owner": 27472
+   },
+   "rss_growth_after_first_tenth": {
+    "client": 0.0,
+    "owner": 0.0
+   },
+   "descriptors": {
+    "client": [
+     31
+    ],
+    "owner": [
+     27
+    ]
+   }
+  },
+  {
+   "kind": "python-rust",
+   "block": 1,
+   "calls": 1000000,
+   "seconds": 128.94,
+   "valid": true,
+   "median_us": 138.79149999999998,
+   "samples": 218,
+   "rss_kb_at_first_tenth": {
+    "client": 28608,
+    "owner": 2624
+   },
+   "rss_growth_after_first_tenth": {
+    "client": 0.0005592841163311046,
+    "owner": 0.0
+   },
+   "descriptors": {
+    "client": [
+     31
+    ],
+    "owner": [
+     6
+    ]
+   }
+  },
+  {
+   "kind": "python-python",
+   "block": 1,
+   "calls": 200000,
+   "seconds": 19.33,
+   "valid": true,
+   "median_us": 92.5005,
+   "samples": 33,
+   "rss_kb_at_first_tenth": {
+    "client": 28736,
+    "owner": 27872
+   },
+   "rss_growth_after_first_tenth": {
+    "client": 0.0,
+    "owner": 0.0
+   },
+   "descriptors": {
+    "client": [
+     31
+    ],
+    "owner": [
+     27
+    ]
+   }
+  },
+  {
+   "kind": "rust-rust",
+   "block": 1,
+   "calls": 1000000,
+   "seconds": 25.97,
+   "valid": true,
+   "median_us": 21.333000000000002,
+   "samples": 47,
+   "rss_kb_at_first_tenth": {
+    "client": 2512,
+    "owner": 2640
+   },
+   "rss_growth_after_first_tenth": {
+    "client": 0.0,
+    "owner": 0.0
+   },
+   "descriptors": {
+    "client": [
+     8
+    ],
+    "owner": [
+     6
+    ]
+   }
+  },
+  {
+   "kind": "python-rust",
+   "block": 2,
+   "calls": 1000000,
+   "seconds": 50.66,
+   "valid": true,
+   "median_us": 45.667,
+   "samples": 90,
+   "rss_kb_at_first_tenth": {
+    "client": 28720,
+    "owner": 2656
+   },
+   "rss_growth_after_first_tenth": {
+    "client": 0.0005571030640667551,
+    "owner": 0.0
+   },
+   "descriptors": {
+    "client": [
+     31
+    ],
+    "owner": [
+     6
+    ]
+   }
+  },
+  {
+   "kind": "python-python",
+   "block": 2,
+   "calls": 200000,
+   "seconds": 18.34,
+   "valid": true,
+   "median_us": 83.271,
+   "samples": 32,
+   "rss_kb_at_first_tenth": {
+    "client": 28896,
+    "owner": 28016
+   },
+   "rss_growth_after_first_tenth": {
+    "client": 0.0,
+    "owner": 0.0
+   },
+   "descriptors": {
+    "client": [
+     31
+    ],
+    "owner": [
+     27
+    ]
+   }
+  },
+  {
+   "kind": "rust-rust",
+   "block": 2,
+   "calls": 1000000,
+   "seconds": 24.18,
+   "valid": true,
+   "median_us": 20.916999999999998,
+   "samples": 44,
+   "rss_kb_at_first_tenth": {
+    "client": 2496,
+    "owner": 2640
+   },
+   "rss_growth_after_first_tenth": {
+    "client": 0.0,
+    "owner": 0.0
+   },
+   "descriptors": {
+    "client": [
+     8
+    ],
+    "owner": [
+     6
+    ]
+   }
+  }
+ ],
+ "hypotheses": {
+  "E1": {
+   "criterion": "No trial accepts a wrong result.",
+   "violations": [],
+   "holds": true
+  },
+  "E2": {
+   "criterion": "In every trial, the owner executes each step at most once, in order.",
+   "violations": [],
+   "holds": true
+  },
+  "E3": {
+   "criterion": "In every trial, what the client learned about each step is true, and at most one step is uncertain.",
+   "violations": [],
+   "holds": true
+  },
+  "E4": {
+   "criterion": "Every failure reaches the application as a documented exception.",
+   "violations": [],
+   "holds": true
+  },
+  "E5": {
+   "criterion": "Every flipped or truncated frame ends the session early.",
+   "violations": [],
+   "holds": true
+  },
+  "E6": {
+   "criterion": "Every killed client leaves its owner exited within 10 s.",
+   "violations": [],
+   "holds": true
+  },
+  "E7": {
+   "criterion": "Every stall ends with a timeout, possibly executed, within the time limit plus 1 s.",
+   "violations": [],
+   "holds": true
+  },
+  "E8": {
+   "criterion": "Oversized results end with result_too_large (executed), raising handlers with owner_failure (unknown), and oversized requests are refused before sending, after which the session completes.",
+   "violations": [],
+   "holds": true
+  },
+  "E9": {
+   "criterion": "In each soak, every call returns the right result, the memory of client and owner grows by less than 10 % after the first tenth, and their open descriptors stay constant after the first tenth, except in the last sample.",
+   "holds": true
+  }
+ }
+}

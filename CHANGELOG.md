@@ -32,10 +32,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     raw transport, raw + SHA-256, and raw + SHA-256 + framing + session/reply cache + transcript.
   - Zenoh binding benchmark (120 runs): 65.1 µs Rust Zenoh (+12.5 µs, 1.24x over raw Zenoh +
     SHA-256 at 0 spikes per call; 1.03x at 1 MiB / 87,381 spikes per call).
-  - Fault protocols 10 (4,560 trials over Unix sockets and TCP) and 11 (960 trials over Zenoh):
-    E1–E8 and Z1–Z2 all hold with 0 wrong results, 0 steps run twice, and 0 false verdicts.
+  - Fault protocols 10 (4,560 trials over Unix sockets and TCP), 11 (960 trials over Zenoh), and
+    12 (commit `93fa84a`: 4,170 pipe fault trials plus 9 bounded soaks totaling 6.6M calls with
+    +0.00% Rust–Rust and Python–Python RSS growth): E1–E9 and Z1–Z2 all hold with 0 wrong
+    results, 0 steps run twice, and 0 false verdicts across all 9,690 fault trials.
   - NEST exact-content protocol 5 (216 trials across eight networks of seven NEST neuron models):
     66,165,804 spikes (5,071,542 off-grid) and 172,713,600 float64 Vm samples exact bit for bit.
+  - NEST step-timing protocol 6 (commit `93fa84a`, 774 of 774 runs, 0 disturbed): 23.3–34.0 µs
+    (Rust) and 46.9–66.5 µs (Python) per 1 ms Brunel step, 39.1–130.7 µs full spikes per step,
+    G1/G2/G4–G7 hold against NEST 3.10.0, MUSIC, and NCP 1.0.1.
+  - Multi-agent protocol 2 (commit `93fa84a`, 390 of 390 runs, 0 disturbed): adds Rust `Rounds`
+    (`ncp::Rounds`, 749.5 µs at 64 agents and 4.03 ms at 256 agents, 2.09–4.00x faster than Python
+    `Rounds` with bit-exact 64-hex SHA-256 `final_state` parity, R6 holds), Rust `split` 644.5 µs
+    at 256 owners, Python `call_all` 733.9 µs at 64 owners, and MPI rank-0 overhead <= 3.4 µs up
+    to 1,788 spikes per call.
+  - Two-fault Lockstep exhaustive model check refreshed on the December 2026 optimized Python SDK
+    (commit `9ae9aa6`): 13,621,815 reachable worlds and 36,363,645 transitions, S1–S7, L1, and
+    progress all hold.
 - **Computational neuroscience comparison, unified figures, and STE alignment:** expanded
   `docs/design/NCP-2-COMPARISON.md` with primary-source comparisons against MUSIC, HBP/EBRAINS
   NRP-core, TVB–NEST, Blue Brain ZeroEQ/Monsteer/Brion and SONATA, CoreNEURON/Neurodamus, Arbor,
