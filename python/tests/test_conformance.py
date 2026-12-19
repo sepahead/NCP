@@ -23,6 +23,49 @@ class ConformanceTests(unittest.TestCase):
     def test_frames(self) -> None:
         self.assertEqual(K.run_frames(VECTORS, K.python_decode), [])
 
+    def test_require_the_planned_inputs(self) -> None:
+        self.assertTrue(K.same(K.load(), VECTORS))
+        with self.assertRaisesRegex(ValueError, "empty vectors"):
+            K.run_all({})
+        with self.assertRaisesRegex(ValueError, "wrong contract identity"):
+            K.run_all({**VECTORS, "contract_identity": "0" * 64})
+        with self.assertRaisesRegex(ValueError, "revision 7"):
+            K.run_all({**VECTORS, "revision": 7.0})
+        for field in ("frames", "messages", "auth", "scenarios", "clients", "streams",
+                      "transcripts", "contracts", "schemas"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, f"{field}: missing"):
+                K.run_all({**VECTORS, field: []})
+        with self.assertRaisesRegex(ValueError, "empty script"):
+            K.run_all({**VECTORS, "scenarios": [{"steps": []}]})
+        with self.assertRaisesRegex(ValueError, "requires a Boolean"):
+            K.run_all({**VECTORS, "messages": [{**VECTORS["messages"][0], "valid": 1}]})
+        with self.assertRaisesRegex(ValueError, "wrong owner interface"):
+            K.run_all({**VECTORS, "scenarios": [{**VECTORS["scenarios"][0], "api": ["stop"]}]})
+
+    def test_strict_decoder(self) -> None:
+        for value in (None, "false", 0, 1):
+            bad = {} if value is None else {"ok": value}
+            failures = K.run_frames(VECTORS, lambda frame, bound: bad)
+            self.assertEqual(len(failures), 64)
+            self.assertTrue(all("requires a Boolean" in item for item in failures))
+        for line, reason in (('{"ok":1,"ok":true}', "duplicate key"),
+                             ('{"ok":true,"value":1e999}', "nonfinite number")):
+            with self.assertRaisesRegex(ValueError, reason):
+                K._read(line)
+        with self.assertRaisesRegex(RuntimeError, "unterminated"):
+            K.decode_with_program([sys.executable, "-Ic", "print('{}');print('tail',end='')"], [(b"x", 8)])
+
+    def test_stop_is_separate(self) -> None:
+        stop = [row for row in VECTORS["scenarios"] if "stop" in row.get("api", [])]
+        self.assertEqual(len(stop), 1)
+        names = {row["name"] for row in VECTORS["scenarios"]}
+        self.assertEqual(len(names), 10)
+        self.assertEqual(len(stop[0]["steps"]), 8)
+        observable = {**VECTORS, "scenarios": stop}
+        self.assertEqual(K.run_scenarios(observable, K.python_owner(VECTORS)), ([], 0))
+        partial = lambda stopping: (lambda payload: b"", None, lambda: None)
+        self.assertEqual(K.run_scenarios(observable, partial), (["no owner scenario ran"], 1))
+
     def test_messages(self) -> None:
         self.assertEqual(K.run_messages(VECTORS), [])
 

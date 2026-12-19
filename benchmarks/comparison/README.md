@@ -200,12 +200,14 @@ The 420 runs ran on 19 November 2026 from 01:11 to 01:26 UTC, from the clean com
 
 ### Results of protocol 6
 
+See the [recalculation](../../docs/NCP-2-EVIDENCE.md) of all three block summaries and the corrected 99th percentiles in the [reader guide](../../README.md#time-of-one-call).
+
 The 420 runs ran on 15 December 2026 from 04:01 to 04:15 UTC on clean commit `c07127c` (`worktree_clean = true`), on AC power, with 0 disturbed runs and 0 failed runs. [`results-6/summary.md`](results-6/summary.md) gives every value, and [`results-6/revisions.md`](results-6/revisions.md) gives ratios against protocol 5.
 
 | # | Hypothesis | Result |
 | --- | --- | --- |
 | H1–H4 | NCP 2 faster than NCP 1.0.1 (12/12), under latency caps (3/3), small overhead (5.1 µs), faster in Rust than gRPC/Zenoh (10/10) | Supported |
-| H5 | In Python, NCP 2 faster than gRPC, HTTP/1.1, and ZeroMQ without SHA-256 | Not supported (8 of 9): median `76.3 < 77.6 µs` vs HTTP/1.1 at 1,788 spikes/call (21 KiB), but block ranges overlap (`72.1–78.2` vs `74.5–78.3 µs`) |
+| H5 | Python NCP 2 over a pipe has a lower median in every block than both gRPC links and HTTP over TCP at 0, 127 and 1,788 spikes. | Failed (8 of 9). At 1,788 spikes NCP 2 took 76.292, 78.167 and 72.084 µs. HTTP took 74.458, 77.583 and 78.291 µs. HTTP won twice. ZeroMQ is outside H5. |
 | R1 | All of H1 to H5 hold again | Not supported (4 of 5 hold: H1, H2, H3, H4) |
 | R2 | In Rust, with matching SHA-256 and link, NCP 2 is faster than gRPC and Zenoh | Supported: 9 of 9 |
 | R3 | In Python, with matching SHA-256 and link, NCP 2 is faster than gRPC | Supported: 6 of 6 |

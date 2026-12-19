@@ -385,6 +385,28 @@ def pick_bound(rng: random.Random, frame: bytes) -> int:
     return max(0, len(frame) + rng.choice([-8, -1, 0, 1, 8]))
 
 
+def unique_items(items):
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError("duplicate key in decoder result")
+    return result
+
+
+def compare(mine: dict, other: dict) -> bool:
+    if type(mine["ok"]) is not bool or type(other["ok"]) is not bool:
+        raise ValueError("non-Boolean decoder result")
+    if mine["ok"] != other["ok"]:
+        return False
+    if not mine["ok"]:
+        # Decoder errors need not use the same wording.
+        return all(set(row) == {"ok", "error"} and type(row["error"]) is str and row["error"]
+                   for row in (mine, other))
+    for row in (mine, other):
+        if not all(type(v) is bool for v in row["shapes"].values()):
+            raise ValueError("non-Boolean shape result")
+    return same(mine, other)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--decoder", required=True)
@@ -392,6 +414,8 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=20261023)
     parser.add_argument("--save", help="directory for the frames on which the decoders differ")
     args = parser.parse_args()
+    if args.cases < 1:
+        parser.error("positive case count required")
     rng = random.Random(args.seed)
     frames = [make_case(rng) for _ in range(args.cases)]
     bounds = [pick_bound(rng, frame) for frame in frames]
@@ -405,6 +429,9 @@ def main() -> int:
         os.unlink(corpus)
     # Split on newlines only: str.splitlines would also split at U+2028 and other characters
     # that JSON strings may hold unescaped.
+    if not output.endswith(b"\n"):
+        print("unterminated decoder output")
+        return 1
     lines = output.decode("utf-8").split("\n")[:-1]
     if len(lines) != len(frames):
         print(f"the decoder printed {len(lines)} lines for {len(frames)} frames")
@@ -412,22 +439,13 @@ def main() -> int:
     accepted = differences = 0
     forms = {"request": 0, "response": 0, "stream": 0, "foreign": 0}
     for index, (frame, bound, line) in enumerate(zip(frames, bounds, lines, strict=True)):
-        other = json.loads(line)
+        other = json.loads(line, object_pairs_hook=unique_items)
         mine = python_result(frame, bound)
         if mine["ok"] is True:
             accepted += 1
             for name, valid in mine["shapes"].items():
                 forms[name] += valid is True
-        agree = mine["ok"] == other["ok"] and (
-            mine["ok"] is not True
-            or (
-                mine["identity"] == other["identity"]
-                and mine["arrays"] == other["arrays"]
-                and same(mine["message"], other["message"])
-                and mine["shapes"] == other["shapes"]
-            )
-        )
-        if not agree:
+        if not compare(mine, other):
             differences += 1
             if differences <= 10:
                 print(

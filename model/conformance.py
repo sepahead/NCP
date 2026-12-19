@@ -20,7 +20,7 @@ The owners:
   --owner PROGRAM    an external owner program with the command protocol of
                      rust/examples/model_owner.rs, which drives the Rust owner state machine
 
-Without --oracle, the Python owner is the reference. The run fails if the traces do not reach every
+Without --oracle, supply --owner to compare with the Python reference. The run fails if the traces do not reach every
 code of section 7.5 that an owner sends.
 
 With --self-test, the Python owner runs with each known defect of MUTANTS in turn, and the traces
@@ -81,6 +81,10 @@ class Req:
     session: int = 1
     protocol: int = 2
     verdict: str = "accept"
+
+
+class Mismatch(Exception):
+    """Only a measured disagreement counts as a detected behavior change."""
 
 
 class Handler:
@@ -199,7 +203,7 @@ class PythonOwner:
 
     def check(self) -> None:
         if self.handler.twice:
-            raise AssertionError(f"the Python owner executed request {self.handler.twice[0][:16]} twice")
+            raise Mismatch(f"the Python owner executed request {self.handler.twice[0][:16]} twice")
 
     def close(self) -> None:
         pass
@@ -247,8 +251,11 @@ class ExternalOwner:
 
     def close(self) -> None:
         self.process.stdin.close()
-        self.process.wait(timeout=10)
+        status = self.process.wait(timeout=10)
+        extra = self.process.stdout.read()
         self.process.stdout.close()
+        if status != 0 or extra:
+            raise RuntimeError(f"{self.process.args}: status {status}, trailing output {extra[:80]!r}")
 
 
 class LeanOracle:
@@ -293,8 +300,11 @@ class LeanOracle:
 
     def close(self) -> None:
         self.process.stdin.close()
-        self.process.wait(timeout=10)
+        status = self.process.wait(timeout=10)
+        extra = self.process.stdout.read()
         self.process.stdout.close()
+        if status != 0 or extra:
+            raise RuntimeError(f"{self.process.args}: status {status}, trailing output {extra[:80]!r}")
 
 
 def answer(subject, event: Req, ack: str | None, nonce: int):
@@ -398,7 +408,9 @@ def generate(rng: random.Random, length: int, stops: bool) -> list[tuple]:
 
 def run_trace(trace: list[tuple], subjects: list) -> tuple[int, collections.Counter]:
     """Drive the subjects with one trace; the first is the reference. Return the number of inputs
-    compared and the codes that the reference gave. Raise AssertionError on a difference."""
+    compared and the codes that the reference gave. Raise Mismatch on a difference."""
+    if len(subjects) < 2:
+        raise ValueError("two subjects required")
     for subject in subjects:
         subject.reset()
     codes: collections.Counter = collections.Counter()
@@ -424,7 +436,7 @@ def run_trace(trace: list[tuple], subjects: list) -> tuple[int, collections.Coun
         reference = results[0]
         for position, result in enumerate(results[1:], start=1):
             if result[:2] != reference[:2]:
-                raise AssertionError(
+                raise Mismatch(
                     f"input {index} {event}: reference {reference[:2]}, owner {position} {result[:2]}"
                 )
         outcome, code, identity = reference[0], reference[1], reference[2]
@@ -435,7 +447,7 @@ def run_trace(trace: list[tuple], subjects: list) -> tuple[int, collections.Coun
                 if frame is not None:
                     earlier = seen[position].setdefault(identity, frame)
                     if earlier != frame:
-                        raise AssertionError(f"input {index} {event}: the same response came back as other bytes")
+                        raise Mismatch(f"input {index} {event}: the same response came back as other bytes")
             if outcome in ("ok", "declined") or code in ADMITTED_ENDINGS:
                 for position, result in enumerate(results):
                     if result[2] not in kept[position]:
@@ -466,6 +478,14 @@ def main() -> int:
     parser.add_argument("--self-test", action="store_true", help="require the traces to detect each known defect")
     parser.add_argument("--owner", nargs=argparse.REMAINDER, help="an external owner program and its arguments")
     args = parser.parse_args()
+    if args.traces <= 0:
+        parser.error("positive trace count required")
+    if args.owner == [] or args.oracle == "":
+        parser.error("empty comparison command")
+    if not (args.oracle or args.owner or args.self_test):
+        parser.error("supply --oracle or --owner for a comparison")
+    if args.owner and args.self_test:
+        parser.error("use --oracle or the Python reference for injected defects")
 
     def subjects_for(mutant: str | None = None) -> list:
         subjects: list = []
@@ -478,7 +498,7 @@ def main() -> int:
             subjects.append(ExternalOwner(args.owner))
         return subjects
 
-    def run(subjects: list, traces: int) -> tuple[int, collections.Counter, AssertionError | None]:
+    def run(subjects: list, traces: int) -> tuple[int, collections.Counter, Mismatch | None]:
         rng = random.Random(args.seed)
         total, codes = 0, collections.Counter()
         try:
@@ -486,7 +506,7 @@ def main() -> int:
                 compared, reached = run_trace(generate(rng, rng.randint(1, 16), True), subjects)
                 total += compared
                 codes.update(reached)
-        except AssertionError as error:
+        except Mismatch as error:
             return total, codes, error
         finally:
             for subject in subjects:
@@ -494,6 +514,15 @@ def main() -> int:
         return total, codes, None
 
     if args.self_test:
+        if len(MUTANTS) != 10 or len(set(MUTANTS)) != 10:
+            parser.error("wrong owner control inventory")
+        clean = subjects_for()
+        if not args.oracle:
+            clean.append(PythonOwner())
+        total, codes, error = run(clean, args.traces)
+        if error or total == 0 or OWNER_CODES - codes.keys():
+            print(f"unchanged owner comparison incomplete: {total} requests, {error}", file=sys.stderr)
+            return 1
         missed = []
         for mutant in MUTANTS:
             _, _, caught = run(subjects_for(mutant), args.traces)
@@ -506,10 +535,11 @@ def main() -> int:
     if error is not None:
         print(f"conformance: FAILED: {error}")
         return 1
-    names = ["the Python owner"] + ([os.path.basename(args.owner[0])] if args.owner else [])
+    names = (["the Python owner"] if args.oracle else []) + ([os.path.basename(args.owner[0])] if args.owner else [])
     reference = "the verified Lean model" if args.oracle else "the Python owner"
-    print(f"conformance: {args.traces} traces, {total} requests; {' and '.join(names)} answer like {reference}; "
-          f"no request executed twice; {len(codes)} outcomes and codes reached")
+    print(f"conformance: {args.traces} traces, {total} requests. Reference: {reference}. "
+          f"Compared: {', '.join(names)}. Python recorded no repeated execution. "
+          f"Reached {len(codes)} outcomes and codes.")
     missing = sorted(OWNER_CODES - codes.keys())
     if missing:
         print(f"the traces never reached: {', '.join(missing)}")

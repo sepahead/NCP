@@ -17,7 +17,7 @@ resolver = "2"
 
 [dependencies]
 serde = { version = "=1.0.228", features = ["derive"] }
-serde_json = { version = "=1.0.150", features = ["float_roundtrip"] }
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
 sha2 = "=0.10.9"
 
 [lints.rust]

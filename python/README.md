@@ -201,4 +201,9 @@ python -m ncp conformance --decoder PROGRAM --owner PROGRAM   # another implemen
 ```
 
 `NCP_RUST_EXAMPLES=<directory of the Rust examples>` also runs a session with the Rust owner.
+The external owner interface cannot stop an owner during a call sequence.
+With the supplied vectors it runs nine of ten scenarios. The command returns 3 for this partial check.
+It returns 1 for a comparison failure. Run `python -m ncp conformance` for all Python cases.
+The native Rust test `owner_scenarios` checks all ten scenarios, including the stop.
+Use `--vectors` only for a named alternative input. It cannot certify the package copy.
 The SDK is tested on Linux and macOS. Windows lacks Unix domain sockets in Python, and a pipe receive timeout fails there because `select` accepts only sockets. Pipes without timeouts and TCP are not tested on Windows.

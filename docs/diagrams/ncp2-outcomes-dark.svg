@@ -1,74 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="1425" viewBox="0 0 1600 1425" role="img" aria-labelledby="ncp2-outcomes-title ncp2-outcomes-desc">
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="1360" viewBox="0 0 1600 1360" role="img" aria-labelledby="ncp2-outcomes-title ncp2-outcomes-desc">
 <title id="ncp2-outcomes-title">What an NCP 2 response tells the client</title>
-<desc id="ncp2-outcomes-desc">Every response is ok, declined, rejected, or ended. Eight cards show what happens to damaged, lost, repeated, and late messages, after an owner failure, a restart or a stop of the owner, and when the connection breaks. At most one call is possibly executed. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
+<desc id="ncp2-outcomes-desc">Each reply is ok, declined, rejected or ended. Eight examples distinguish a failed delivery from a step that never started. Only the last call in a session can remain uncertain. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
 <pattern id="ncp2-outcomes-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#F47E4E" stroke-width="3"/></pattern>
 </defs>
-<rect width="1600" height="1425" fill="#1A1A19"/>
+<rect width="1600" height="1360" fill="#1A1A19"/>
 <path d="M52 66 L1548 66" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
 <path d="M52 66 L260 66" stroke="#F47E4E" stroke-width="7" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="156" width="350" height="337" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
+<rect x="52" y="156" width="350" height="304" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
 <path d="M52 170 L52 170 Q52 156 66 156 L388 156 Q402 156 402 170 L402 170 Z" fill="#34CEB7"/>
 <path d="M78 268 L376 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="434" y="156" width="350" height="337" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
+<rect x="434" y="156" width="350" height="304" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
 <path d="M434 170 L434 170 Q434 156 448 156 L770 156 Q784 156 784 170 L784 170 Z" fill="#34CEB7"/>
 <path d="M460 268 L758 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="816" y="156" width="350" height="337" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
+<rect x="816" y="156" width="350" height="304" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
 <path d="M816 170 L816 170 Q816 156 830 156 L1152 156 Q1166 156 1166 170 L1166 170 Z" fill="#5DA3FF"/>
 <path d="M842 268 L1140 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="1198" y="156" width="350" height="337" rx="14" fill="#232321" stroke="#F57676" stroke-width="3"/>
+<rect x="1198" y="156" width="350" height="304" rx="14" fill="#232321" stroke="#F57676" stroke-width="3"/>
 <path d="M1198 170 L1198 170 Q1198 156 1212 156 L1534 156 Q1548 156 1548 170 L1548 170 Z" fill="#F57676"/>
 <path d="M1224 268 L1522 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="585" width="350" height="271" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M52 599 L52 599 Q52 585 66 585 L388 585 Q402 585 402 599 L402 599 Z" fill="#5DA3FF"/>
-<path d="M78 697 L376 697" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="434" y="585" width="350" height="271" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M434 599 L434 599 Q434 585 448 585 L770 585 Q784 585 784 599 L784 599 Z" fill="#5DA3FF"/>
-<path d="M460 697 L758 697" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="816" y="585" width="350" height="271" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M816 599 L816 599 Q816 585 830 585 L1152 585 Q1166 585 1166 599 L1166 599 Z" fill="#5DA3FF"/>
-<path d="M842 697 L1140 697" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="1198" y="585" width="350" height="271" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M1198 599 L1198 599 Q1198 585 1212 585 L1534 585 Q1548 585 1548 599 L1548 599 Z" fill="#5DA3FF"/>
-<path d="M1224 697 L1522 697" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="884" width="350" height="304" rx="14" fill="#232321" stroke="#F57676" stroke-width="3"/>
-<path d="M52 898 L52 898 Q52 884 66 884 L388 884 Q402 884 402 898 L402 898 Z" fill="#F57676"/>
-<path d="M78 996 L376 996" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="434" y="884" width="350" height="304" rx="14" fill="#232321" stroke="#F57676" stroke-width="3"/>
-<path d="M434 898 L434 898 Q434 884 448 884 L770 884 Q784 884 784 898 L784 898 Z" fill="#F57676"/>
-<path d="M460 996 L758 996" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="816" y="884" width="350" height="304" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M816 898 L816 898 Q816 884 830 884 L1152 884 Q1166 884 1166 898 L1166 898 Z" fill="#5DA3FF"/>
-<path d="M842 996 L1140 996" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="1198" y="884" width="350" height="304" rx="14" fill="#232321" stroke="#F57676" stroke-width="3"/>
-<path d="M1198 898 L1198 898 Q1198 884 1212 884 L1534 884 Q1548 884 1548 898 L1548 898 Z" fill="#F57676"/>
-<path d="M1224 996 L1522 996" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="1222" width="1496" height="163" rx="10" fill="#272724"/>
-<rect x="52" y="1222" width="10" height="163" rx="5" fill="#F47E4E"/>
+<rect x="52" y="552" width="350" height="272" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
+<path d="M52 566 L52 566 Q52 552 66 552 L388 552 Q402 552 402 566 L402 566 Z" fill="#5DA3FF"/>
+<path d="M78 632 L376 632" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="434" y="552" width="350" height="272" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
+<path d="M434 566 L434 566 Q434 552 448 552 L770 552 Q784 552 784 566 L784 566 Z" fill="#5DA3FF"/>
+<path d="M460 632 L758 632" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="816" y="552" width="350" height="272" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
+<path d="M816 566 L816 566 Q816 552 830 552 L1152 552 Q1166 552 1166 566 L1166 566 Z" fill="#5DA3FF"/>
+<path d="M842 632 L1140 632" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="1198" y="552" width="350" height="272" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
+<path d="M1198 566 L1198 566 Q1198 552 1212 552 L1534 552 Q1548 552 1548 566 L1548 566 Z" fill="#5DA3FF"/>
+<path d="M1224 632 L1522 632" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="852" width="350" height="271" rx="14" fill="#232321" stroke="#F57676" stroke-width="3"/>
+<path d="M52 866 L52 866 Q52 852 66 852 L388 852 Q402 852 402 866 L402 866 Z" fill="#F57676"/>
+<path d="M78 964 L376 964" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="434" y="852" width="350" height="271" rx="14" fill="#232321" stroke="#F57676" stroke-width="3"/>
+<path d="M434 866 L434 866 Q434 852 448 852 L770 852 Q784 852 784 866 L784 866 Z" fill="#F57676"/>
+<path d="M460 964 L758 964" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="816" y="852" width="350" height="271" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
+<path d="M816 866 L816 866 Q816 852 830 852 L1152 852 Q1166 852 1166 866 L1166 866 Z" fill="#5DA3FF"/>
+<path d="M842 964 L1140 964" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="1198" y="852" width="350" height="271" rx="14" fill="#232321" stroke="#F57676" stroke-width="3"/>
+<path d="M1198 866 L1198 866 Q1198 852 1212 852 L1534 852 Q1548 852 1548 866 L1548 866 Z" fill="#F57676"/>
+<path d="M1224 964 L1522 964" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="1157" width="1496" height="163" rx="10" fill="#272724"/>
+<rect x="52" y="1157" width="10" height="163" rx="5" fill="#F47E4E"/>
 <text x="52" y="46" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">NCP 2 OUTCOMES</text>
-<text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">Four outcomes, and one honest unknown</text>
+<text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">What can a client conclude about a step?</text>
 <text x="78" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">ok</text>
 <text x="78" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">It ran once</text>
 <text x="78" y="306" class="r" font-size="25" fill="#F2F1ED">The owner ran the request</text>
 <text x="78" y="339" class="r" font-size="25" fill="#F2F1ED">once. The body is its</text>
-<text x="78" y="372" class="r" font-size="25" fill="#F2F1ED">result. The session</text>
-<text x="78" y="405" class="r" font-size="25" fill="#F2F1ED">continues.</text>
+<text x="78" y="372" class="r" font-size="25" fill="#F2F1ED">result. Only close ends the</text>
+<text x="78" y="405" class="r" font-size="25" fill="#F2F1ED">session here.</text>
 <text x="460" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">declined</text>
 <text x="460" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">It never runs</text>
-<text x="460" y="306" class="r" font-size="25" fill="#F2F1ED">The owner kept the</text>
-<text x="460" y="339" class="r" font-size="25" fill="#F2F1ED">request and did not run it,</text>
-<text x="460" y="372" class="r" font-size="25" fill="#F2F1ED">for example a body that</text>
-<text x="460" y="405" class="r" font-size="25" fill="#F2F1ED">the application finds</text>
-<text x="460" y="438" class="r" font-size="25" fill="#F2F1ED">invalid. It never runs. The</text>
-<text x="460" y="471" class="r" font-size="25" fill="#F2F1ED">session continues.</text>
+<text x="460" y="306" class="r" font-size="25" fill="#F2F1ED">The owner admitted the</text>
+<text x="460" y="339" class="r" font-size="25" fill="#F2F1ED">request but took no action.</text>
+<text x="460" y="372" class="r" font-size="25" fill="#F2F1ED">It kept the reply. The</text>
+<text x="460" y="405" class="r" font-size="25" fill="#F2F1ED">client can continue.</text>
 <text x="842" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">rejected</text>
-<text x="842" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">Only for open</text>
-<text x="842" y="306" class="r" font-size="25" fill="#F2F1ED">The owner opened no</text>
-<text x="842" y="339" class="r" font-size="25" fill="#F2F1ED">session for this open, for</text>
-<text x="842" y="372" class="r" font-size="25" fill="#F2F1ED">example a wrong contract.</text>
-<text x="842" y="405" class="r" font-size="25" fill="#F2F1ED">For any other request, the</text>
-<text x="842" y="438" class="r" font-size="25" fill="#F2F1ED">client ends the session.</text>
+<text x="842" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">Frame not admitted</text>
+<text x="842" y="306" class="r" font-size="25" fill="#F2F1ED">For open, try a corrected</text>
+<text x="842" y="339" class="r" font-size="25" fill="#F2F1ED">opening. For a step, stop.</text>
+<text x="842" y="372" class="r" font-size="25" fill="#F2F1ED">A previous copy could</text>
+<text x="842" y="405" class="r" font-size="25" fill="#F2F1ED">have run.</text>
 <text x="1224" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">ended</text>
 <text x="1224" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">The session is over</text>
 <text x="1224" y="306" class="r" font-size="25" fill="#F2F1ED">The session cannot</text>
@@ -76,53 +73,51 @@
 <text x="1224" y="372" class="r" font-size="25" fill="#F2F1ED">whether the request ran,</text>
 <text x="1224" y="405" class="r" font-size="25" fill="#F2F1ED">did not run, or possibly</text>
 <text x="1224" y="438" class="r" font-size="25" fill="#F2F1ED">ran.</text>
-<text x="52" y="559" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">WHEN SOMETHING GOES WRONG</text>
-<text x="78" y="645" class="s" font-size="28" fill="#F2F1ED" font-weight="700">A message is</text>
-<text x="78" y="677" class="s" font-size="28" fill="#F2F1ED" font-weight="700">damaged</text>
-<text x="78" y="735" class="r" font-size="25" fill="#F2F1ED">The receiver computes the</text>
-<text x="78" y="768" class="r" font-size="25" fill="#F2F1ED">fingerprint again and finds</text>
-<text x="78" y="801" class="r" font-size="25" fill="#F2F1ED">a difference. No damaged</text>
-<text x="78" y="834" class="r" font-size="25" fill="#F2F1ED">request runs.</text>
-<text x="460" y="645" class="s" font-size="28" fill="#F2F1ED" font-weight="700">A message is lost</text>
-<text x="460" y="735" class="r" font-size="25" fill="#F2F1ED">The client sends the same</text>
-<text x="460" y="768" class="r" font-size="25" fill="#F2F1ED">request again. The owner</text>
-<text x="460" y="801" class="r" font-size="25" fill="#F2F1ED">sends its kept response</text>
-<text x="460" y="834" class="r" font-size="25" fill="#F2F1ED">again: the step ran once.</text>
-<text x="842" y="645" class="s" font-size="28" fill="#F2F1ED" font-weight="700">A message arrives</text>
-<text x="842" y="677" class="s" font-size="28" fill="#F2F1ED" font-weight="700">twice</text>
-<text x="842" y="735" class="r" font-size="25" fill="#F2F1ED">The owner recognizes the</text>
-<text x="842" y="768" class="r" font-size="25" fill="#F2F1ED">copy and sends its kept</text>
-<text x="842" y="801" class="r" font-size="25" fill="#F2F1ED">response again. The step</text>
-<text x="842" y="834" class="r" font-size="25" fill="#F2F1ED">ran once.</text>
-<text x="1224" y="645" class="s" font-size="28" fill="#F2F1ED" font-weight="700">An old copy arrives</text>
-<text x="1224" y="677" class="s" font-size="28" fill="#F2F1ED" font-weight="700">late</text>
-<text x="1224" y="735" class="r" font-size="25" fill="#F2F1ED">The owner rejects it,</text>
-<text x="1224" y="768" class="r" font-size="25" fill="#F2F1ED">because a later request</text>
-<text x="1224" y="801" class="r" font-size="25" fill="#F2F1ED">already ran. Nothing runs</text>
-<text x="1224" y="834" class="r" font-size="25" fill="#F2F1ED">again.</text>
-<text x="78" y="944" class="s" font-size="28" fill="#F2F1ED" font-weight="700">The owner fails in a</text>
-<text x="78" y="976" class="s" font-size="28" fill="#F2F1ED" font-weight="700">step</text>
-<text x="78" y="1034" class="r" font-size="25" fill="#F2F1ED">It answers ended with the</text>
-<text x="78" y="1067" class="r" font-size="25" fill="#F2F1ED">code owner_failure. The</text>
-<text x="78" y="1100" class="r" font-size="25" fill="#F2F1ED">step possibly ran.</text>
-<text x="460" y="944" class="s" font-size="28" fill="#F2F1ED" font-weight="700">The owner restarts</text>
-<text x="460" y="1034" class="r" font-size="25" fill="#F2F1ED">A later request gets</text>
-<text x="460" y="1067" class="r" font-size="25" fill="#F2F1ED">session_expired: it</text>
-<text x="460" y="1100" class="r" font-size="25" fill="#F2F1ED">possibly ran. A new</text>
-<text x="460" y="1133" class="r" font-size="25" fill="#F2F1ED">opening has a new nonce,</text>
-<text x="460" y="1166" class="r" font-size="25" fill="#F2F1ED">so no old copy runs again.</text>
-<text x="842" y="944" class="s" font-size="28" fill="#F2F1ED" font-weight="700">The owner stops</text>
-<text x="842" y="1034" class="r" font-size="25" fill="#F2F1ED">It answers ended with the</text>
-<text x="842" y="1067" class="r" font-size="25" fill="#F2F1ED">code shutdown. The</text>
-<text x="842" y="1100" class="r" font-size="25" fill="#F2F1ED">request did not run, and it</text>
-<text x="842" y="1133" class="r" font-size="25" fill="#F2F1ED">never will.</text>
-<text x="1224" y="944" class="s" font-size="28" fill="#F2F1ED" font-weight="700">The connection</text>
-<text x="1224" y="976" class="s" font-size="28" fill="#F2F1ED" font-weight="700">breaks</text>
-<text x="1224" y="1034" class="r" font-size="25" fill="#F2F1ED">The session ends. The</text>
-<text x="1224" y="1067" class="r" font-size="25" fill="#F2F1ED">request without a response</text>
-<text x="1224" y="1100" class="r" font-size="25" fill="#F2F1ED">possibly ran.</text>
-<text x="84" y="1260" class="s" font-size="24" fill="#ABA9A0" font-weight="600">POSSIBLY EXECUTED</text>
-<text x="84" y="1298" class="r" font-size="25" fill="#F2F1ED">In a session, at most one call can be possibly executed, and it is always the last one. Forty-eight Lean 4 claims cover the owner,</text>
-<text x="84" y="1331" class="r" font-size="25" fill="#F2F1ED">client, Lockstep, and Rounds models; exhaustive SDK checks cover 5.15 million Python states (up to two faults) and 36,352</text>
-<text x="84" y="1364" class="r" font-size="25" fill="#F2F1ED">compiled Rust worlds (up to three faults), with zero false reports.</text>
+<text x="52" y="526" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">WHEN SOMETHING GOES WRONG</text>
+<text x="78" y="612" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Bad frame</text>
+<text x="78" y="670" class="r" font-size="25" fill="#F2F1ED">The owner discards it. A</text>
+<text x="78" y="703" class="r" font-size="25" fill="#F2F1ED">notice without a request</text>
+<text x="78" y="736" class="r" font-size="25" fill="#F2F1ED">name needs a matching</text>
+<text x="78" y="769" class="r" font-size="25" fill="#F2F1ED">chain to rule out a start.</text>
+<text x="460" y="612" class="s" font-size="28" fill="#F2F1ED" font-weight="700">A reply is lost</text>
+<text x="460" y="670" class="r" font-size="25" fill="#F2F1ED">On Zenoh the client can</text>
+<text x="460" y="703" class="r" font-size="25" fill="#F2F1ED">send the same bytes again.</text>
+<text x="460" y="736" class="r" font-size="25" fill="#F2F1ED">On a broken pipe it must</text>
+<text x="460" y="769" class="r" font-size="25" fill="#F2F1ED">stop.</text>
+<text x="842" y="612" class="s" font-size="28" fill="#F2F1ED" font-weight="700">A step arrives twice</text>
+<text x="842" y="670" class="r" font-size="25" fill="#F2F1ED">While the owner holds its</text>
+<text x="842" y="703" class="r" font-size="25" fill="#F2F1ED">reply, an exact copy gets</text>
+<text x="842" y="736" class="r" font-size="25" fill="#F2F1ED">that reply again. No</text>
+<text x="842" y="769" class="r" font-size="25" fill="#F2F1ED">second start.</text>
+<text x="1224" y="612" class="s" font-size="28" fill="#F2F1ED" font-weight="700">A late copy</text>
+<text x="1224" y="670" class="r" font-size="25" fill="#F2F1ED">Once the same opening</text>
+<text x="1224" y="703" class="r" font-size="25" fill="#F2F1ED">admits a later request, the</text>
+<text x="1224" y="736" class="r" font-size="25" fill="#F2F1ED">owner rejects the copy.</text>
+<text x="1224" y="769" class="r" font-size="25" fill="#F2F1ED">The first one may have</text>
+<text x="1224" y="802" class="r" font-size="25" fill="#F2F1ED">run.</text>
+<text x="78" y="912" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Application error</text>
+<text x="78" y="1002" class="r" font-size="25" fill="#F2F1ED">After owner_failure the</text>
+<text x="78" y="1035" class="r" font-size="25" fill="#F2F1ED">client cannot tell whether</text>
+<text x="78" y="1068" class="r" font-size="25" fill="#F2F1ED">the application began the</text>
+<text x="78" y="1101" class="r" font-size="25" fill="#F2F1ED">step.</text>
+<text x="460" y="912" class="s" font-size="28" fill="#F2F1ED" font-weight="700">The owner restarts</text>
+<text x="460" y="1002" class="r" font-size="25" fill="#F2F1ED">It can lose its reply. A new</text>
+<text x="460" y="1035" class="r" font-size="25" fill="#F2F1ED">opening needs a fresh</text>
+<text x="460" y="1068" class="r" font-size="25" fill="#F2F1ED">nonce. A fresh request</text>
+<text x="460" y="1101" class="r" font-size="25" fill="#F2F1ED">could repeat the action.</text>
+<text x="842" y="912" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Planned stop</text>
+<text x="842" y="1002" class="r" font-size="25" fill="#F2F1ED">A shutdown reply bound</text>
+<text x="842" y="1035" class="r" font-size="25" fill="#F2F1ED">to the step rules out a</text>
+<text x="842" y="1068" class="r" font-size="25" fill="#F2F1ED">start. Silence alone cannot</text>
+<text x="842" y="1101" class="r" font-size="25" fill="#F2F1ED">do this.</text>
+<text x="1224" y="912" class="s" font-size="28" fill="#F2F1ED" font-weight="700">The connection</text>
+<text x="1224" y="944" class="s" font-size="28" fill="#F2F1ED" font-weight="700">breaks</text>
+<text x="1224" y="1002" class="r" font-size="25" fill="#F2F1ED">End the session. A step</text>
+<text x="1224" y="1035" class="r" font-size="25" fill="#F2F1ED">with no answer possibly</text>
+<text x="1224" y="1068" class="r" font-size="25" fill="#F2F1ED">ran. Reconcile the state</text>
+<text x="1224" y="1101" class="r" font-size="25" fill="#F2F1ED">before continuing.</text>
+<text x="84" y="1195" class="s" font-size="24" fill="#ABA9A0" font-weight="600">POSSIBLY EXECUTED</text>
+<text x="84" y="1233" class="r" font-size="25" fill="#F2F1ED">In a session, at most one call can be possibly executed, and it is always the last one. The Lean models state the conditions for</text>
+<text x="84" y="1266" class="r" font-size="25" fill="#F2F1ED">that rule. The bounded core searches found no false report in 5.15 million Python states (up to two faults) and 35,947 Rust states</text>
+<text x="84" y="1299" class="r" font-size="25" fill="#F2F1ED">(up to three faults). The two searches use different scripts.</text>
 </svg>

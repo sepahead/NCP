@@ -10,20 +10,13 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from evidence_rows import fault_trials
 
-def _schedule_matches(rows: list[dict], order: list[dict]) -> bool:
-    """Every scheduled trial appears with its exact scheduled identity and multiplicity."""
-    if len(rows) != len(order):
-        return False
-    if not order:
-        return True
-    fields = tuple(sorted(order[0].keys()))
-    expected = Counter(tuple(item.get(k) for k in fields) for item in order)
-    actual = Counter(tuple(row.get(k) for k in fields) for row in rows)
-    return actual == expected
 
 TIMEOUT_S = 2.0
 # The view of a stalled step: revision 7 of the SDKs names the client's time limit with the local
@@ -51,8 +44,7 @@ HYPOTHESES = {
 
 def main() -> None:
     results = Path(sys.argv[1])
-    schedule = json.loads((results / "schedule.json").read_text())
-    rows = [json.loads(line) for line in (results / "trials.jsonl").read_text().splitlines() if line.strip()]
+    schedule, rows = fault_trials(results, HERE, "socket")
     failed_to_run = [
         f"{r['scenario']} {r['owner']} owner {r['client']} client {r['binding']} block {r['block']} #{r['index']}"
         for r in rows
@@ -74,7 +66,7 @@ def main() -> None:
         label = f"{key} block {row['block']} #{row['index']}"
         if row["scenario"] == "kill-client":
             entry["owner_served_again"] += bool(result["owner_served_again"])
-            if not result["owner_served_again"]:
+            if not result["owner_served_again"] or result["serve_again_seconds"] > 10:
                 violations["E6"].append(label)
             continue
         error = result.get("error")
@@ -117,7 +109,7 @@ def main() -> None:
             views.get(str(-plan["oversize_request_k"])) == "refused_before_sending" and result["completed"]
         ):
             violations["E8"].append(label)
-    all_ran = not failed_to_run and _schedule_matches(rows, schedule["order"])
+    all_ran = not failed_to_run
     decided = {
         name: {"criterion": text, "violations": violations.get(name, []), "holds": all_ran and not violations.get(name)}
         for name, text in HYPOTHESES.items()
@@ -143,6 +135,8 @@ def main() -> None:
     print("trials by combination:", {k: v["trials"] for k, v in sorted(combos.items())})
     for name, entry in decided.items():
         print(name, "holds" if entry["holds"] else "does not hold", entry["violations"][:5])
+    if not all(item["holds"] is True for item in decided.values()):
+        raise SystemExit("one or more hypotheses failed or remain undecided")
 
 
 if __name__ == "__main__":

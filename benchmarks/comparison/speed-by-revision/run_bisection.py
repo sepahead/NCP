@@ -359,6 +359,7 @@ def report(out: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--also", help="append one exact source commit to all stages")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("prepare")
     p.add_argument("work", type=Path)
@@ -375,6 +376,21 @@ def main() -> None:
     p = sub.add_parser("report")
     p.add_argument("out", type=Path)
     args = parser.parse_args()
+    if args.also:
+        oid = git("rev-parse", "--verify", "--end-of-options", args.also + "^{commit}").decode().strip()
+        if args.also != oid or any(short(c) == short(oid) for c, _, _ in COMMITS):
+            parser.error("--also needs a full commit ID distinct from all other inputs")
+        date = git("log", "-1", "--format=%cs", oid).decode().strip()
+        COMMITS.append((oid, "review " + short(oid), date))
+    if args.command == "run":
+        if args.rounds < 1:
+            parser.error("--rounds must be positive")
+        if args.out.exists() and any(args.out.iterdir()):
+            parser.error("use an empty output directory for each run")
+    if args.command in ("count", "report"):
+        expected = [{"commit": c, "label": label, "date": date} for c, label, date in COMMITS]
+        if json.loads((args.out / "schedule.json").read_bytes())["commits"] != expected:
+            parser.error("requested revision list differs from the schedule")
     if args.command == "prepare":
         prepare(args.work.resolve())
     elif args.command == "run":

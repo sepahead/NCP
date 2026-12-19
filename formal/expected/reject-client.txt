@@ -1,0 +1,3 @@
+ProjectionControls.lean:18:89: error: Tactic `decide` proved that the proposition
+  (clientStep (fun x => 0) client (ClientEvent.send Op.openSession 0)).pending = some control
+is false

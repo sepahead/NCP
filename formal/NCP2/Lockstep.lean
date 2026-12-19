@@ -1,7 +1,8 @@
 /-
 Lockstep revision 5, after core admission and application validation.
 Opening numbers and history numbers stand for fresh nonces. A snapshot is an
-observation of the clock with a ghost count of starts. Any observation may be saved.
+observation of the clock with a start count used only in statements and proofs.
+Restart selects an actual saved entry by position, with the most recent at zero.
 -/
 import NCP2.ClientModel
 
@@ -68,34 +69,36 @@ def execute (w : World) (o : Opening) (r : Step) (result : Option Id) : Option W
   else none
 
 /-- Rule 5.7 permits resetting the term independently of retaining the history.
-The caller chooses history retention. Only the proof checks the start count. -/
-def restore (w : World) (p : Snapshot) (keepHistory keepTerm : Bool) : World :=
-  if p ∈ w.saved then
+An index selects the saved observation without reading its proof count.
+The index is a model input. The wire format has no such field. -/
+def restore (w : World) (slot : Nat) (keepHistory keepTerm : Bool) : World :=
+  match w.saved[slot]? with
+  | some p =>
     { w with clock := { p.known with history := if keepHistory then p.known.history else w.fresh },
              term := if keepTerm then p.term else 0, live := [], holder := none,
              epoch := w.epoch + 1, fresh := w.fresh + 1 }
-  else w
+  | none => w
 
 inductive Event where
   | openSession (reader : Bool)
   | takeover (o : Opening) (term : Nat)
   | advance (o : Opening) (r : Step) (result : Option Id)
   | save
-  | restart (p : Snapshot) (keepHistory keepTerm : Bool)
+  | restart (slot : Nat) (keepHistory keepTerm : Bool)
 
 def transition (w : World) : Event → World
   | .openSession reader => (observe w reader).1
   | .takeover o term => (take w o term).getD w
   | .advance o r result => (execute w o r result).getD w
   | .save => { w with saved := snapshot w :: w.saved }
-  | .restart p h t => restore w p h t
+  | .restart slot h t => restore w slot h t
 
 def run (w : World) (events : List Event) : World := events.foldl transition w
 
 /-- Rule 5.7 is an obligation on the operator. Every request to retain history
 must refer to an observation with no subsequent starts, even across restarts. -/
 def SafeRestart (w : World) : Event → Prop
-  | .restart p true _ => p.count = w.starts.length
+  | .restart slot true _ => ∀ p, w.saved[slot]? = some p → p.count = w.starts.length
   | _ => True
 
 def SafeRestarts (w : World) : List Event → Prop
@@ -112,11 +115,11 @@ def judge (known : Known) (tick : Nat) (identity : Option Id) (taken : Known) : 
 /-- A concrete trace permitted by rule 5.7. No step intervenes. -/
 def reusePrefix : List Event := [.openSession false, .takeover ⟨0, false⟩ 0, .save]
 
-def reuseSuffix (saved : World) : List Event :=
-  [.restart (snapshot saved) true false, .openSession false, .takeover ⟨1, false⟩ 0]
+def reuseSuffix : List Event :=
+  [.restart 0 true false, .openSession false, .takeover ⟨1, false⟩ 0]
 
 def reuseTrace : World × World :=
   let saved := run (initial 0 none none) reusePrefix
-  (saved, run saved (reuseSuffix saved))
+  (saved, run saved reuseSuffix)
 
 end NCP2.Lockstep

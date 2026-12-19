@@ -8,9 +8,9 @@
   "artifacts": [
     {
       "path": "evidence/audit/latent-path-inventory.v1.json",
-      "sha256": "d7209b922fe2b3f6e73be118e19c243112c755a90127abf4a9d55b9518227bb3",
-      "bytes": 789076,
-      "records": 391
+      "sha256": "9464732a17db86c1209f7e80471477def5f0c8dc4b845034eb3ca4af56c15295",
+      "bytes": 803314,
+      "records": 392
     },
     {
       "path": "evidence/audit/requirement-traceability.v1.json",
@@ -53,7 +53,7 @@
     },
     {
       "path": "Cargo.lock",
-      "sha256": "08458b787e912f8910de9f167e9c4604c91cbfcfb42d516fa671c53f1a5ae1cc",
+      "sha256": "ebbd96c5c5458b2437791c9ac7ecd0bf8dc84afdd73889fb12283d4f403b0030",
       "bytes": 93050
     },
     {
@@ -63,7 +63,7 @@
     },
     {
       "path": "evidence/supply-chain/vulnerability-report.v1.json",
-      "sha256": "56c1781bac6cf82166740814bc3c79fb9dad2d9e91dc66be5f4365f8a0522d68",
+      "sha256": "3e79bc9f26fd8e4b9a078c4ec81ba371997d22f1afd1a388c842c018136c87ec",
       "bytes": 2802
     }
   ],

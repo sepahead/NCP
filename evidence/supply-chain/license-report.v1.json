@@ -977,7 +977,7 @@
       "license_file_declared": false
     },
     {
-      "bom_ref": "pkg:cargo/pin-project-lite@0.2.17",
+      "bom_ref": "pkg:cargo/pin-project-lite@0.2.19",
       "license_expression_normalized": "Apache-2.0 OR MIT",
       "license_expression_raw": "Apache-2.0 OR MIT",
       "license_file_declared": false
@@ -1361,7 +1361,7 @@
       "license_file_declared": false
     },
     {
-      "bom_ref": "pkg:cargo/serde_json@1.0.150",
+      "bom_ref": "pkg:cargo/serde_json@1.0.157",
       "license_expression_normalized": "MIT OR Apache-2.0",
       "license_expression_raw": "MIT OR Apache-2.0",
       "license_file_declared": false

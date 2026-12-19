@@ -96,6 +96,7 @@ GENERATOR_OUTPUTS = {
         "docs/diagrams/*.svg",
         "scripts/diagram_font_metrics.v1.json",
     ],
+    "scripts/gen_ncp2_figures.py": ["docs/figures/ncp2/*.svg"],
     "scripts/generate_audit_artifacts.py": ["evidence/audit/*.json"],
     "scripts/generate_b01_review_request.py": [
         "evidence/implementation/requests/B01/review-request.v1.json"
@@ -1306,6 +1307,7 @@ def _generator_inventory(tracked: set[str]) -> list[dict[str, Any]]:
             "ncp-ts/scripts/strict-json.mjs",
             "ncp-ts/scripts/sync-bindings.mjs",
             "scripts/gen_diagrams.py",
+            "scripts/gen_ncp2_figures.py",
             "scripts/plot_perf.py",
         }
     }

@@ -21,6 +21,14 @@ This directory holds the conformance material of two protocol generations.
    python -m ncp conformance --decoder PROGRAM --owner PROGRAM
    ```
 
+   The standard input interface cannot issue a stop. The supplied set runs nine of ten owner scenarios here.
+   The command returns 3 for a partial check and 1 for a comparison failure.
+   Check the remaining scenario through the owner's own stop interface.
+   The native Rust test `owner_scenarios` requires ten scenarios, 82 replies, one stop and one owner change.
+   The Python SDK tests include the same eight-step stop scenario.
+   The default reader checks the package vector digest, revision and case counts.
+   A custom file supplied with `--vectors` gives evidence for that file only.
+
 4. Run the client cases against your client state machine, as [`rust/tests/conformance.rs`](../rust/tests/conformance.rs) does. They give the frames that the client receives and the verdict and state that it must reach.
 5. Fuzz your decoder against the Python one:
 

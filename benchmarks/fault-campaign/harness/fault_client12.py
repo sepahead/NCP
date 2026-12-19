@@ -218,7 +218,8 @@ def main() -> None:
         if read_fd is not None:
             os.close(int(env["RELAY_REPORT_FD"]))
         stdin, stdout = process.stdin, process.stdout
-        assert stdin is not None and stdout is not None
+        if stdin is None or stdout is None:
+            raise RuntimeError("owner process has no pipes")
 
         def write(data: bytes) -> None:
             view = memoryview(data)

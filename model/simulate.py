@@ -250,7 +250,8 @@ class Machines:
             return "declined", verdict.code, "no", None
         if isinstance(verdict, C.Rejected):
             return "rejected", verdict.code, None, None
-        assert isinstance(verdict, C.Ended), verdict
+        if not isinstance(verdict, C.Ended):
+            raise RuntimeError(f"unrecognized verdict: {verdict!r}")
         executed = verdict.executed.value
         if self.mutant == "client_timeout_not_executed" and verdict.code == "local.timeout":
             executed = "no"
@@ -528,9 +529,15 @@ def main() -> int:
     parser.add_argument("--script", choices=tuple(SCRIPTS) + ("all",), default="all")
     parser.add_argument("--self-test", action="store_true", help="require a violation for each known defect")
     args = parser.parse_args()
+    if args.faults < 0:
+        parser.error("require --faults >= 0")
     networks = ("message", "stream") if args.network == "both" else (args.network,)
     scripts = tuple(SCRIPTS) if args.script == "all" else (args.script,)
     if args.self_test:
+        targets = dict(zip(MUTANTS, ("P3", "P2", "P6", "P7", "progress", "P5", "P1",
+                                     "P5", "P4", "P5", "P5", "P5", "P5"), strict=True))
+        if len(targets) != 13:
+            parser.error("wrong core control inventory")
         missed = []
         for mutant in MUTANTS:
             found = None
@@ -539,6 +546,9 @@ def main() -> int:
                     try:
                         Search(script, network, args.faults, mutant).run()
                     except Violation as violation:
+                        if violation.prop != targets[mutant]:
+                            print(f"{mutant}: expected {targets[mutant]}, found {violation}", file=sys.stderr)
+                            return 1
                         found = (network, script, violation)
                         break
                 if found:

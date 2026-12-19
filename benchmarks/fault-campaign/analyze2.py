@@ -12,6 +12,10 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from evidence_rows import fault_trials
+
 TIMEOUT_S = 2.0
 SOAK_FIELDS = ("client_rss_kb", "owner_rss_kb", "client_fds", "owner_fds")
 
@@ -45,8 +49,7 @@ def soak(row: dict, drop_last: bool) -> dict:
 
 def main() -> None:
     results = Path(sys.argv[1])
-    schedule = json.loads((results / "schedule.json").read_text())
-    rows = [json.loads(line) for line in (results / "trials.jsonl").read_text().splitlines() if line.strip()]
+    schedule, rows = fault_trials(results, HERE, "pipe")
     trials = [row for row in rows if row["scenario"] != "soak"]
     drop_last = schedule["protocol"] in ("PROTOCOL-3.md", "PROTOCOL-12.md")
     rev7 = schedule["protocol"] == "PROTOCOL-12.md"
@@ -66,7 +69,7 @@ def main() -> None:
         label = f"{row['scenario']} {row['owner']} block {row['block']} #{row['index']}"
         if row["scenario"] == "kill-client":
             entry["owner_exited"] += bool(result["owner_exited"])
-            if not result["owner_exited"]:
+            if not result["owner_exited"] or result["owner_exit_seconds"] > 10:
                 violations["E6"].append(label)
             continue
         entry["completed"] += bool(result["completed"])
@@ -113,7 +116,7 @@ def main() -> None:
         and all(len(s["descriptors"][side]) == 1 for side in ("client", "owner"))
         for s in soaks
     )
-    all_ran = not failed_to_run and len(rows) == len(schedule["order"])
+    all_ran = not failed_to_run
     hypotheses = {
         "E1": "No trial accepts a wrong result.",
         "E2": "In every trial, the owner executes each step at most once, in order.",
@@ -133,7 +136,7 @@ def main() -> None:
         "criterion": "In each soak, every call returns the right result, the memory of client and owner grows by "
         "less than 10 % after the first tenth, and their open descriptors stay constant after the first tenth"
         + (", except in the last sample." if drop_last else "."),
-        "holds": all_ran and soak_ok and len(soaks) == 3 * (1 if schedule.get("smoke") else 3),
+        "holds": all_ran and soak_ok and len(soaks) == 9,
     }
     analysis = {
         "protocol": schedule["protocol"],
@@ -164,6 +167,8 @@ def main() -> None:
             print(f"soak {s['kind']} block {s['block']}: not valid")
     for name, entry in decided.items():
         print(name, "holds" if entry["holds"] else "does not hold", entry.get("violations", [])[:5])
+    if not all(item["holds"] is True for item in decided.values()):
+        raise SystemExit("one or more hypotheses failed or remain undecided")
 
 
 if __name__ == "__main__":

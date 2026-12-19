@@ -182,7 +182,12 @@ Installed Python suites require the native reference, buffer, and request-owner 
 Missing probes, empty suites, skipped controls, and imports outside that installation fail the gate.
 Mandatory gate-integrity controls exercise those checks and owned child-process cleanup.
 The complete source roster, including root `Cargo.lock`, must remain unchanged across the run.
-The 21 historical reference files retain their pinned bytes.
+The gate compares 21 files with `8346549`. Nineteen must match byte for byte.
+The Rust manifest and package lock must contain exactly the change from
+`serde_json` 1.0.150 to 1.0.157 and the matching lock checksum. The current
+repository dependency check requires this correction. The gate checks both
+original and updated digests. A reversion or any other edit fails.
+The source checkout differs from the tagged package. No new release is implied.
 Git queries discard inherited Git routing variables and ignore replacement objects.
 These comparisons establish observed byte equality, without an atomic snapshot or universal concurrent-mutation guarantee.
 

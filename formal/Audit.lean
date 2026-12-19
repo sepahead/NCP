@@ -393,7 +393,12 @@ theorem lockstepTermMonotonic : LockstepTermMonotonic := by
 theorem lockstepTermReuse : LockstepTermReuse := by
   refine ⟨?_, rfl, rfl, rfl, rfl, rfl, Nat.lt_succ_self _, rfl⟩
   -- The sole history-retaining restart immediately follows the save.
-  exact ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩
+  refine ⟨trivial, trivial, trivial, ?_, trivial, trivial, trivial⟩
+  intro p found
+  have eq : snapshot (Lockstep.run (initial 0 none none) reusePrefix) = p :=
+    Option.some.inj found
+  subst p
+  rfl
 
 theorem lockstepStepGuard : LockstepStepGuard := by
   constructor
@@ -530,7 +535,7 @@ theorem roundsBarrier : RoundsBarrier := by
 
 theorem lockstepFence : LockstepFence := by
   constructor
-  · intro world saved archived keepHistory keepTerm
+  · intro world slot saved archived keepHistory keepTerm
     simp [restore, archived]
   · intro world opening term taken takeover old different events abandoned request result
     have displaced : taken.holder ≠ some old.nonce := by

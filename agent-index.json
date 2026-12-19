@@ -34,6 +34,7 @@
     {"id": "agent-index", "when": "agent-index.json or a path it names changes", "command": "python3 scripts/check_agent_index.py", "cost": "fast"},
     {"id": "frozen-baselines", "when": "a protocol, schema or vector changes", "command": "python3 scripts/check_wire_baseline.py && python3 scripts/check_released_baselines.py", "cost": "medium"},
     {"id": "ncp2", "when": "python/, rust/, model/, formal/, conformance/, spec/NCP-2*.md, spec/ncp2-rules.json, or the tests of bindings/zenoh change; scripts/check_ncp2.sh --quick while editing", "command": "scripts/check_ncp2.sh", "cost": "medium"},
+    {"id": "ncp2-measurements", "when": "the NCP 2 NEST content or fault analyses, harness, plans, records or tests change", "command": "python3 -IBS benchmarks/check_measurements.py && python3 -OIBS benchmarks/check_measurements.py", "cost": "fast"},
     {"id": "ncp2-zenoh", "when": "bindings/zenoh/, python/, rust/, or spec/NCP-2*.md changes", "command": "scripts/check_ncp2_zenoh.sh", "cost": "medium"},
     {"id": "ncp2-advisories", "when": "rust/Cargo.toml, rust/Cargo.lock, bindings/zenoh/rust/Cargo.toml or Cargo.lock, or scripts/ncp2-deny-*.toml changes; needs cargo-deny 0.19.9 and fetches the current RustSec database", "command": "scripts/check_ncp2_advisories.sh", "cost": "fast"},
     {"id": "complete-local-gate", "when": "before a release-candidate handoff", "command": "scripts/check.sh", "cost": "full"}

@@ -3373,21 +3373,21 @@ def ncp2_call() -> Canvas:
         ),
         (
             "2",
-            "The receipt rides along",
-            "Each later request carries the identity of the last response: the SHA-256 fingerprint "
-            "of its bytes. That is the acknowledgement, so a step needs one round trip, not two.",
+            "Acknowledge the last reply",
+            "Each later request carries the digest of the last reply that the client accepted. "
+            "This acknowledges that reply in the same round trip as the next step.",
         ),
         (
             "3",
             "A response is lost",
-            "On a link that can lose messages, the client sends the same request again. The owner "
-            "sends its kept response again and does not execute the step a second time.",
+            "On Zenoh the client can send the same bytes again. If the owner still holds the "
+            "reply, it returns that reply. A broken pipe ends the session.",
         ),
         (
             "4",
             "One hash chain",
-            "Each response names its request, and each request names the response before it. The "
-            "identity of the last response commits to the whole session.",
+            "The reply to each admitted request names that request. Each request after open names "
+            "the previous reply. Rejections and retries need a separate record.",
         ),
     ]
     boxes = []
@@ -3425,9 +3425,9 @@ def ncp2_call() -> Canvas:
             "boundary",
             bottom + 26,
             "AFTER A FAILURE",
-            "If the owner fails while it executes a step, the response says so, and the step is possibly "
-            "executed. If the connection breaks, the request without a response is possibly executed. "
-            "In either case, at most one call of the session is uncertain, and the session ends.",
+            "After owner_failure or a broken connection without a reply, the last step is possibly "
+            "executed. End the session. A new request in another opening can repeat the effect. "
+            "Check the state first.",
         ).bottom
         + 40
     )
@@ -3501,16 +3501,16 @@ def ncp2_frame() -> Canvas:
                 title="Attachments",
                 number="3",
                 accent="turquoise",
-                body="Binary arrays, such as the neurons and times of spikes. Each starts at a "
-                "multiple of 8 bytes, so a program reads it in place, without converting it.",
+                body="Binary arrays can hold cell numbers and spike times. Each starts at a "
+                "multiple of 8 bytes from the frame start. Check the type and byte order.",
             ),
             dict(
                 name="frame-digest-card",
                 title="Digest",
                 number="4",
                 accent="bronze",
-                body="SHA-256 of all bytes before it: the frame's identity. The next request "
-                "acknowledges a response by naming it, and transcripts chain frames with it.",
+                body="SHA-256 over all preceding bytes, or HMAC-SHA-256 with a key. The next "
+                "request acknowledges an accepted reply by this identity.",
             ),
         ],
     )
@@ -3528,11 +3528,9 @@ def ncp2_frame() -> Canvas:
         "frame-why",
         cards[0].box.bottom + 34,
         "WHY ONE FINGERPRINT",
-        "A changed bit anywhere in the frame gives another digest, so a receiver that compares "
-        "digests never parses or runs a damaged request; only on a local link may an application "
-        "turn the comparison off. The client chooses the size limit when it opens the session: "
-        "from 64\u00a0KiB to 64\u00a0MiB, 1\u00a0MiB by default. Text and binary data travel in one frame, with "
-        "no Base64 and no second message.",
+        "Check the digest before parsing the text. A mismatch stops the frame. The argument assumes "
+        "that all changes are detected. Only an unauthenticated, protected pipe or Unix socket may "
+        "omit the comparison. The limit at opening ranges from 64\u00a0KiB to 64\u00a0MiB, with 1\u00a0MiB as the default.",
     ).bottom
     return _finish(c, bottom)
 
@@ -3544,12 +3542,11 @@ def ncp2_outcomes() -> Canvas:
         WIDTH,
         1800,
         "What an NCP 2 response tells the client",
-        "Every response is ok, declined, rejected, or ended. Eight cards show what happens to damaged, lost, "
-        "repeated, and late messages, after an owner failure, a restart or a stop of the owner, and when the "
-        "connection breaks. At most one call is possibly executed. "
+        "Each reply is ok, declined, rejected or ended. Eight examples distinguish a failed delivery "
+        "from a step that never started. Only the last call in a session can remain uncertain. "
         f"NCP 2 is UNRELEASED. {NOT_CERTIFICATION}",
     )
-    y = header(c, "NCP 2 OUTCOMES", "Four outcomes, and one honest unknown")
+    y = header(c, "NCP 2 OUTCOMES", "What can a client conclude about a step?")
     outcomes = card_row(
         c,
         y + 10,
@@ -3559,22 +3556,20 @@ def ncp2_outcomes() -> Canvas:
                 title="ok",
                 subtitle="It ran once",
                 accent="turquoise",
-                body="The owner ran the request once. The body is its result. The session continues.",
+                body="The owner ran the request once. The body is its result. Only close ends the session here.",
             ),
             dict(
                 name="outcome-declined",
                 title="declined",
                 subtitle="It never runs",
                 accent="turquoise",
-                body="The owner kept the request and did not run it, for example a body that the "
-                "application finds invalid. It never runs. The session continues.",
+                body="The owner admitted the request but took no action. It kept the reply. The client can continue.",
             ),
             dict(
                 name="outcome-rejected",
                 title="rejected",
-                subtitle="Only for open",
-                body="The owner opened no session for this open, for example a wrong contract. "
-                "For any other request, the client ends the session.",
+                subtitle="Frame not admitted",
+                body="For open, try a corrected opening. For a step, stop. A previous copy could have run.",
             ),
             dict(
                 name="outcome-ended",
@@ -3589,22 +3584,22 @@ def ncp2_outcomes() -> Canvas:
     label_y = outcomes[0].box.bottom + 66
     c.text(MARGIN, label_y, "WHEN SOMETHING GOES WRONG", EYEBROW)
     events = [
-        ("event-damaged", "A message is damaged", "The receiver computes the fingerprint "
-         "again and finds a difference. No damaged request runs."),
-        ("event-lost", "A message is lost", "The client sends the same request again. The "
-         "owner sends its kept response again: the step ran once."),
-        ("event-twice", "A message arrives twice", "The owner recognizes the copy and sends "
-         "its kept response again. The step ran once."),
-        ("event-late", "An old copy arrives late", "The owner rejects it, because a later "
-         "request already ran. Nothing runs again."),
-        ("event-failure", "The owner fails in a step", "It answers ended with the code "
-         "owner_failure. The step possibly ran."),
-        ("event-restart", "The owner restarts", "A later request gets session_expired: it "
-         "possibly ran. A new opening has a new nonce, so no old copy runs again."),
-        ("event-stop", "The owner stops", "It answers ended with the code shutdown. The "
-         "request did not run, and it never will."),
-        ("event-broken", "The connection breaks", "The session ends. The request without a "
-         "response possibly ran."),
+        ("event-damaged", "Bad frame", "The owner discards it. A notice without a request "
+         "name needs a matching chain to rule out a start."),
+        ("event-lost", "A reply is lost", "On Zenoh the client can send the same bytes "
+         "again. On a broken pipe it must stop."),
+        ("event-twice", "A step arrives twice", "While the owner holds its reply, an exact "
+         "copy gets that reply again. No second start."),
+        ("event-late", "A late copy", "Once the same opening admits a later request, "
+         "the owner rejects the copy. The first one may have run."),
+        ("event-failure", "Application error", "After owner_failure the client cannot tell "
+         "whether the application began the step."),
+        ("event-restart", "The owner restarts", "It can lose its reply. A new opening needs "
+         "a fresh nonce. A fresh request could repeat the action."),
+        ("event-stop", "Planned stop", "A shutdown reply bound to the step rules out a start. "
+         "Silence alone cannot do this."),
+        ("event-broken", "The connection breaks", "End the session. A step with no answer "
+         "possibly ran. Reconcile the state before continuing."),
     ]
     first = card_row(
         c,
@@ -3625,9 +3620,9 @@ def ncp2_outcomes() -> Canvas:
         second[0].box.bottom + 34,
         "POSSIBLY EXECUTED",
         "In a session, at most one call can be possibly executed, and it is always the last one. "
-        "Forty-eight Lean 4 claims cover the owner, client, Lockstep, and Rounds models; exhaustive "
-        "SDK checks cover 5.15 million Python states (up to two faults) and 36,352 compiled Rust "
-        "worlds (up to three faults), with zero false reports.",
+        "The Lean models state the conditions for that rule. The bounded core searches found "
+        "no false report in 5.15 million Python states (up to two faults) and 35,947 Rust "
+        "states (up to three faults). The two searches use different scripts.",
     ).bottom
     return _finish(c, bottom)
 
@@ -3642,7 +3637,7 @@ def ncp2_transcript() -> Canvas:
         "A program records each frame before it sends it. Requests and responses name each other by digest, so a session forms one hash chain that a verifier checks. A transcript does not show who produced the frames. "
         f"NCP 2 is UNRELEASED. {NOT_CERTIFICATION}",
     )
-    y = header(c, "NCP 2 TRANSCRIPT", "Every session can be checked afterwards")
+    y = header(c, "NCP 2 TRANSCRIPT", "What does a complete record show?")
     steps = card_row(
         c,
         y + 10,
@@ -3659,17 +3654,16 @@ def ncp2_transcript() -> Canvas:
                 number="2",
                 title="One chain",
                 accent="turquoise",
-                body="Each request names the response before it, and each response names its "
-                "request, by their digests.",
+                body="After open, each admitted request names the preceding reply. Each reply "
+                "in this example names its request.",
             ),
             dict(
                 name="transcript-check",
                 number="3",
                 title="Check afterwards",
                 accent="bronze",
-                body="A verifier recomputes every digest and checks the numbers, the "
-                "acknowledgements, and the chain over the records. A changed, removed, or reordered "
-                "record breaks it.",
+                body="Check the digests, numbers, acknowledgements and record chain. Keep a "
+                "trusted copy of the final identity. A send record cannot prove delivery.",
             ),
         ],
     )
@@ -3710,11 +3704,10 @@ def ncp2_transcript() -> Canvas:
         "transcript-boundary",
         boxes[-1].bottom + 50,
         "WHAT A TRANSCRIPT SHOWS",
-        "Which frames one program sent and received, in which order. Because a frame is recorded "
-        "before it is sent, the transcript holds every request that the peer may have run. It "
-        "does not show who produced the frames: transcripts are not signed. With a key, the chain "
-        "shows that a holder of the key wrote them. CREBAIN's loop check and Prisoma's capture "
-        "read transcripts.",
+        "A recorder shows attempted sends and received frames, in order. Transcripts are not signed. "
+        "A valid keyed chain shows that a key holder wrote it. It does not distinguish the two "
+        "holders or establish that a neural simulation produced the numbers. Check the original "
+        "cell and time records too.",
     ).bottom
     return _finish(c, bottom)
 
@@ -3729,7 +3722,7 @@ def ncp2_bindings() -> Canvas:
         "The same NCP 2 frames travel over a pipe pair, a Unix domain socket, TCP, and Zenoh for networks that can lose messages. Streams carry live data, and rounds let many agents share one owner. "
         f"NCP 2 is UNRELEASED. {NOT_CERTIFICATION}",
     )
-    y = header(c, "NCP 2 LINKS", "The same frames and rules over every kind of link")
+    y = header(c, "NCP 2 LINKS", "One frame format with different delivery rules")
     links = card_row(
         c,
         y + 10,
@@ -3744,9 +3737,8 @@ def ncp2_bindings() -> Canvas:
                  body="Between computers on a network that you trust, or with TLS on both sides "
                  "in the Python SDK. A time limit for each call is an option."),
             dict(name="link-zenoh", title="Zenoh", subtitle="Lossy or open network", accent="turquoise",
-                 body="Requests travel as queries. A lost message is sent again, and the owner "
-                 "answers with its kept response. Configure mutual TLS and access control on "
-                 "both sides."),
+                 body="A client can repeat a query. An owner that still holds the kept response "
+                 "returns it. Configure mutual TLS and access control on both sides."),
         ],
     )
     patterns = card_row(
@@ -3755,10 +3747,10 @@ def ncp2_bindings() -> Canvas:
         [
             dict(name="pattern-streams", title="Streams", subtitle="Live data", accent="turquoise",
                  body="A publisher numbers its messages, and each names the one before. "
-                 "Subscribers see lost, repeated, and changed messages. Nothing is sent again."),
+                 "With prior state, a subscriber can detect a gap at the next message. It can miss a lost tail."),
             dict(name="pattern-rounds", title="Rounds", subtitle="Many agents, one world", accent="bronze",
                  body="Many agents share one owner. Each round applies their requests in a fixed "
-                 "order, and every agent receives the same record of the round."),
+                 "order. The owner makes a common round record. Delivery can still fail."),
         ],
     )
     bottom = note(
@@ -3849,27 +3841,26 @@ def ncp2_why() -> Canvas:
         "ncp2-why",
         WIDTH,
         1500,
-        "Why NCP 2 exists: built-in guarantees and fast calls",
-        "A table compares NCP 2 with gRPC, ZeroMQ, Zenoh, and HTTP/1.1. NCP 2 builds in four guarantees that the others do not. Its small call is the fastest of the five in both Rust and Python. "
+        "What the tested programs do",
+        "A table compares NCP 2 with gRPC, ZeroMQ, Zenoh, and HTTP/1.1. These programs ran on one machine. Different links and options can change the order. "
         f"NCP 2 is UNRELEASED. {NOT_CERTIFICATION}",
     )
-    y = header(c, "WHY NCP 2", "Guarantees built in, at the speed of the fast tools")
+    y = header(c, "WHY NCP 2", "Which checks did the test programs include?")
     intro_bottom = lines_at(
         c,
         MARGIN,
         y + 20,
-        "A closed loop needs each step to run once, a true answer after a failure, checked "
-        "messages, and a record that can be checked. Other tools can add these on top. NCP 2 has "
-        "them built in.",
+        "The table describes the programs used for comparison. Other applications can add "
+        "the same checks. A start can fail before completion. A new request can repeat an action.",
         BODY,
         WIDTH - 2 * MARGIN,
     )
     columns = [
         ("System", 196),
-        ("A request sent again runs once", 250),
-        ("Gives a true answer after a failure", 250),
-        ("Detects a damaged message without TLS", 250),
-        ("Session record a verifier checks", 250),
+        ("At most one start per step request", 250),
+        ("Reports a possible start after failure", 250),
+        ("Digest on each frame", 250),
+        ("Rules for a record checker", 250),
         ("Small call, Rust\u00a0·\u00a0Python", 300),
     ]
     rows = [
@@ -3916,12 +3907,9 @@ def ncp2_why() -> Canvas:
         [
             "Medians of comparison protocol 6 on one laptop, 15 December 2026, with 0 spikes per call "
             "(~16\u00a0B): NCP 2 over a pipe, gRPC over a Unix socket, ZeroMQ over ipc, Zenoh and "
-            "HTTP/1.1 over TCP. With the same SHA-256 check added to every system, NCP 2 was the "
-            "fastest at every payload size in Rust and in Python (pipe for 0 to 1,788 spikes per "
-            "call, up to 21\u00a0KiB, and Unix socket for 87,381 spikes per call, 1\u00a0MiB).",
-            "The others have what NCP 2 lacks: gRPC has typed interfaces with code generation, "
-            "streaming calls, and deadlines. gRPC, ZeroMQ, and Zenoh authenticate peers without a "
-            "shared key. The comparison document lists each difference with its source.",
+            "HTTP/1.1 over TCP. Compare the same link and checks before choosing a system.",
+            "With gRPC you can generate typed interfaces, stream in both directions and pass a "
+            "time budget to another service. A timeout alone cannot show whether a step ran.",
             "MUSIC, with which NEST exchanges spikes with other simulators, needs all of them in "
             "one MPI job. In this NEST build, it delivered exact spikes only with one NEST thread.",
         ],
@@ -4157,15 +4145,15 @@ def ncp2_ladder():
     c = Canvas(
         "ncp2-ladder", WIDTH, 2200,
         "The owner's checks for one frame, in order",
-        "Thirteen checks in the order of section 7.3. A frame leaves at the first check that fails, with "
-        "the outcome and code beside it. A frame that passes ten checks is admitted, and the owner keeps "
-        "every answer from that point. " + NCP2_UNRELEASED,
+        "Thirteen rules in the order of section 7.3. Take the first applicable exit on the right. "
+        "With no exit the owner admits the request and keeps "
+        "the reply for the latest admission. " + NCP2_UNRELEASED,
     )
-    y = header(c, "NCP 2 OWNER RULES", "A frame leaves at the first check that fails", f"REVISION {NCP2_RULES['revision']}")
+    y = header(c, "NCP 2 OWNER RULES", "At the first yes, take the arrow to the right", f"REVISION {NCP2_RULES['revision']}")
     x = MARGIN
-    for name, label, color in (("legend-unknown", "possibly executed", "pomegranate"),
-                               ("legend-no", "not executed", "lapis"),
-                               ("legend-two", "two answers", "muted")):
+    for name, label, color in (("legend-unknown", "reject the frame", "pomegranate"),
+                               ("legend-no", "bad frame", "lapis"),
+                               ("legend-two", "check which case applies", "muted")):
         x = legend_line(c, name, x, y + 34, label, color)
     check_x, check_w, exit_x = MARGIN, 620, 728
     exit_w = WIDTH - MARGIN - exit_x
@@ -4191,14 +4179,14 @@ def ncp2_ladder():
     c.node("admit", Box(MARGIN, top, WIDTH - 2 * MARGIN, band_h))
     c.shape("rect", x=MARGIN, y=top, w=WIDTH - 2 * MARGIN, h=band_h, rx=10, fill="note")
     c.shape("rect", x=MARGIN, y=top, w=10, h=band_h, rx=5, fill="saffron")
-    c.text(MARGIN + 32, top + 44, "11   Admitted. The owner keeps every response from here on, and its answer never changes.",
+    c.text(MARGIN + 32, top + 44, "11   Admit the request. Release the previous reply. Set high to the new sequence number.",
            CELL, container="admit")
     c.connector("pass-11", [(previous.cx, previous.bottom), (previous.cx, top)], "check-10", "admit", "turquoise")
     top += band_h + 34
-    answers = [("ok: the result", "turquoise"), ("declined: unknown_op, body_invalid", "lapis"),
+    answers = [("ok: the result", "turquoise"), ("declined: unknown_op, body_invalid, conflict", "lapis"),
                ("ended: result_too_large", "turquoise"), ("ended: owner_failure", "pomegranate")]
     layout = card(
-        c, "execute", MARGIN, top, WIDTH - 2 * MARGIN, "Execute the request",
+        c, "execute", MARGIN, top, WIDTH - 2 * MARGIN, "Decide whether to execute",
         "The owner calls the application at most once. close and ncp.ping need no application, and a "
         "feature operation of an enabled feature goes to its profile.",
         number="12", extra=2 * CHIP_PITCH + 70,

@@ -163,6 +163,18 @@ The second run took place on 19 November 2026, with the runner at commit `47a61a
 
 ### Third run
 
+**Which runs count?** The table uses all 200 Rust runs and 193 Python runs.
+The second parse occurred in seven Python runs across six commits. This is
+part of the work a user can experience. With all 20 runs of each commit, the
+median of the Python run medians changes from 39.000 to 39.2085 µs for
+`c701f56` (two omitted). It remains 35.62475 µs for `3d9e213` (none omitted).
+The final median divided by the early median is 0.913 with the exclusion and
+0.909 with all the runs. The means of all 20 run medians are 38.3991 and
+36.5792 µs respectively. This is a comparison on one host. To repeat it,
+group [the records](results-3/runs.jsonl) by language and commit, and take
+the median or mean of `median_us` with and without rows where `second_parse`
+is true. The flag for a disturbed run is a different field.
+
 The third run took place on 15 December 2026 with `run_bisection.py` at commit `c07127c` across all 10 commits (20 randomized rounds per commit, 400 runs total, 0 disturbed, 0 spikes per call / ~16 B over pipes). [`results-3/summary.md`](results-3/summary.md) holds the full table.
 
 <a href="../../../docs/figures/ncp2/ncp2-speed-evolution-light.svg">

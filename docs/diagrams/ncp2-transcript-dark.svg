@@ -39,7 +39,7 @@
 <path d="M744 778 L856 778" fill="none" stroke="#ABA9A0" stroke-width="3" stroke-linejoin="round" marker-end="url(#ncp2-transcript-arrow-muted)"/>
 <path d="M1146 778 L1258 778" fill="none" stroke="#ABA9A0" stroke-width="3" stroke-linejoin="round" marker-end="url(#ncp2-transcript-arrow-muted)"/>
 <text x="52" y="46" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">NCP 2 TRANSCRIPT</text>
-<text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">Every session can be checked afterwards</text>
+<text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">What does a complete record show?</text>
 <text x="90" y="215.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">1</text>
 <text x="122" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Record first</text>
 <text x="78" y="274" class="r" font-size="25" fill="#F2F1ED">The program writes each frame to its</text>
@@ -48,16 +48,16 @@
 <text x="78" y="373" class="r" font-size="25" fill="#F2F1ED">whole.</text>
 <text x="599.3" y="215.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">2</text>
 <text x="631.3" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">One chain</text>
-<text x="587.3" y="274" class="r" font-size="25" fill="#F2F1ED">Each request names the response</text>
-<text x="587.3" y="307" class="r" font-size="25" fill="#F2F1ED">before it, and each response names its</text>
-<text x="587.3" y="340" class="r" font-size="25" fill="#F2F1ED">request, by their digests.</text>
+<text x="587.3" y="274" class="r" font-size="25" fill="#F2F1ED">After open, each admitted request</text>
+<text x="587.3" y="307" class="r" font-size="25" fill="#F2F1ED">names the preceding reply. Each reply</text>
+<text x="587.3" y="340" class="r" font-size="25" fill="#F2F1ED">in this example names its request.</text>
 <text x="1108.7" y="215.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">3</text>
 <text x="1140.7" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Check afterwards</text>
-<text x="1096.7" y="274" class="r" font-size="25" fill="#F2F1ED">A verifier recomputes every digest and</text>
-<text x="1096.7" y="307" class="r" font-size="25" fill="#F2F1ED">checks the numbers, the</text>
-<text x="1096.7" y="340" class="r" font-size="25" fill="#F2F1ED">acknowledgements, and the chain over</text>
-<text x="1096.7" y="373" class="r" font-size="25" fill="#F2F1ED">the records. A changed, removed, or</text>
-<text x="1096.7" y="406" class="r" font-size="25" fill="#F2F1ED">reordered record breaks it.</text>
+<text x="1096.7" y="274" class="r" font-size="25" fill="#F2F1ED">Check the digests, numbers,</text>
+<text x="1096.7" y="307" class="r" font-size="25" fill="#F2F1ED">acknowledgements and record chain.</text>
+<text x="1096.7" y="340" class="r" font-size="25" fill="#F2F1ED">Keep a trusted copy of the final</text>
+<text x="1096.7" y="373" class="r" font-size="25" fill="#F2F1ED">identity. A send record cannot prove</text>
+<text x="1096.7" y="406" class="r" font-size="25" fill="#F2F1ED">delivery.</text>
 <text x="52" y="508" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">THE FRAMES OF ONE SESSION, IN ORDER</text>
 <text x="197" y="580" class="s" font-size="24" fill="#ABA9A0" font-weight="600" text-anchor="middle">request 0</text>
 <text x="197" y="618" class="s" font-size="26" fill="#F2F1ED" font-weight="700" text-anchor="middle">open</text>
@@ -76,7 +76,7 @@
 <text x="1403" y="768" class="s" font-size="24" fill="#ABA9A0" font-weight="600" text-anchor="middle">response 3</text>
 <text x="1403" y="806" class="s" font-size="26" fill="#F2F1ED" font-weight="700" text-anchor="middle">ok</text>
 <text x="84" y="918" class="s" font-size="24" fill="#ABA9A0" font-weight="600">WHAT A TRANSCRIPT SHOWS</text>
-<text x="84" y="956" class="r" font-size="25" fill="#F2F1ED">Which frames one program sent and received, in which order. Because a frame is recorded before it is sent, the transcript holds</text>
-<text x="84" y="989" class="r" font-size="25" fill="#F2F1ED">every request that the peer may have run. It does not show who produced the frames: transcripts are not signed. With a key, the</text>
-<text x="84" y="1022" class="r" font-size="25" fill="#F2F1ED">chain shows that a holder of the key wrote them. CREBAIN's loop check and Prisoma's capture read transcripts.</text>
+<text x="84" y="956" class="r" font-size="25" fill="#F2F1ED">A recorder shows attempted sends and received frames, in order. Transcripts are not signed. A valid keyed chain shows that a</text>
+<text x="84" y="989" class="r" font-size="25" fill="#F2F1ED">key holder wrote it. It does not distinguish the two holders or establish that a neural simulation produced the numbers. Check</text>
+<text x="84" y="1022" class="r" font-size="25" fill="#F2F1ED">the original cell and time records too.</text>
 </svg>

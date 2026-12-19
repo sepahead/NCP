@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="1936" viewBox="0 0 1600 1936" role="img" aria-labelledby="ncp2-ladder-title ncp2-ladder-desc">
 <title id="ncp2-ladder-title">The owner's checks for one frame, in order</title>
-<desc id="ncp2-ladder-desc">Thirteen checks in the order of section 7.3. A frame leaves at the first check that fails, with the outcome and code beside it. A frame that passes ten checks is admitted, and the owner keeps every answer from that point. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
+<desc id="ncp2-ladder-desc">Thirteen rules in the order of section 7.3. Take the first applicable exit on the right. With no exit the owner admits the request and keeps the reply for the latest admission. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
 <marker id="ncp2-ladder-arrow-lapis" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#1F64BF"/></marker>
@@ -14,8 +14,8 @@
 <path d="M52 66 L1548 66" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
 <path d="M52 66 L260 66" stroke="#D95724" stroke-width="7" fill="none" stroke-linecap="butt"/>
 <path d="M52 172 L108 172" stroke="#B52E2E" stroke-width="4" fill="none" stroke-linecap="butt"/>
-<path d="M382.8 172 L438.8 172" stroke="#1F64BF" stroke-width="4" fill="none" stroke-linecap="butt"/>
-<path d="M651 172 L707 172" stroke="#595751" stroke-width="4" fill="none" stroke-linecap="butt"/>
+<path d="M352.2 172 L408.2 172" stroke="#1F64BF" stroke-width="4" fill="none" stroke-linecap="butt"/>
+<path d="M585.6 172 L641.6 172" stroke="#595751" stroke-width="4" fill="none" stroke-linecap="butt"/>
 <rect x="52" y="216" width="620" height="62" rx="12" fill="#FFFFFF" stroke="#1F64BF" stroke-width="3"/>
 <circle cx="92" cy="247" r="21.2" fill="#1F64BF"/>
 <rect x="728" y="216" width="820" height="62" rx="12" fill="#EEF4FC" stroke="#1F64BF" stroke-width="3"/>
@@ -81,10 +81,10 @@
 <path d="M362 1314 L362 1348" fill="none" stroke="#0B7365" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-ladder-arrow-turquoise)"/>
 <text x="1458.6" y="43.5" class="s" font-size="24" fill="#FCFCFB" font-weight="700" letter-spacing="1" text-anchor="middle">REVISION 7</text>
 <text x="52" y="46" class="s" font-size="24" fill="#595751" font-weight="700" letter-spacing="2">NCP 2 OWNER RULES</text>
-<text x="52" y="114" class="s" font-size="38" fill="#1F64BF" font-weight="700">A frame leaves at the first check that fails</text>
-<text x="122" y="180" class="s" font-size="25" fill="#111110" font-weight="600">possibly executed</text>
-<text x="452.8" y="180" class="s" font-size="25" fill="#111110" font-weight="600">not executed</text>
-<text x="721" y="180" class="s" font-size="25" fill="#111110" font-weight="600">two answers</text>
+<text x="52" y="114" class="s" font-size="38" fill="#1F64BF" font-weight="700">At the first yes, take the arrow to the right</text>
+<text x="122" y="180" class="s" font-size="25" fill="#111110" font-weight="600">reject the frame</text>
+<text x="422.2" y="180" class="s" font-size="25" fill="#111110" font-weight="600">bad frame</text>
+<text x="655.6" y="180" class="s" font-size="25" fill="#111110" font-weight="600">check which case applies</text>
 <text x="92" y="255.5" class="s" font-size="24" fill="#FCFCFB" font-weight="700" letter-spacing="1" text-anchor="middle">1</text>
 <text x="130" y="256" class="s" font-size="26" fill="#111110" font-weight="700">Is the frame bad?</text>
 <text x="750" y="256" class="s" font-size="25" fill="#111110" font-weight="600">byte stream: ended: bad_frame; Zenoh: no answer</text>
@@ -117,13 +117,13 @@
 <text x="92" y="1187.5" class="s" font-size="24" fill="#FCFCFB" font-weight="700" letter-spacing="1" text-anchor="middle">10</text>
 <text x="130" y="1188" class="s" font-size="26" fill="#111110" font-weight="700">Is it open, or does the owner stop?</text>
 <text x="750" y="1188" class="s" font-size="25" fill="#111110" font-weight="600">rejected: already_open; ended: shutdown</text>
-<text x="84" y="1288" class="s" font-size="25" fill="#111110" font-weight="600">11   Admitted. The owner keeps every response from here on, and its answer never changes.</text>
+<text x="84" y="1288" class="s" font-size="25" fill="#111110" font-weight="600">11   Admit the request. Release the previous reply. Set high to the new sequence number.</text>
 <text x="90" y="1407.5" class="s" font-size="24" fill="#FCFCFB" font-weight="700" letter-spacing="1" text-anchor="middle">12</text>
-<text x="122" y="1408" class="s" font-size="28" fill="#111110" font-weight="700">Execute the request</text>
+<text x="122" y="1408" class="s" font-size="28" fill="#111110" font-weight="700">Decide whether to execute</text>
 <text x="78" y="1466" class="r" font-size="25" fill="#111110">The owner calls the application at most once. close and ncp.ping need no application, and a feature operation of an enabled feature</text>
 <text x="78" y="1499" class="r" font-size="25" fill="#111110">goes to its profile.</text>
 <text x="94" y="1555" class="s" font-size="25" fill="#111110" font-weight="600">ok: the result</text>
-<text x="822" y="1555" class="s" font-size="25" fill="#111110" font-weight="600">declined: unknown_op, body_invalid</text>
+<text x="822" y="1555" class="s" font-size="25" fill="#111110" font-weight="600">declined: unknown_op, body_invalid, conflict</text>
 <text x="94" y="1609" class="s" font-size="25" fill="#111110" font-weight="600">ended: result_too_large</text>
 <text x="822" y="1609" class="s" font-size="25" fill="#111110" font-weight="600">ended: owner_failure</text>
 <text x="78" y="1668" class="s" font-size="25" fill="#111110" font-weight="600">13   The owner keeps the response. After ended, or after close, the session is over.</text>

@@ -1,0 +1,5 @@
+ProjectionControls.lean:31:63: error: Tactic `decide` proved that the proposition
+  (snapshot afterStart).count = 1 ∧
+    snapshot afterStart ∈ afterStart.saved ∧
+      (restore afterStart 0 false false).clock.history = 1 ∧ (restore afterStart 1 false false).clock.history = 0
+is false

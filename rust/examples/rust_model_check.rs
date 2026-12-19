@@ -1,15 +1,11 @@
-//! Adversarial exhaustive state-space model checker directly on the compiled Rust NCP 2 SDK:
-//! 1. Core exchange (`owner::step` + `client::{request, receive, time_out, closed}`): P1 to P7
-//!    across lossless and lossy channels, drops, duplicates, reorders, delayed replay of ANY
-//!    earlier frame (including `open` after restart), owner stops/restarts, `owner_failure`,
-//!    `result_too_large`, `declined` (`body_invalid` & `conflict`), and bound/unbound nameless
-//!    byte-stream `shutdown` / `bad_frame` replay.
-//! 2. Lockstep profile (`lockstep::Lockstep` + `lockstep::judge`): S1 to S6 and L1 across
-//!    competing takes, delayed steps, restarts, and restores to earlier saved clocks.
-//! 3. Rounds profile (`rounds::Rounds` + `rounds::RoundRecord`): R1 to R9 across 2- and 3-member
-//!    worlds with all arrival permutations, deadlines, exclusions, rebinds, failures, and restarts.
+//! Bounded checks on the compiled Rust NCP 2 SDK.
+//! The search enumerates reachable states for four core scripts. Loss, stop, restart,
+//! retransmission, stale notices and repeated requests are explicit transitions.
+//! Separate tests run two competing Lockstep sessions, six orderings of the Rounds
+//! client launches, an exclusion at a deadline and a history comparison.
+//! These examples do not enumerate all profile transitions or thread schedules.
 //!
-//! Usage: rust_model_check [FAULTS] [--self-test]
+//! Usage: rust_model_check [FAULTS] or rust_model_check --self-test
 
 use ncp::client::{self, ClientState, RequestOptions, TimeoutAction};
 use ncp::frame::{self, Verify, DEFAULT_BOUND};
@@ -90,36 +86,59 @@ struct CoreWorld {
     faults_left: u8,
     step_idx: u8,
     script_id: u8,
+    admitted_seqs: Vec<u64>,
+    last_resp_id: Option<String>,
     exec_counts: BTreeMap<String, u8>,
     verdicts: Vec<(u64, String, u8, Option<String>)>,
 }
 
 #[derive(Clone, Hash, PartialEq, Eq)]
+struct PendingKey {
+    seq: u64,
+    identity: String,
+    sends: u32,
+    op: String,
+    frame: Arc<Vec<u8>>,
+}
+
+#[derive(Clone, Hash, PartialEq, Eq)]
 struct ClientKey {
+    bound: usize,
     seq: u64,
     ack: Option<String>,
-    pending: Option<(u64, String, u32)>,
+    pending: Option<PendingKey>,
     opened: bool,
     ended: bool,
 }
 
 #[derive(Clone, Hash, PartialEq, Eq)]
 struct OwnerKey {
+    closed: bool,
+    bound: usize,
+    contract: Option<usize>,
+    nonce: Option<String>,
+    run: Option<String>,
+    features: String,
     session: Option<String>,
     high: u64,
-    kept: Option<(String, String)>,
+    kept: Option<(String, String, Arc<Vec<u8>>)>,
     ended: bool,
     stopping: bool,
 }
 
 fn client_key(c: &ClientState) -> ClientKey {
     ClientKey {
+        // Session, contract, application and requested bound are fixed in these scripts.
+        bound: c.bound,
         seq: c.seq,
         ack: c.ack.clone(),
-        pending: c
-            .pending
-            .as_ref()
-            .map(|p| (p.seq, p.identity.clone(), p.sends)),
+        pending: c.pending.as_ref().map(|p| PendingKey {
+            seq: p.seq,
+            identity: p.identity.clone(),
+            sends: p.sends,
+            op: p.op.clone(),
+            frame: p.frame.clone(),
+        }),
         opened: c.opened,
         ended: c.ended,
     }
@@ -127,12 +146,18 @@ fn client_key(c: &ClientState) -> ClientKey {
 
 fn owner_key(o: &OwnerState) -> OwnerKey {
     OwnerKey {
+        closed: o.closed,
+        bound: o.bound,
+        contract: o.contract,
+        nonce: o.nonce.clone(),
+        run: o.run.clone(),
+        features: serde_json::to_string(&o.features).expect("features"),
         session: o.session.clone(),
         high: o.high,
         kept: o
             .kept
             .as_ref()
-            .map(|k| (k.request.clone(), k.identity.clone())),
+            .map(|k| (k.request.clone(), k.identity.clone(), k.response.clone())),
         ended: o.ended,
         stopping: o.stopping,
     }
@@ -141,7 +166,6 @@ fn owner_key(o: &OwnerState) -> OwnerKey {
 fn check_core_invariants(
     verdicts: &[(u64, String, u8, Option<String>)],
     exec_counts: &BTreeMap<String, u8>,
-    owner_responses: &HashMap<String, (u64, String)>,
 ) -> Result<(), String> {
     for (req_id, &count) in exec_counts {
         if count > 1 {
@@ -163,13 +187,8 @@ fn check_core_invariants(
                     "P4 VIOLATED: YES verdict for {req_id} has exec count {count}"
                 ));
             }
-            if let Some(resp_id) = resp_opt {
-                let Some((rseq, rreq)) = owner_responses.get(resp_id) else {
-                    return Err("P4 VIOLATED: YES response not from owner".into());
-                };
-                if rseq != seq || rreq != req_id {
-                    return Err("P4 VIOLATED: response binding mismatch".into());
-                }
+            if resp_opt.is_none() {
+                return Err("P4 VIOLATED: YES without a bound response".into());
             }
         }
         if *v == 0 && count != 0 {
@@ -220,8 +239,6 @@ fn run_core_bfs(faults: u8, mutant: CoreMutant) -> Result<(usize, usize), String
             ("close", json!({})),
         ],
     ];
-
-    let mut owner_resp_meta: HashMap<String, (u64, String)> = HashMap::new();
 
     for (script_id, scripts) in script_sets.iter().enumerate() {
         for lossy in [false, true] {
@@ -284,6 +301,8 @@ fn run_core_bfs(faults: u8, mutant: CoreMutant) -> Result<(usize, usize), String
                 faults_left: s.faults_left,
                 step_idx: s.step_idx,
                 script_id: script_id as u8,
+                admitted_seqs: s.admitted_seqs.clone(),
+                last_resp_id: s.last_resp_id.clone(),
                 exec_counts: s.exec_counts.clone(),
                 verdicts: s.verdicts.clone(),
             };
@@ -291,7 +310,19 @@ fn run_core_bfs(faults: u8, mutant: CoreMutant) -> Result<(usize, usize), String
             queue.push_back(start);
 
             while let Some(st) = queue.pop_front() {
-                check_core_invariants(&st.verdicts, &st.exec_counts, &owner_resp_meta)?;
+                check_core_invariants(&st.verdicts, &st.exec_counts)?;
+                // Check loss of the binding as a separate observation on every pending call.
+                if let Some(p) = &st.c.pending {
+                    let (closed, error) = client::closed(&st.c, "lost link");
+                    if !closed.ended
+                        || closed.pending.is_some()
+                        || !matches!(error,
+                        Some(Error::Ended { code, executed: Executed::Unknown, request, .. })
+                        if code == "local.closed" && request.as_ref() == Some(&p.identity))
+                    {
+                        return Err("P7 VIOLATED: closure of pending call".into());
+                    }
+                }
 
                 // 1) Client sends next scripted request if idle & not ended.
                 if !st.c.ended
@@ -353,23 +384,32 @@ fn run_core_bfs(faults: u8, mutant: CoreMutant) -> Result<(usize, usize), String
                         owner::step(&cfg, &st.o, &decoded, &mut handler).expect("owner step");
                     let resp_dec =
                         frame::decode((*resp_wire).clone(), DEFAULT_BOUND).expect("resp decode");
-                    if let (Some(rseq), Some(rreq)) = (
-                        resp_dec.message["seq"].as_u64(),
-                        resp_dec.message["request"].as_str(),
-                    ) {
-                        owner_resp_meta.insert(resp_dec.identity.clone(), (rseq, rreq.to_owned()));
+                    // Fault injection calls the real application a second time.
+                    // Never write a fictitious execution to the evidence.
+                    if matches!(mutant, CoreMutant::ReexecCopy)
+                        && note.kind == "repeated"
+                        && decoded.message["op"] == "step"
+                        && decoded.message["body"]["kind"] == "ok"
+                    {
+                        let request = Request {
+                            op: "step",
+                            body: &decoded.message["body"],
+                            seq: decoded.message["seq"].as_u64().unwrap(),
+                            session: st.o.session.as_deref().unwrap(),
+                            identity: &decoded.identity,
+                            contract: &contract,
+                            run: st.o.run.as_deref(),
+                            features: &st.o.features,
+                            nonce: st.o.nonce.as_deref().unwrap(),
+                            decoded: &decoded,
+                        };
+                        handler.execute(&request).expect("injected duplicate");
                     }
                     let mut exec_counts = st.exec_counts.clone();
                     for (eseq, eid) in &handler.executed {
                         if *eseq > 0 {
                             *exec_counts.entry(eid.clone()).or_insert(0) += 1;
                         }
-                    }
-                    if matches!(mutant, CoreMutant::ReexecCopy)
-                        && note.kind == "repeated"
-                        && decoded.message["seq"].as_u64().unwrap_or(0) > 0
-                    {
-                        *exec_counts.entry(decoded.identity.clone()).or_insert(0) += 1;
                     }
                     if note.kind == "admitted"
                         && decoded.message["op"].as_str() == Some("close")
@@ -453,13 +493,35 @@ fn run_core_bfs(faults: u8, mutant: CoreMutant) -> Result<(usize, usize), String
                     let mut next_o2c = st.o2c.clone();
                     next_o2c.remove(idx);
                     if let Some(pending) = st.c.pending.clone() {
+                        // Only the owner edge above can append this frame to this world's queue.
+                        let received =
+                            frame::decode(raw.clone(), DEFAULT_BOUND).expect("queued reply");
                         let (next_c, verdict) = client::receive(&st.c, raw, lossy, Verify::Digest);
                         let mut verdicts = st.verdicts.clone();
                         if let Some(v) = verdict {
                             let (code_num, resp_opt) = match v {
-                                Ok(dec) => (1u8, Some(dec.identity)),
+                                Ok(dec) => {
+                                    if dec.frame != received.frame
+                                        || dec.identity != received.identity
+                                    {
+                                        return Err("P4 VIOLATED: substituted reply".into());
+                                    }
+                                    (1u8, Some(dec.identity))
+                                }
                                 Err(Error::Declined { .. }) | Err(Error::Rejected { .. }) => {
                                     (0u8, None)
+                                }
+                                Err(Error::Ended {
+                                    executed: Executed::Yes,
+                                    request,
+                                    ..
+                                }) => {
+                                    if request.as_ref() != Some(&pending.identity) {
+                                        return Err(
+                                            "P4 VIOLATED: wrong request for positive ending".into(),
+                                        );
+                                    }
+                                    (1u8, Some(received.identity.clone()))
                                 }
                                 Err(Error::Ended { executed, .. }) => (
                                     match executed {
@@ -469,8 +531,17 @@ fn run_core_bfs(faults: u8, mutant: CoreMutant) -> Result<(usize, usize), String
                                     },
                                     None,
                                 ),
-                                Err(Error::Usage(_)) => (0u8, None),
+                                Err(Error::Usage(_)) => {
+                                    return Err("unexpected usage error on reply".into())
+                                }
                             };
+                            if code_num == 1
+                                && (received.message["seq"] != pending.seq
+                                    || received.message["request"].as_str()
+                                        != Some(pending.identity.as_str()))
+                            {
+                                return Err("P4 VIOLATED: response binding mismatch".into());
+                            }
                             verdicts.push((
                                 pending.seq,
                                 pending.identity.clone(),
@@ -529,17 +600,30 @@ fn run_core_bfs(faults: u8, mutant: CoreMutant) -> Result<(usize, usize), String
                     let mut verdicts = st.verdicts.clone();
                     match action {
                         Some(TimeoutAction::Resend(wire)) => {
-                            if next_c2o.len() < 3 {
-                                next_c2o.push(pool.intern(wire));
+                            if !lossy
+                                || pending.sends != 1
+                                || wire != pending.frame
+                                || next_c.pending.as_ref().map(|p| p.sends) != Some(2)
+                            {
+                                return Err("incorrect retransmission".into());
                             }
+                            next_c2o.push(pool.intern(wire));
                         }
-                        Some(TimeoutAction::Done(_)) => {
+                        Some(TimeoutAction::Done(error)) => {
+                            if !next_c.ended
+                                || next_c.pending.is_some()
+                                || (lossy && pending.sends == 1)
+                                || !matches!(error, Error::Ended { code, executed: Executed::Unknown, request, .. }
+                                    if code == "local.timeout" && request.as_ref() == Some(&pending.identity))
+                            {
+                                return Err("P7 VIOLATED: wrong timeout outcome".into());
+                            }
                             verdicts.push((pending.seq, pending.identity, 2, None));
                             if matches!(mutant, CoreMutant::UnknownThenContinue) {
                                 next_c.ended = false;
                             }
                         }
-                        None => {}
+                        None => return Err("no action for pending timeout".into()),
                     }
                     let nxt = FullState {
                         c: next_c,
@@ -656,15 +740,19 @@ fn run_core_bfs(faults: u8, mutant: CoreMutant) -> Result<(usize, usize), String
                         if lossy && simulated_verdict.is_some() {
                             return Err("P6 VIOLATED: lossy client accepted nameless replay".into());
                         }
-                        if !lossy {
-                            if let Some(Err(Error::Ended { executed, .. })) = &simulated_verdict {
-                                if *executed == Executed::No {
-                                    return Err(
-                                        "P6 VIOLATED: replayed nameless frame produced false NO"
-                                            .into(),
-                                    );
-                                }
-                            }
+                        if !lossy
+                            && !matches!(
+                                &simulated_verdict,
+                                Some(Err(Error::Ended {
+                                    executed: Executed::Unknown,
+                                    ..
+                                }))
+                            )
+                        {
+                            return Err(
+                                "P6 VIOLATED: stale nameless replay did not end with UNKNOWN"
+                                    .into(),
+                            );
                         }
                         let mut verdicts = st.verdicts.clone();
                         if let Some(Err(Error::Ended { executed, .. })) = simulated_verdict {
@@ -836,7 +924,7 @@ fn run_lockstep_check() -> usize {
 
 // --------------------------------------------------------------------------- 3. Rounds check
 
-fn run_rounds_exhaustive() -> usize {
+fn run_rounds_examples() -> usize {
     let contract = Contract::from_bytes(CORE_CONTRACT.to_vec()).expect("contract");
     let mut feats = Map::new();
     feats.insert(rounds::FEATURE.to_owned(), rounds::parameters());
@@ -904,8 +992,9 @@ fn run_rounds_exhaustive() -> usize {
         worlds += 1;
     }
 
-    let now_ms = Arc::new(AtomicU64::new(0));
-    let clk = now_ms.clone();
+    // The test clock reads 0 ms on opening a round and 100 ms thereafter.
+    // The deadline is 50 ms. No thread sleep determines whether the round closes.
+    let clk = AtomicU64::new(0);
     let r = Rounds::with_clock(
         contract.clone(),
         "step",
@@ -918,7 +1007,7 @@ fn run_rounds_exhaustive() -> usize {
             }
             Ok(out)
         },
-        move || Duration::from_millis(clk.load(Ordering::SeqCst)),
+        move || Duration::from_millis(clk.swap(100, Ordering::SeqCst)),
     )
     .expect("rounds");
     let (ca, mut oa) = channel_pair(4);
@@ -930,13 +1019,6 @@ fn run_rounds_exhaustive() -> usize {
     let mut cl = Client::new(ca, &contract).with_features(feats.clone());
     cl.open().expect("open");
     let h1 = rounds::report(&cl).expect("report").history;
-    let r_poll = r.clone();
-    let bump = now_ms.clone();
-    let kicker = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(15));
-        bump.store(100, Ordering::SeqCst);
-        r_poll.poll_deadline();
-    });
     let dec = cl
         .call(
             "step",
@@ -944,7 +1026,6 @@ fn run_rounds_exhaustive() -> usize {
             &[],
         )
         .expect("round 1");
-    kicker.join().unwrap();
     let rec = RoundRecord::of(&dec, "a", Some(1)).expect("rec");
     assert_eq!(rec.agents, vec!["a"]);
     assert_eq!(rec.missing, vec!["b"]);
@@ -966,22 +1047,37 @@ fn run_rounds_exhaustive() -> usize {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let self_test = args.iter().any(|a| a == "--self-test");
-    let faults: u8 = args
-        .iter()
-        .skip(1)
-        .find(|a| !a.starts_with('-'))
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(1);
-
-    if self_test {
-        for (name, m) in [
-            ("reexec_copy", CoreMutant::ReexecCopy),
-            ("trust_nameless_replay", CoreMutant::TrustNamelessReplay),
-            ("unknown_then_continue", CoreMutant::UnknownThenContinue),
+    let faults: u8 = match &args[1..] {
+        [] => 1,
+        [arg] if arg == "--self-test" => 1,
+        [arg] if matches!(arg.as_str(), "0" | "1" | "2" | "3") => arg.parse().unwrap(),
+        _ => {
+            eprintln!("usage: rust_model_check [0|1|2|3] or rust_model_check --self-test");
+            std::process::exit(2);
+        }
+    };
+    if args.get(1).map(String::as_str) == Some("--self-test") {
+        run_core_bfs(1, CoreMutant::None).expect("unchanged control");
+        for (name, m, expected) in [
+            (
+                "reexec_copy",
+                CoreMutant::ReexecCopy,
+                "P1 VIOLATED: request ",
+            ),
+            (
+                "trust_nameless_replay",
+                CoreMutant::TrustNamelessReplay,
+                "P6 VIOLATED: stale nameless replay ",
+            ),
+            (
+                "unknown_then_continue",
+                CoreMutant::UnknownThenContinue,
+                "P7 VIOLATED: UNKNOWN verdict not last ",
+            ),
         ] {
             match run_core_bfs(1, m) {
                 Ok(_) => panic!("self-test failed: mutant {name} was NOT caught!"),
+                Err(msg) if !msg.starts_with(expected) => panic!("wrong failure for {name}: {msg}"),
                 Err(msg) => println!("rust model self-test caught {name}: {msg}"),
             }
         }
@@ -993,10 +1089,10 @@ fn main() {
     let (core_worlds, core_trans) =
         run_core_bfs(faults, CoreMutant::None).expect("Rust core invariant violated");
     let ls_checks = run_lockstep_check();
-    let rounds_worlds = run_rounds_exhaustive();
+    let rounds_worlds = run_rounds_examples();
     println!(
         "rust model check (faults={faults}): core={core_worlds} reachable worlds ({core_trans} transitions), \
-         lockstep={ls_checks} invariant checks, rounds={rounds_worlds} worlds in {:.2}s — P1..P7, S1..S6, L1, R1..R9 hold on real Rust SDK",
+         lockstep={ls_checks} invariant checks, rounds={rounds_worlds} scenario checks in {:.2}s",
         t0.elapsed().as_secs_f64()
     );
 }

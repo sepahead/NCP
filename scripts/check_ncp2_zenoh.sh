@@ -18,7 +18,10 @@ if [ -z "${PYTHON:-}" ]; then
     "$work/venv/bin/pip" install --quiet --disable-pip-version-check "eclipse-zenoh==1.10.2"
     PYTHON="$work/venv/bin/python"
 fi
-"$PYTHON" -c 'import importlib.metadata as m; v = m.version("eclipse-zenoh"); assert v == "1.10.2", v'
+"$PYTHON" -I -c 'import importlib.metadata as m
+v = m.version("eclipse-zenoh")
+if v != "1.10.2":
+    raise SystemExit(f"expected eclipse-zenoh 1.10.2, found {v}")'
 export RUST_LOG="${RUST_LOG:-error}"
 
 echo "== Rust binding: format, lint, examples"

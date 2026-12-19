@@ -7,8 +7,8 @@ It builds on revision 7 of the [NCP 2 specification](NCP-2.md) and changes nothi
 ## 1. Purpose
 
 A simulation step changes state that outlives the session: the world advances by one tick for each step.
-NCP 2 tells a client whether its last request executed. But if a session ends with its last step possibly executed, for example because the connection broke or a time limit passed, the session cannot tell the client whether the world advanced.
-This profile numbers the steps of the owner's state with ticks that outlive sessions. One opening at a time holds the ticks, and only it can step. A client takes the ticks with a request inside its opening, and the response gives the final tick and the request that produced it. A client that lost a session therefore learns from a new session whether its last step ran, and no copy of the old step can run afterwards.
+The last request can remain uncertain when a connection breaks or the client stops waiting. The client then needs more evidence to know whether the world advanced.
+This profile numbers the steps of the owner's state with ticks that outlive sessions. One opening at a time holds the ticks, and only it can step. A client takes the ticks with a request inside its opening, and the response gives the final tick and the request that produced it. After a lost session, a successful take in a new session can settle whether the last step ran. Some outcomes remain uncertain (rule 6.5). No delayed copy of the old step can start after that take under the assumptions in section 7.
 An `open` only reports the tick. It takes nothing, so a copy of an `open` changes nothing (specification, rule 7.1.8).
 
 ## 2. Terms

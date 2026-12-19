@@ -1,14 +1,14 @@
 # Model checks of NCP 2
 
 Five programs check the reference SDKs against the exchange rules of [section 7](../spec/NCP-2.md), the [lockstep profile](../spec/NCP-2-LOCKSTEP.md), and the [rounds profile](../spec/NCP-2-ROUNDS.md).
-They complement the 48 Lean 4 proofs in [`../formal`](../formal/README.md). The proofs cover a model of the rules for all inputs. These programs cover the real code for bounded exhaustive fault spaces and random differential traces.
+They complement [the Lean proofs](../formal/README.md). Each test has a finite scope. See the [review of the earlier checks and their corrections](../docs/NCP-2-EVIDENCE.md).
 
 | Program | What it checks | Against |
 | --- | --- | --- |
 | [`simulate.py`](simulate.py) | The Python client and owner together, in every reachable state of bounded runs with faults (5,150,954 states, 13/13 mutants) | The eight properties of section 7.7, and progress without faults |
 | [`lockstep.py`](lockstep.py) | The Python owner with the lockstep profile and a stepping client, in every reachable state of bounded runs with faults (565,424 worlds in gate / 13.6M outside, 17/17 mutants) | Seven safety properties, a stable holder, and progress without faults |
 | [`rounds.py`](rounds.py) | The Python owner with the rounds profile across multi-agent submissions, deadlines, exclusions, and failures (1,862 worlds, 3,603 transitions, 12/12 mutants) | Nine properties (R1–R9): roster order, record agreement, permanent exclusion, failure finality, barrier, and progress |
-| [`../rust/examples/rust_model_check.rs`](../rust/examples/rust_model_check.rs) | The compiled Rust `owner::step`, `client::{request, receive, time_out, closed}`, `Lockstep`, and `Rounds` across adversarial fault worlds (5,507 worlds at `f <= 2`; 36,352 worlds / 137,406 transitions at `f <= 3`, 3/3 mutants) | Section 7.7 core safety, lockstep fencing/verdicts, and rounds agreement directly on compiled Rust SDK code |
+| [`rust_model_check.rs`](../rust/examples/rust_model_check.rs) | The compiled core reaches 5,507 states with up to two faults and 35,947 with up to three. | Core execution, ordering and client reports for four scripts. Lockstep and Rounds have separate tests. |
 | [`conformance.py`](conformance.py) & [`../formal/test_oracle.py`](../formal/test_oracle.py) | The Python and Rust owners on 20,000 random traces (10/10 defects caught), plus focused Python & Rust client and transcript checks (24 notices, retries, declines, transcripts) | The compiled Lean 4 model oracle (`ncp2-oracle`) |
 
 ## simulate.py: an exhaustive check of the client and owner
@@ -68,7 +68,7 @@ In every reachable world, the search checks:
 - **S1.** A step with verdict "did not run" never runs before or after, even across restores to earlier clocks. "Ran" is always true.
 - **S2.** A step runs only in the opening whose take ran last.
 - **S3.** Ticks count steps in the owner's state once each.
-- **S4.** Recovery returns a verdict whenever its take finds either the client's known clock (with matching history) or that state after the uncertain step. Ghost records make this check exact so another client's step or a restart never hides a missed verdict.
+- **S4.** The client must give a definite answer when the two clocks and uncertain request determine it. A separate observer also compares the actual earlier steps at takeover. The client cannot read the observer's list.
 - **S5.** Accepting `open` changes neither the clock nor the holder.
 - **S6.** After "did not run", the state at the take matched the state that the step answered.
 - **S7.** Every profile decline names a true reason and true facts (holder, term, tick, state, or max limit). Permanently invalid bodies carry no reason.
@@ -76,7 +76,11 @@ In every reachable world, the search checks:
 - **Progress.** Fault-free runs without timeouts finish. The search checks progress in every world where only fault transitions remain.
 
 With one fault, the search reaches 565,424 worlds (60 to 120 seconds on an Apple M4 Max), and every property holds.
-With two faults (re-run on 15 December 2026 on the December 2026 optimized SDKs at commit `9ae9aa6`, repeating the 18 November 2026 run at `e6ed8a8`), it reached **13,621,815 worlds** and **36,363,645 transitions** (`6,788,542` stream new-ID, `2,892,652` Zenoh new-ID, `3,308,508` stream single-ID, and `632,113` Zenoh single-ID) in 14.7 minutes, and S1 to S7, L1, and progress all held.
+With two faults the four searches total **13,621,815 states** and **36,362,645 transitions**.
+The [four subtotals](../docs/NCP-2-EVIDENCE.md) reproduce on `9ae9aa6` and with the revised checks.
+The program now prints the sum to avoid transcription errors.
+To reproduce it use `python3 -IB model/lockstep.py --faults 2 --max-worlds 8000000`.
+The limit applies to each of the four searches. Exceeding it is an incomplete run.
 `--self-test` injects seventeen known defects (at least one per property) and catches all seventeen. Defects include session-ID holders (rev 2), takeover in `open` (rev 3), verdict without history (rev 4), restore keeping history, and wrong decline reasons. Because a holder step with a wrong tick is unreachable here, SDK tests verify `ncp.lockstep.tick` facts directly.
 Two defects (ignoring or failing to advance term) break only L1: terms keep the holder stable, while verdicts do not rely on terms.
 
@@ -107,7 +111,15 @@ An external owner program speaks a command protocol on its standard input and ou
 
 [`rounds.py`](rounds.py) explores the real Python `Rounds` implementation across bounded multi-agent worlds with concurrent submissions, deadlines, exclusions, and failures (1,862 reachable worlds, 3,603 transitions, properties R1–R9, 12/12 mutants caught).
 
-[`../rust/examples/rust_model_check.rs`](../rust/examples/rust_model_check.rs) drives the compiled Rust SDK (`owner::step`, `client::{request, receive, time_out, closed}`, `Lockstep`, and `Rounds`) over four adversarial scripts with loss, duplication, delayed replay, stops, and restarts. It reaches 5,507 worlds at `--faults 2` (0.17 s), 36,352 worlds / 137,406 transitions at `--faults 3` (0.59 s), and catches 3/3 injected mutants.
+[The Rust program](../rust/examples/rust_model_check.rs) applies loss, copies, replay, stops and restarts to four core scripts.
+At fault budgets two and three it visits 5,507 and 35,947 core states through 15,473 and 136,434 transitions.
+It checks each reply against the current path, including the actual timeout and close decisions.
+Three selected changes in the search must trigger their own diagnostics.
+A [separate test](test_rust_timeout.py) changes the SDK decision itself.
+
+Rust also checks eight Lockstep conditions and runs eight Rounds scenarios.
+Six thread launch plans exercise concurrent calls. They do not force six distinct arrival orders.
+These examples cannot establish every property in the Python searches.
 
 ## Commands
 
@@ -117,6 +129,7 @@ From the repository root:
 python3 model/simulate.py --faults 2                 # the exhaustive Python core check
 python3 model/simulate.py --faults 2 --self-test     # its mutation test (13/13)
 python3 model/lockstep.py --faults 1                 # the Python lockstep profile check
+python3 -IBS model/test_rust_timeout.py             # disposable Rust build
 python3 model/lockstep.py --faults 1 --self-test     # its mutation test (17/17)
 python3 model/rounds.py                              # the Python rounds profile check
 python3 model/rounds.py --self-test                  # its mutation test (12/12)

@@ -1,5 +1,10 @@
 # Fault campaign
 
+**Reading the revision 7 results.** Protocols 10 to 12 have 9,690 trials. Of these, 360 tested the owner after a client died. Of 9,330 step schedules, 841 have no step report. The logs show 3,611 starts for 4,296 uncertain steps and no contradictory verdict in the recorded cases. Nine separate long runs have 6.6 million calls.
+The frozen protocols 8 and 10 refer to E1 to E9. The socket design inherited E1 to E8 from protocol 4.
+It has no soak and provides no E9 result. E9 is tested separately in protocol 12.
+The [new review](../../docs/NCP-2-EVIDENCE.md) records the deviation, replay and negative tests.
+
 This directory holds twelve protocols and a bounded soak.
 Protocol 1 tests NCP 1.0.1.
 [Protocols 2 to 12](#protocol-2-ncp-2) test NCP 2 across pipes, Unix domain sockets, TCP, and the Zenoh binding, with Python and Rust clients and owners.
@@ -438,7 +443,7 @@ Both ran on 15 December 2026 on the clean commit `c07127c` (`worktree_clean = tr
 <a href="../../docs/figures/ncp2/ncp2-reliability-faults-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../docs/figures/ncp2/ncp2-reliability-faults-dark.svg">
-  <img src="../../docs/figures/ncp2/ncp2-reliability-faults-light.svg" alt="Fault outcomes across all 9,690 trials of protocols 10, 11, and 12 plus 6.6M soak calls (Panel A) and 106/106 adversarial mutant kills across six verification suites (Panel B)." width="860">
+  <img src="../../docs/figures/ncp2/ncp2-reliability-faults-light.svg" alt="Of 9,330 step schedules, 841 have no step report. The owner logged starts for 3,611 of 4,296 uncertain steps. A start need not imply completion." width="860">
 </picture>
 </a>
 
@@ -466,5 +471,5 @@ Protocol 12 ran on 16 December 2026 on clean commit `93fa84a` (`worktree_clean =
 | Python client, Rust owner | 1,000,000 | +0.06 %, +0.06 %, +0.06 % | +0.00 %, +0.00 %, +0.00 % | 31 / 6 |
 | Rust client, Rust owner | 1,000,000 | +0.00 %, +0.00 %, +0.00 % | +0.00 %, +0.00 %, +0.00 % | 8 / 6 |
 
-Together, protocols 10, 11, and 12 cover **9,690 real-process fault trials** across pipes, Unix domain sockets, TCP, and Zenoh plus **6,600,000 bounded-soak calls** on the December 2026 SDKs with zero violations.
+Together, protocols 10, 11, and 12 cover **9,690 real-process fault trials** across pipes, Unix domain sockets, TCP, and Zenoh plus **6,600,000 bounded-soak calls** on the December 2026 SDKs. Among the 8,489 schedules with a step report, none of the 35,815 reports contradicted the checked start rules. The 360 client kills and the 841 other trials without step reports cannot test that comparison.
 

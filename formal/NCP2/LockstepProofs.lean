@@ -46,12 +46,14 @@ theorem valid_save {w : World} (valid : Valid w) : Valid (transition w .save) :=
       · exact valid.line first oldFirst
       · exact valid.archive first oldFirst second oldSecond
 
-theorem valid_restore {w : World} (valid : Valid w) (saved : Snapshot)
-    (keepHistory keepTerm : Bool) (safe : keepHistory = true → saved.count = w.starts.length) :
-    Valid (restore w saved keepHistory keepTerm) := by
+theorem valid_restore {w : World} (valid : Valid w) (slot : Nat)
+    (keepHistory keepTerm : Bool)
+    (safe : keepHistory = true → ∀ p, w.saved[slot]? = some p → p.count = w.starts.length) :
+    Valid (restore w slot keepHistory keepTerm) := by
   unfold restore
   split
-  next member =>
+  next saved found =>
+    have member := List.mem_of_getElem? found
     obtain ⟨oldHistory, requestOrigin⟩ := valid.past saved member
     refine ⟨⟨?_, requestOrigin⟩, ?_, ?_, valid.archive⟩
     · cases keepHistory with
@@ -65,7 +67,7 @@ theorem valid_restore {w : World} (valid : Valid w) (saved : Snapshot)
       | false => exact absurd sameHistory (Nat.ne_of_lt (valid.past other archived).1)
       | true =>
         have aligned := valid.archive other archived saved member sameHistory
-        rw [safe rfl] at aligned
+        rw [safe rfl saved found] at aligned
         exact aligned
   next notSaved => exact valid
 
@@ -315,7 +317,7 @@ theorem tickFloor_step {first : Nat} {w : World} (floor : TickFloor first w) (ev
   | restart saved keepHistory keepTerm =>
     simp only [transition, restore]
     split
-    next found => exact ⟨floor.saved saved found, floor.saved, floor.starts⟩
+    next p found => exact ⟨floor.saved p (List.mem_of_getElem? found), floor.saved, floor.starts⟩
     next missing => exact floor
 
 theorem reachable (tick : Nat) (state limit : Option Nat) (events : List Event) :
@@ -336,7 +338,7 @@ theorem unsafe_reuse_false_notRun :
     let start := initial 0 none none
     let saved := run start reusePrefix
     let events := reusePrefix ++ [.advance ⟨0, false⟩ ⟨1, none, 7⟩ (some 42),
-      .restart (snapshot saved) true false, .openSession false]
+      .restart 0 true false, .openSession false]
     let recovery := run start events
     ¬ SafeRestarts start events ∧ snapshot saved ∈ recovery.saved ∧
       ∃ taken, take recovery ⟨1, false⟩ 0 = some taken ∧
@@ -346,6 +348,6 @@ theorem unsafe_reuse_false_notRun :
   refine ⟨?_, List.mem_singleton_self _, _, rfl, rfl, rfl, rfl⟩
   intro safe
   obtain ⟨_, _, _, _, intervening, _⟩ := safe
-  exact Nat.zero_ne_one intervening
+  exact Nat.zero_ne_one (intervening (snapshot saved) rfl)
 
 end NCP2.Lockstep

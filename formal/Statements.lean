@@ -450,7 +450,7 @@ def LockstepTermMonotonic : Prop :=
 /-- Rule 5.7 refutes historical holder uniqueness indexed by history and term alone. -/
 def LockstepTermReuse : Prop :=
   let (a, b) := reuseTrace
-  SafeRestarts (initial 0 none none) (reusePrefix ++ reuseSuffix a) ∧
+  SafeRestarts (initial 0 none none) (reusePrefix ++ reuseSuffix) ∧
     a.clock = b.clock ∧ a.term = 1 ∧ b.term = 1 ∧ a.holder = some 0 ∧ b.holder = some 1 ∧
     a.epoch < b.epoch ∧ b.starts = []
 
@@ -549,8 +549,8 @@ def RoundsBarrier : Prop :=
         (batch.expired = true ∨ ∀ agent ∈ batch.active, (batch.slots agent).isSome)
 
 def LockstepFence : Prop :=
-  (∀ (w : World) p, p ∈ w.saved → ∀ keepHistory keepTerm,
-    (restore w p keepHistory keepTerm).holder = none) ∧
+  (∀ (w : World) (slot : Nat) p, w.saved[slot]? = some p → ∀ keepHistory keepTerm,
+    (restore w slot keepHistory keepTerm).holder = none) ∧
   ∀ (w : World) o t z, take w o t = some z → ∀ old : Opening, old.nonce ≠ o.nonce →
     ∀ events, (∀ a u, Lockstep.Event.takeover a u ∈ events → a.nonce ≠ old.nonce) →
       ∀ r result, execute (Lockstep.run z events) old r result = none

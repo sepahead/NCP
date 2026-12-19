@@ -7,20 +7,13 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from evidence_rows import fault_trials
 
-def _schedule_matches(rows: list[dict], order: list[dict]) -> bool:
-    """Every scheduled trial appears with its exact scheduled identity and multiplicity."""
-    if len(rows) != len(order):
-        return False
-    if not order:
-        return True
-    fields = tuple(sorted(order[0].keys()))
-    expected = Counter(tuple(item.get(k) for k in fields) for item in order)
-    actual = Counter(tuple(row.get(k) for k in fields) for row in rows)
-    return actual == expected
 
 NETWORK = ("drop-query", "drop-reply", "duplicate-query", "delay-reply", "replay-request", "replay-open", "two-faults")
 HYPOTHESES = {
@@ -35,8 +28,7 @@ HYPOTHESES = {
 
 def main() -> None:
     results = Path(sys.argv[1])
-    schedule = json.loads((results / "schedule.json").read_text())
-    rows = [json.loads(line) for line in (results / "trials.jsonl").read_text().splitlines() if line.strip()]
+    schedule, rows = fault_trials(results, HERE, "zenoh")
     failed = [f"{r['scenario']} {r['owner']} block {r['block']} #{r['index']}" for r in rows if r["returncode"] != 0]
     ran = [r for r in rows if r["returncode"] == 0]
     table: dict = defaultdict(lambda: defaultdict(int))
@@ -66,7 +58,7 @@ def main() -> None:
             violations["Z1"].append(f"{label}: {result['error']} unapplied {result['unapplied']}")
         if row["scenario"] == "kill-owner" and result["error"] is None:
             violations["Z2"].append(label)
-    all_ran = not failed and _schedule_matches(rows, schedule["order"])
+    all_ran = not failed
     decided = {name: {"criterion": text, "violations": violations.get(name, []), "holds": all_ran and not violations.get(name)}
                for name, text in HYPOTHESES.items()}
     analysis = {
@@ -87,6 +79,8 @@ def main() -> None:
         print(f"views, {key:24s} {dict(value)}")
     for name, entry in decided.items():
         print(name, "holds" if entry["holds"] else "does not hold", entry["violations"][:5])
+    if not all(item["holds"] is True for item in decided.values()):
+        raise SystemExit("one or more hypotheses failed or remain undecided")
 
 
 if __name__ == "__main__":

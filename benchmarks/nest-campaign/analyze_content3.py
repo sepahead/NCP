@@ -9,20 +9,13 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from evidence_rows import nest_trials
 
-def _schedule_matches(rows: list[dict], order: list[dict]) -> bool:
-    """Every scheduled trial appears with its exact scheduled identity and multiplicity."""
-    if len(rows) != len(order):
-        return False
-    if not order:
-        return True
-    fields = tuple(sorted(order[0].keys()))
-    expected = Counter(tuple(item.get(k) for k in fields) for item in order)
-    actual = Counter(tuple(row.get(k) for k in fields) for row in rows)
-    return actual == expected
 
 HOSTS = ("ncp2_py", "ncp2_rs")
 HYPOTHESES = {
@@ -38,8 +31,7 @@ HYPOTHESES = {
 def main() -> None:
     results = Path(sys.argv[1])
     earlier = Path(sys.argv[2]) if len(sys.argv) > 2 else results.parent / "results-content-2"
-    schedule = json.loads((results / "schedule.json").read_text())
-    rows = [json.loads(line) for line in (results / "trials.jsonl").read_text().splitlines() if line.strip()]
+    schedule, rows = nest_trials(results, HERE, ("3", "4", "5"))
     failed = [f"{r['config']} block {r['block']}" for r in rows if r["returncode"] != 0]
     ran = [r for r in rows if r["returncode"] == 0]
     violations: dict[str, list[str]] = defaultdict(list)
@@ -52,14 +44,9 @@ def main() -> None:
                 violations[v].append(f"{label}: missing {row[f'{host}_vm_missing']}, extra {row[f'{host}_vm_extra']}")
             if not row[f"{host}_owner_sent_equals_received"] or row[f"{host}_child_exit"] != 0:
                 violations["S1"].append(f"{label}: {host}")
-    reference_2 = {}
-    trials_2 = earlier / "trials.jsonl"
-    if trials_2.exists():
-        for line in trials_2.read_text().splitlines():
-            if line.strip():
-                row = json.loads(line)
-                if row.get("returncode") == 0:
-                    reference_2[(row["block"], row["config"])] = row["reference_spikes"]
+    _, previous = nest_trials(earlier, HERE, ("2",))
+    reference_2 = {(row["block"], row["config"]): row["reference_spikes"]
+                   for row in previous if row["returncode"] == 0}
     compared = 0
     for row in ran:
         key = (row["block"], row["config"])
@@ -68,7 +55,7 @@ def main() -> None:
             if reference_2[key] != row["reference_spikes"]:
                 violations["K3"].append(f"{row['config']} block {row['block']}: {row['reference_spikes']} != {reference_2[key]}")
     expected_k3 = 32 * 3
-    all_ran = not failed and _schedule_matches(rows, schedule["order"])
+    all_ran = not failed
     decided = {
         name: {"criterion": text, "violations": violations.get(name, []),
                "holds": all_ran and not violations.get(name) and (name != "K3" or compared == expected_k3)}
@@ -114,6 +101,8 @@ def main() -> None:
     print("totals:", totals, "K3 compared:", compared)
     for name, entry in decided.items():
         print(name, "holds" if entry["holds"] else "does not hold", entry["violations"][:5])
+    if not all(item["holds"] is True for item in decided.values()):
+        raise SystemExit("one or more hypotheses failed or remain undecided")
 
 
 if __name__ == "__main__":

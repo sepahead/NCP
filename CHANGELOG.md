@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### NCP 2 evidence and simulation records, 19 December 2026
+
+- [The review](docs/NCP-2-EVIDENCE.md) traces eight findings to their inputs and
+  downstream claims. The revision 7 wire format remains unchanged.
+- Register the figure generator and refresh the shared inventories. Their dependency
+  check rejected the withdrawn `pin-project-lite` 0.2.17 in the root lockfile.
+  Update that pin to 0.2.19. The current policy check also requires `serde_json`
+  1.0.157 in the three workspaces it checks together (root, local and ADR examples).
+  Retain the check, historical tags, protocol rules and both NCP 2 lockfiles.
+- Select a real saved state in the Lean Lockstep model. The six [additional proofs](formal/Projection.lean)
+  cover the effect of deleting proof records and the need for fresh history on restart.
+  Remove temporary proof placeholders from mutant analysis. Require stock replay and
+  the target diagnostics. The quick mode cannot report completion of the full check.
+- Check the Rust client's actual timeout verdict. Stop accepting empty checks, missing
+  results, type coercions, state exhaustion and silent skips. A command without a stop
+  interface reports partial coverage. [The searches](model/README.md) give the exact bounds.
+- Correct 67 percentiles, the number of Lockstep transitions, the distinct fault
+  denominators and the offset counts. Check the original schedules and regenerate
+  the two timing tables. Preserve the failures of H5, R1 and G3.
+- [Compare each reply](benchmarks/nest-campaign/step-replay/README.md) on 576 matched
+  trials with eight seeds per setting. The two clients matched every stepped device
+  observation. The [MUSIC comparison](benchmarks/nest-campaign/music-threads/README.md)
+  retains 64 event records and a separate figure. In this build 48 runs differed.
+  Neither result establishes a speed advantage or real-time delivery.
+
 ### NCP 2: December 2026 hardening, formal-proof expansion, benchmarks, and unified publication figures
 
 - **Formal verification expanded and de-obfuscated (`formal/`):** 48 kernel-checked Lean 4 claims
@@ -18,15 +43,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Modular channel parity and Rust `Rounds` profile:** added `rust/src/rounds.rs` (full parity
   with Python `Rounds`), composable channel abstractions (`MemoryChannel`, `TappedChannel`,
   `Box<dyn Channel>`, `serve_channel`) across both SDKs, `model/rounds.py` (1,862 worlds, 12/12
-  mutants), `rust/examples/rust_model_check.rs` (36,352 compiled Rust worlds at `faults <= 3`,
+  mutants), `rust/examples/rust_model_check.rs` (originally 36,352 compiled Rust worlds at `faults <= 3`,
+  superseded by [35,947 after correcting the check](docs/NCP-2-EVIDENCE.md#e03-a-false-timeout-verdict-passed-the-rust-model-check),
   3/3 mutants), and `test_oracle.py` (24 cross-SDK client and transcript oracle checks).
 - **December 2026 speed recovery (`3d9e213`):** hot-path optimizations in the Python SDK reduced
   Python calls per exchange from 292 (and 248 after `9df6b71`) to 162 without changing wire rules
   or pure immutable state machines. In the third speed bisection, Python dropped to 35.6 µs
-  (0.913x of pre-rev-1 protocol 2) and Rust dropped to 9.5 µs.
+  (0.913 times the selected median or 0.909 times the full median of pre-rev-1 protocol 2) and Rust dropped to 9.5 µs.
 - **Refreshed empirical campaigns on clean commit `c07127c`:**
   - Comparison protocol 6 (420 runs): 9.7 µs Rust and 34.5 µs Python at 0 spikes per call; H1–H4,
-    R2, and R3 hold; H5 (8/9) and R1 fail on block overlap against plain HTTP/1.1 at 1,788 spikes
+    R2 and R3 hold. H5 (8/9) and R1 fail on two reversals against plain HTTP/1.1 at 1,788 spikes
     per call (21 KiB).
   - Equivalent-semantics layered baseline (192 runs): direct measurement of NCP 2 against plain
     raw transport, raw + SHA-256, and raw + SHA-256 + framing + session/reply cache + transcript.
@@ -34,20 +60,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     SHA-256 at 0 spikes per call; 1.03x at 1 MiB / 87,381 spikes per call).
   - Fault protocols 10 (4,560 trials over Unix sockets and TCP), 11 (960 trials over Zenoh), and
     12 (commit `93fa84a`: 4,170 pipe fault trials plus 9 bounded soaks totaling 6.6M calls with
-    +0.00% Rust–Rust and Python–Python RSS growth): E1–E9 and Z1–Z2 all hold with 0 wrong
-    results, 0 steps run twice, and 0 false verdicts across all 9,690 fault trials.
+    +0.00% Rust–Rust and Python–Python RSS growth). No recorded verdict contradicted the
+    start log. Of 9,690 trials, 360 tested the owner after a client kill. Another 841
+    yielded no step report. E9 applies only to protocol 12 in this set.
   - NEST exact-content protocol 5 (216 trials across eight networks of seven NEST neuron models):
-    66,165,804 spikes (5,071,542 off-grid) and 172,713,600 float64 Vm samples exact bit for bit.
+    Each client matched 33,082,902 spikes (5,071,542 offsets differing in bits from
+    positive zero) and 86,356,800 float64 voltage readings.
   - NEST step-timing protocol 6 (commit `93fa84a`, 774 of 774 runs, 0 disturbed): 23.3–34.0 µs
     (Rust) and 46.9–66.5 µs (Python) per 1 ms Brunel step, 39.1–130.7 µs full spikes per step,
-    G1/G2/G4–G7 hold against NEST 3.10.0, MUSIC, and NCP 1.0.1.
+    G1/G2/G4–G7 hold. G3 failed at 264.010 µs against the 150 µs wall time limit.
   - Multi-agent protocol 2 (commit `93fa84a`, 390 of 390 runs, 0 disturbed): adds Rust `Rounds`
     (`ncp::Rounds`, 749.5 µs at 64 agents and 4.03 ms at 256 agents, 2.09–4.00x faster than Python
     `Rounds` with bit-exact 64-hex SHA-256 `final_state` parity, R6 holds), Rust `split` 644.5 µs
     at 256 owners, Python `call_all` 733.9 µs at 64 owners, and MPI rank-0 overhead <= 3.4 µs up
     to 1,788 spikes per call.
   - Two-fault Lockstep exhaustive model check refreshed on the December 2026 optimized Python SDK
-    (commit `9ae9aa6`): 13,621,815 reachable worlds and 36,363,645 transitions, S1–S7, L1, and
+    (commit `9ae9aa6`): 13,621,815 reachable worlds and 36,362,645 transitions, S1–S7, L1, and
     progress all hold.
 - **Computational neuroscience comparison, unified figures, and STE alignment:** expanded
   `docs/design/NCP-2-COMPARISON.md` with primary-source comparisons against MUSIC, HBP/EBRAINS

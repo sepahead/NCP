@@ -297,6 +297,43 @@ class GateIntegrity(unittest.TestCase):
                 path.write_bytes(original)
                 gate.reference_parity(root, revision)
 
+    def test_only_the_two_reviewed_dependency_files_can_change(self):
+        names = {"local/rust/Cargo.toml", "local/rust/Cargo.lock"}
+        self.assertEqual(set(gate.DEPENDENCY_FILES), names)
+        self.assertEqual(len(set(gate.REFERENCE_FILES)), 21)
+        self.assertTrue(names <= set(gate.REFERENCE_FILES))
+        # Use the real pinned revision through an isolated temporary directory.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(  # noqa: S603
+                [gate.git_executable(), "clone", "--shared", "--no-checkout",
+                 str(gate.ROOT), str(root)],
+                env=gate.git_environment(),
+                timeout=30,
+                check=True,
+            )
+            for name in sorted(names):
+                old = subprocess.check_output(  # noqa: S603
+                    [gate.git_executable(), "show", f"{gate.REFERENCE_COMMIT}:{name}"],
+                    cwd=gate.ROOT,
+                    env=gate.git_environment(),
+                    timeout=20,
+                )
+                current = (gate.ROOT / name).read_bytes()
+                self.assertEqual(gate.updated_dependency(name, old), current)
+                self.assertEqual(old.count(b"1.0.150"), 1)
+                self.assertEqual(current.count(b"1.0.157"), 1)
+                with self.assertRaisesRegex(RuntimeError, "historical dependency"):
+                    gate.updated_dependency(name, old + b"\n")
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(current)
+                gate.reference_parity(root, files=(name,))
+                for wrong in (old, current + b"\n", current.replace(b"1.0.157", b"1.0.158")):
+                    path.write_bytes(wrong)
+                    with self.assertRaisesRegex(RuntimeError, "historical reference changed"):
+                        gate.reference_parity(root, files=(name,))
+
     def test_root_lock_mutation_during_gate_still_rejects(self):
         root, revision = self.repository((*gate.REFERENCE_FILES, "Cargo.lock"))
         path = root / "Cargo.lock"

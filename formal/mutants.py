@@ -5,10 +5,10 @@ Each mutation edits a definitions-only module in a separate temporary copy. It m
 without warnings. The build of Audit.lean must then fail in a proof.
 
 A failed build does not say which claims lost their proofs: once a module fails, Lake does not
-build the modules that import it. The script therefore replaces each failing proof with `sorry` and
-builds again, until the build succeeds, and then reads the axioms of every claim. A claim whose
-proof now uses `sorryAx` is a claim whose proof the mutant broke, and the claim that the mutant
-targets must be among them.
+build the modules that import it. In a disposable copy remove only declarations with proof
+errors and their own print commands. A dependent proof can then fail because a lemma is
+absent. Repeat until the remaining proofs build and report the permitted axioms. The targeted
+proof must be among those lost. Never insert an axiom or a proof placeholder.
 
 The all-declines control must break exactly NEEDS_EXECUTION. Even a failed proof need not
 mean that the statement is false. A shared lemma may have failed.
@@ -310,76 +310,86 @@ EXTRA_TARGETS = {
 }
 STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
-ERROR_LINE = re.compile(r"error: ([A-Za-z0-9_./]+\.lean):(\d+):\d+")
+ERROR_LINE = re.compile(r"^error: ((?:NCP2/[A-Za-z0-9_]+|Audit)\.lean):(\d+):\d+:", re.MULTILINE)
 DECLARATION = re.compile(r"^(?:private )?theorem ([A-Za-z0-9_.']+)")
 CLAIM = re.compile(r"^def ([A-Z][A-Za-z]*) : Prop :=$", re.MULTILINE)
 AXIOMS = re.compile(
-    r"^'NCP2\.Audit\.([A-Za-z0-9_]+)' (?:depends on axioms: \[(.*)\]|does not depend on any axioms)",
-    re.MULTILINE)
+    r"'NCP2\.Audit\.([A-Za-z0-9_]+)' (?:depends on axioms: \[([^\]]+)\]|does not depend on any axioms)")
 
 
-def broken_declarations(work: Path, output: str) -> list[tuple[str, str]]:
-    """Map each error line to the theorem that contains it."""
+def failed_proofs(work: Path, output: str) -> list[tuple[str, str, int, int]]:
+    """Accept only errors in theorem declarations in this source layout."""
     found = set()
-    for path, line in ERROR_LINE.findall(output):
+    errors = ERROR_LINE.findall(output)
+    if len(errors) != len(re.findall(r"^error: .+\.lean:\d+:\d+:", output, re.MULTILINE)):
+        return []
+    for path, line in errors:
         lines = (work / path).read_text(encoding="utf-8").splitlines()
-        name = "?"
-        for text in reversed(lines[: int(line)]):
-            match = DECLARATION.match(text)
-            if match:
-                name = match.group(1)
-                break
-        found.add((path, name))
+        start = int(line) - 1
+        if not 0 <= start < len(lines):
+            return []
+        while start and (lines[start].startswith(" ") or not lines[start]):
+            start -= 1
+        match = DECLARATION.match(lines[start])
+        if not match:
+            return []
+        end = start + 1
+        while end < len(lines) and (lines[end].startswith(" ") or not lines[end]):
+            end += 1
+        found.add((path, match.group(1), start, end))
     return sorted(found)
 
 
-def stub(work: Path, path: str, name: str) -> bool:
-    """Replace the proof of theorem `name` in `path` with `sorry`. False if its layout is unknown.
-
-    A declaration ends before the next blank or unindented line. Its proof starts at the first
-    line indented by exactly two spaces; signature lines are indented by four.
-    """
+def remove_proof(work: Path, path: str, name: str, start: int, end: int) -> None:
+    """Remove a failed declaration only in the mutant copy. Keep line numbers stable."""
     file = work / path
     lines = file.read_text(encoding="utf-8").splitlines()
-    start = next((i for i, text in enumerate(lines)
-                  if (match := DECLARATION.match(text)) and match.group(1) == name), None)
-    if start is None:
-        return False
-    end = start + 1
-    while end < len(lines) and lines[end].strip() and lines[end][0] == " ":
-        end += 1
-    body = next((i for i in range(start + 1, end)
-                 if lines[i].startswith("  ") and not lines[i].startswith("   ")), None)
-    if body is None:
-        return False
-    head = lines[body - 1].rstrip()
-    if lines[body].startswith("  |"):
-        head += " := sorry"
-    elif head.endswith(":= by"):
-        head = head[: -len("by")] + "sorry"
-    elif head.endswith(":="):
-        head += " sorry"
-    else:
-        return False
-    lines[body - 1: end] = [head]
+    match = DECLARATION.match(lines[start])
+    if file.resolve().is_relative_to(FORMAL / "NCP2") or file.resolve() == FORMAL / "Audit.lean":
+        raise ValueError("the real proof library is read only")
+    if not match or match.group(1) != name or not file.resolve().is_relative_to(work.resolve()):
+        raise ValueError(f"unrecognized proof location for {path}:{name}")
+    if start and lines[start-1].endswith("-/"):
+        # A doc comment must not attach to an unrelated following declaration.
+        index = start - 1
+        while index and not lines[index].startswith("/-"):
+            index -= 1
+        if lines[index].startswith("/--"):
+            lines[index] = "/-" + lines[index][3:]
+    lines[start:end] = [""] * (end - start)
+    if path == "Audit.lean":
+        report = f"#print axioms NCP2.Audit.{name}"
+        if lines.count(report) != 1:
+            raise ValueError(f"missing or duplicate report for {name}")
+        lines[lines.index(report)] = ""
     file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return True
 
 
 def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
+    return subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False, timeout=300)
 
 
 def claim_axioms(work: Path) -> dict[str, set[str]] | None:
-    """The axioms of each claim's proof in a built Audit.lean, or None if a proof fails."""
-    audit = run(["lake", "env", "lean", "Audit.lean"], work)
-    if audit.returncode != 0:
+    """Read the actual compiled claims. Never filter diagnostic lines out of a report."""
+    commands = [s for s in (work / "Audit.lean").read_text(encoding="utf-8").splitlines()
+                if s.startswith("#print axioms ")]
+    with tempfile.NamedTemporaryFile(mode="w", dir=work, prefix="Inspect", suffix=".lean",
+                                     encoding="utf-8") as source:
+        source.write("import Audit\n" + "\n".join(commands) + "\n")
+        source.flush()
+        audit = run(["lake", "env", "lean", "-DwarningAsError=true", Path(source.name).name], work)
+    if audit.returncode != 0 or audit.stderr or not audit.stdout:
         return None
-    reports = AXIOMS.findall(audit.stdout)
-    if len(reports) != len({name for name, _ in reports}):
-        return None
-    return {name: {axiom.strip() for axiom in (axioms or "").split(",") if axiom.strip()}
-            for name, axioms in reports}
+    reports = {}
+    for line in audit.stdout.splitlines():
+        match = AXIOMS.fullmatch(line)
+        if not match or match[1] in reports:
+            return None
+        items = match[2].split(", ") if match[2] else []
+        if len(set(items)) != len(items) or not set(items) <= STANDARD_AXIOMS:
+            return None
+        reports[match[1]] = set(items)
+    return reports
 
 
 def table(claims: list[str], lost_by_mutant: dict[str, list[str]]) -> str:
@@ -410,38 +420,32 @@ def experiment(temporary: str, claims: list[str], mutant: tuple[str, ...]) -> li
     if audit.returncode == 0:
         print(f"mutant {name:28} SURVIVED: every claim still proves", file=sys.stderr)
         return None
-    if not broken_declarations(work, audit.stdout + audit.stderr):
-        print(f"mutant {name:28} failed without a proof error", file=sys.stderr)
-        return None
     # Lake stops at the first failing module, so the failing proofs appear a layer at a time.
     broken: list[tuple[str, str]] = []
     while audit.returncode != 0:
-        fresh = [item for item in broken_declarations(work, audit.stdout + audit.stderr)
-                 if item not in broken]
-        if not fresh or not all(stub(work, path, theorem) for path, theorem in fresh):
-            break
-        broken += fresh
+        fresh = failed_proofs(work, audit.stdout + audit.stderr)
+        if not fresh:
+            print(f"mutant {name:28} failed outside a proof\n{audit.stdout[-2400:]}{audit.stderr[-400:]}",
+                  file=sys.stderr)
+            return None
+        for item in fresh:
+            remove_proof(work, *item)
+            broken.append(item[:2])
         audit = run(["lake", "build", "Audit"], work)
     names = ", ".join(f"{path}:{theorem}" for path, theorem in broken)
-    if audit.returncode != 0:
-        print(f"mutant {name:28} could not replace every failing proof ({names})",
-              file=sys.stderr)
-        return None
-    axioms = claim_axioms(work)
-    if axioms is None or set(axioms) != {claim[0].lower() + claim[1:] for claim in claims}:
-        print(f"mutant {name:28} proofs still fail after the broken ones were replaced",
-              file=sys.stderr)
-        return None
-    lost = [claim for claim in claims if "sorryAx" in axioms[claim[0].lower() + claim[1:]]]
+    lost = [claim for claim in claims if ("Audit.lean", claim[0].lower() + claim[1:]) in broken]
     kept = [claim for claim in claims if claim not in lost]
-    nonstandard = [claim for claim in kept
-                   if not axioms[claim[0].lower() + claim[1:]] <= STANDARD_AXIOMS]
+    axioms = claim_axioms(work)
+    if not kept or axioms is None or set(axioms) != {claim[0].lower() + claim[1:] for claim in kept}:
+        print(f"mutant {name:28} did not verify every remaining claim",
+              file=sys.stderr)
+        return None
     required = {target} | EXTRA_TARGETS.get(name, set())
     if not required.issubset(lost):
         print(f"mutant {name:28} missed {sorted(required.difference(lost))} ({names})", file=sys.stderr)
         return None
-    if nonstandard or (name == DECLINES_ALL and set(lost) != NEEDS_EXECUTION):
-        print(f"mutant {name:28} unexpected losses or axioms: {lost}, {nonstandard}", file=sys.stderr)
+    if name == DECLINES_ALL and set(lost) != NEEDS_EXECUTION:
+        print(f"mutant {name:28} unexpected losses: {lost}", file=sys.stderr)
         return None
     return lost
 
@@ -457,23 +461,32 @@ def main() -> int:
         print("usage: mutants.py [--table | --check README.md]", file=sys.stderr)
         return 2
     claims = CLAIM.findall((FORMAL / "Statements.lean").read_text(encoding="utf-8"))
+    names = {mutant[0] for mutant in MUTANTS}
+    if (len(claims) != 48 or len(set(claims)) != 48 or len(MUTANTS) != 51 or
+            len(names) != 51 or names != set(LABELS) or not set(EXTRA_TARGETS) <= names):
+        raise ValueError("the reviewed claim or defect inventory changed")
+    positive = run(["lake", "build", "--wfail", "Audit"], FORMAL)
+    reports = claim_axioms(FORMAL)
+    if positive.returncode or reports is None or set(reports) != {
+            claim[0].lower() + claim[1:] for claim in claims}:
+        raise ValueError("the unmodified proof suite must pass before any mutation")
     lost_by_mutant: dict[str, list[str]] = {}
     failures = 0
     with tempfile.TemporaryDirectory(prefix="ncp2-mutants-", dir=FORMAL) as temporary:
         # Distinct directories isolate the Lake builds. Report results in declaration order.
         with ThreadPoolExecutor(max_workers=4) as pool:
             jobs = [pool.submit(experiment, temporary, claims, mutant) for mutant in MUTANTS]
-            for (name, _, _, _, target), job in zip(MUTANTS, jobs):
+            for (name, _, _, _, target), job in zip(MUTANTS, jobs, strict=True):
                 lost = job.result()
                 if lost is None:
                     failures += 1
                     continue
                 lost_by_mutant[name] = lost
-                print(f"mutant {name:28} caught: {target} ({len(lost)} proofs affected)", flush=True)
+                print(f"mutant {name:28} affected: {target} ({len(lost)} proofs affected)", flush=True)
     if failures:
         print(f"{failures} mutant(s) were not caught", file=sys.stderr)
         return 1
-    print(f"all {len(MUTANTS)} model mutants break the proof of the claim that they target")
+    print(f"all {len(MUTANTS)} model changes affect their targeted proofs")
     generated = table(claims, lost_by_mutant)
     if arguments == ["--table"]:
         print(generated, end="")

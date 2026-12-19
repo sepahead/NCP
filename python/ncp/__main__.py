@@ -146,12 +146,20 @@ def call(arguments: argparse.Namespace) -> int:
 
 def conformance(arguments: argparse.Namespace) -> int:
     vectors = K.load(arguments.vectors)
+    if arguments.vectors is not None:
+        print("Custom vectors supplied. Results apply only to this input.")
+    if arguments.decoder == "" or arguments.owner == "":
+        raise ValueError("empty program name")
     results: dict[str, list[str]] = {}
+    skipped = 0
     if arguments.decoder:
         results["frames (decoder program)"] = K.run_frames_with_program(vectors, shlex.split(arguments.decoder))
     if arguments.owner:
         failures, skipped = K.run_scenarios(vectors, K.program_owner(shlex.split(arguments.owner)))
-        results[f"scenarios (owner program, {skipped} skipped: they need an interface to stop the owner)"] = failures
+        count = len(vectors["scenarios"])
+        results[f"owner program ({count - skipped} of {count} scenarios run)"] = failures
+        if skipped:
+            print(f"Partial check. Owner scenarios that need a stop interface: {skipped}.")
     if not arguments.decoder and not arguments.owner:
         results = K.run_all(vectors)
     failed = 0
@@ -160,7 +168,9 @@ def conformance(arguments: argparse.Namespace) -> int:
         for failure in failures[:20]:
             print(f"  {failure}")
         failed += len(failures)
-    return 1 if failed else 0
+    if failed:
+        return 1
+    return 3 if skipped else 0
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -19,7 +19,7 @@
   "release_authorized": false,
   "schema": "ncp.provenance-policy.v1",
   "source_materials": {
-    "Cargo.lock": "08458b787e912f8910de9f167e9c4604c91cbfcfb42d516fa671c53f1a5ae1cc",
+    "Cargo.lock": "ebbd96c5c5458b2437791c9ac7ecd0bf8dc84afdd73889fb12283d4f403b0030",
     "bun.lock": "5b6eb5b5de3eee4c993c7b6e289b88fd915478e42246e9544a2a74602550a346",
     "conformance/manifest.v1.json": "9c098a43e99b38714ed1b3eff4dad6ce4a2e792302e53dc8a9ee1cb905c55d1e",
     "contract/manifest.v1.json": "7a71920ebbd4df59e00a0f83026280de1e9395a545ecab1f879d13b1a1ba1e97",

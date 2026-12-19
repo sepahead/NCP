@@ -30,7 +30,7 @@ In every reachable world, the search checks:
   S1 truthful   a step with the verdict "did not run" never runs, before or after, also across a
                 restart to an earlier saved clock; "ran" is true
   S2 holder     a step runs only in the opening whose take succeeded last
-  S3 ticks      the steps that run produce the ticks 1, 2, 3, ..., each once
+  S3 ticks      each step advances the current tick once, also after replacing the state
   S4 verdict    a recovery gives a verdict whenever its take finds the state that L's known clock
                 describes, with the same history identity, or that state after L's uncertain step:
                 the clock changed in no other way (profile, rule 6.5)
@@ -107,6 +107,12 @@ HISTORY = "0" * 32  # the history identity that the owner draws when it first st
 def history(n: int) -> str:
     """The history identity that the owner draws at its n-th start or restore."""
     return f"{n:032x}"
+
+
+TARGETS = dict(zip(MUTANTS, (
+    "S2", "S7", "S5", "L1", "S6", "S1", "S7", "L1", "S6",
+    "S3", "S4", "S7", "S4", "S1", "S1", "S7", "S7",
+), strict=True))
 
 
 class Violation(Exception):
@@ -317,6 +323,13 @@ def distinct(items: tuple) -> list[int]:
     return list(first.values())
 
 
+def check_tick(w: World, new_tick: int) -> None:
+    """The first saved clock may itself be at a nonzero tick after state replacement."""
+    baseline = w.history[0][0]
+    require(new_tick == w.clock[0] + 1 == baseline + len(w.current) + 1,
+            "S3", "the tick does not count the steps since the restored state")
+
+
 class Search:
     def __init__(self, shape: str, budget: int, mutant: str | None = None, same_session: bool = False,
                  limit: int = LIMIT) -> None:
@@ -394,6 +407,11 @@ class Search:
         took = took or (self.mutant == "takeover_in_open" and request["op"] == "open" and state.session is None
                         and after.session is not None and LS.FEATURE in after.features)
         if took:
+            # A second client may preempt L once. Still check a later take that L owns.
+            s = w.stepper
+            if (s.opening is not None and w.holder == s.opening and s.holds and
+                    any(o[2] == s.opening for o in w.owners) and key not in (("s", OTHER), ("b", 0))):
+                require(opening == s.opening, "L1", "a delayed take displaced the live holder")
             holder = opening
             changes["taken"] = tuple(sorted({**dict(w.taken), opening: (clock, w.current, w.epoch)}.items()))
         changes["holder"] = holder
@@ -402,7 +420,7 @@ class Search:
             require(w.holder == opening, "S2", f"a step ran in opening {opening}; opening {w.holder} took the ticks last")
             require((identity, "no") not in w.verdicts, "S1", "a step ran after the verdict 'did not run'")
             require(identity not in w.ran, "S3", "a step ran twice")
-            require(w.rewound or clock[0] == len(w.current) + 1, "S3", "the tick does not count the steps that ran")
+            check_tick(w, clock[0])
             changes["ran"] = w.ran + (identity,)
             changes["current"] = w.current + (identity,)
             changes["after_step"] = w.after_step + ((identity, (w.current + (identity,), w.epoch)),)
@@ -502,11 +520,14 @@ class Search:
                     or (at_take[1] == s.known_current and at_take[0][6] == s.known[3])
                 )
             )
-            if not clean:
-                # No verdict is truthful. The step stays possibly executed, and L goes on from the
-                # clock of the take.
-                return w, dataclasses.replace(s, uncertain=None)
-            raise Violation("S4", f"the recovery gave no verdict: the take returned {taken}, L knew {s.known}")
+            # These observations can reject a missed verdict. They cannot select one.
+            require(not clean, "S4", f"the recovery gave no verdict: the take returned {taken}, L knew {s.known}")
+            # A check using only the two clocks and the pending input. This also applies
+            # when the observer has no record for the opening.
+            require(not (taken == s.known and s.known[0] + 1 == tick) and
+                    not (taken[0] == tick and taken[2] == identity and identity is not None),
+                    "S4", "the observed clock determines a verdict")
+            return w, dataclasses.replace(s, uncertain=None)
         if verdict is ncp.Executed.YES:
             require(identity in w.ran, "S1", "'ran' for a step that did not run")
         else:
@@ -568,7 +589,8 @@ class Search:
                     s = dataclasses.replace(s, phase="take", term=moved, holds=False)
                     return dataclasses.replace(w, stepper=s, verdicts=verdicts)
             return dataclasses.replace(w, stepper=self.fresh(s), to_client=(), verdicts=verdicts)
-        assert isinstance(verdict, C.Ended) and verdict.executed is ncp.Executed.UNKNOWN, verdict
+        if not isinstance(verdict, C.Ended) or verdict.executed is not ncp.Executed.UNKNOWN:
+            raise RuntimeError(f"unrecognized step verdict: {verdict!r}")
         uncertain = (s.known[0] + 1, identity)
         return dataclasses.replace(w, stepper=self.fresh(s, uncertain=uncertain), to_client=())
 
@@ -696,7 +718,7 @@ class Search:
                     parents[nxt] = (w, label)
                     queue.append(nxt)
                     if len(seen) > self.limit:
-                        raise Violation("bound", f"more than {self.limit} worlds; raise --max-worlds")
+                        raise RuntimeError(f"search incomplete: more than {self.limit} worlds")
         return len(seen), transitions
 
 
@@ -708,8 +730,12 @@ def main() -> int:
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--max-worlds", type=int, default=LIMIT, help="stop with a message above this many worlds")
     args = parser.parse_args()
+    if args.faults < 0 or args.max_worlds < 1:
+        parser.error("require --faults >= 0 and --max-worlds >= 1")
     shapes = ("stream", "zenoh") if args.shape == "both" else (args.shape,)
     if args.self_test:
+        if len(set(MUTANTS)) != 17 or len(TARGETS) != 17:
+            parser.error("wrong lockstep control inventory")
         missed = 0
         for mutant in MUTANTS:
             found = None
@@ -718,6 +744,9 @@ def main() -> int:
                     try:
                         Search(shape, args.faults, mutant, same, args.max_worlds).run()
                     except Violation as violation:
+                        if violation.prop != TARGETS[mutant]:
+                            print(f"{mutant}: expected {TARGETS[mutant]}, found {violation}", file=sys.stderr)
+                            return 1
                         found = (shape + (", one session identifier" if same else ""), violation)
                         break
                 if found:
@@ -730,6 +759,7 @@ def main() -> int:
         print(f"self-test: {len(MUTANTS) - missed} of {len(MUTANTS)} known defects detected")
         return 1 if missed else 0
     total = 0
+    edges = 0
     for same in ((False, True) if not args.same_session else (True,)):
         for shape in shapes:
             started = time.monotonic()
@@ -739,10 +769,12 @@ def main() -> int:
                 print(f"VIOLATION ({shape}{', one session identifier' if same else ''}) {violation}")
                 return 1
             total += worlds
+            edges += transitions
             label = f"{shape}, {'one session identifier' if same else 'new session identifiers'}"
             print(f"{label:38s} {worlds:9d} worlds {transitions:10d} transitions "
                   f"{time.monotonic() - started:6.1f} s: S1 to S7, L1, and progress hold")
-    print(f"lockstep check: {total} reachable worlds with up to {args.faults} faults; every property holds")
+    print(f"lockstep check: {total} reachable worlds, {edges} transitions with up to "
+          f"{args.faults} faults; every checked property holds")
     return 0
 
 

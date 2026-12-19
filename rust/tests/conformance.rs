@@ -256,7 +256,9 @@ fn owner_scenarios() {
         all["contract_identity"].as_str().unwrap_or_default()
     );
     let mut failures = Vec::new();
+    let (mut scenarios, mut stops, mut changes, mut replies) = (0, 0, 0, 0);
     for scenario in all["scenarios"].as_array().expect("scenarios") {
+        scenarios += 1;
         let name = scenario["name"].as_str().unwrap_or_default();
         let mut owner = new_owner(&contract, false);
         let mut history: Vec<String> = Vec::new();
@@ -270,12 +272,14 @@ fn owner_scenarios() {
         {
             if step.get("stop").is_some() {
                 owner.stop();
+                stops += 1;
                 frames.push(None);
                 responses.push(None);
                 continue;
             }
             if let Some(kind) = step.get("owner") {
                 owner = new_owner(&contract, kind == "stopping");
+                changes += 1;
                 history.clear();
                 frames.push(None);
                 responses.push(None);
@@ -413,8 +417,10 @@ fn owner_scenarios() {
             }
             frames.push(Some(frame_bytes));
             responses.push(Some(response));
+            replies += 1;
         }
     }
+    assert_eq!((scenarios, stops, changes, replies), (10, 1, 1, 82));
     assert!(failures.is_empty(), "{failures:#?}");
 }
 

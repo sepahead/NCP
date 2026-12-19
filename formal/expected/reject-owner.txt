@@ -1,0 +1,5 @@
+ProjectionControls.lean:14:64: error: Tactic `decide` proved that the proposition
+  let a := { known := fun x => true, opening := fun x => OpenVerdict.accept 7 };
+  let b := { valid := true, result := AppResult.result 0 };
+  (step (fun x => 0) a older control b).snd.outcome = Outcome.ok
+is false

@@ -1,0 +1,6 @@
+'NCP2.Projection.ownerTrace' depends on axioms: [propext, Quot.sound]
+'NCP2.Projection.clientTrace' depends on axioms: [propext, Quot.sound]
+'NCP2.Projection.Restart.covers' depends on axioms: [propext, Quot.sound]
+'NCP2.Projection.Restart.projectedTrace' depends on axioms: [propext]
+'NCP2.Projection.Restart.sameObservation' depends on axioms: [propext]
+'NCP2.Projection.Restart.cannotRecognize' depends on axioms: [propext]

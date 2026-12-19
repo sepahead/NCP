@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import struct
 import subprocess
@@ -39,9 +40,66 @@ _PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vectors.json")
 _KEPT_ENDED = frozenset({"owner_failure", "result_too_large"})
 
 
+_ROSTER = {
+    "frames": 64, "messages": 39, "auth": 4, "scenarios": 10, "clients": 19,
+    "streams": 17, "transcripts": 34, "contracts": 28, "schemas": 40,
+}
+_BUNDLED = "0ab4734a9bab6b538fa20525a10156d75b1e0de97bfc3d0d3eb0ab335fa6c60d"
+
+
+def _fields(items: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError("duplicate key")
+    return result
+
+
+def _finite(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("nonfinite number")
+    return value
+
+
+def _read(data: bytes | str) -> Any:
+    return json.loads(data, object_pairs_hook=_fields, parse_constant=_finite, parse_float=_finite)
+
+
+def _check(vectors: dict[str, Any], *, bundled: bool = False) -> None:
+    if type(vectors) is not dict or not vectors:
+        raise ValueError("empty vectors")
+    if vectors.get("spec") != "spec/NCP-2.md" or not same(vectors.get("revision"), 7):
+        raise ValueError("expected NCP 2 revision 7")
+    if hashlib.sha256(vectors["contract"].encode()).hexdigest() != vectors["contract_identity"]:
+        raise ValueError("wrong contract identity")
+    for section, size in _ROSTER.items():
+        rows = vectors.get(section)
+        if type(rows) is not list or not rows or (bundled and len(rows) != size):
+            raise ValueError(f"{section}: missing or incomplete vector set")
+        for entry in rows:
+            if type(entry) is not dict or not entry:
+                raise ValueError(f"{section}: missing entry")
+            if section in ("clients", "scenarios") and (type(entry["steps"]) is not list or not entry["steps"]):
+                raise ValueError(f"{section}: empty script")
+            if section == "scenarios":
+                stops = any("stop" in step or step.get("owner") == "stopping" for step in entry["steps"])
+                if entry.get("api", []) != (["stop"] if stops else []):
+                    raise ValueError("wrong owner interface")
+            for key in ("valid", "valid_with_key", "valid_without_key"):
+                if key in entry and type(entry[key]) is not bool:
+                    raise ValueError(f"{section}: {key} requires a Boolean")
+
+
 def load(path: str | None = None) -> dict[str, Any]:
-    with open(path or _PATH, encoding="utf-8") as handle:
-        return json.load(handle)
+    if path == "":
+        raise ValueError("empty vector path")
+    with open(_PATH if path is None else path, "rb") as handle:
+        raw = handle.read()
+    if path is None and hashlib.sha256(raw).hexdigest() != _BUNDLED:
+        raise ValueError("changed package vectors")
+    vectors = _read(raw)
+    _check(vectors, bundled=path is None)
+    return vectors
 
 
 def plain(value: Any, decoded: F.Decoded) -> Any:
@@ -125,8 +183,13 @@ def frame_bytes(value: Any) -> bytes:
 def run_frames(vectors: dict[str, Any], decode: Callable[[bytes, int], Any]) -> list[str]:
     """`decode(frame, bound)` returns a dict like a decoder program's line."""
     failures = []
+    if not vectors["frames"]:
+        raise ValueError("empty frame vector set")
     for case in vectors["frames"]:
         result = decode(frame_bytes(case["frame"]), case["bound"])
+        if type(result) is not dict or type(result.get("ok")) is not bool or type(case["valid"]) is not bool:
+            failures.append(f"frame {case['name']!r}: validity requires a Boolean")
+            continue
         if not case["valid"]:
             if result.get("ok"):
                 failures.append(f"frame {case['name']!r}: accepted, must be a bad frame")
@@ -166,6 +229,8 @@ def program_decoder(argv: list[str]) -> Callable[[bytes, int], dict[str, Any]]:
 
 
 def decode_with_program(argv: list[str], cases: list[tuple[bytes, int]]) -> list[dict[str, Any]]:
+    if not cases or not argv:
+        raise ValueError("empty decoder command or input")
     with tempfile.NamedTemporaryFile(suffix=".corpus", delete=False) as handle:
         for frame, bound in cases:
             handle.write(struct.pack(">II", bound, len(frame)) + frame)
@@ -174,10 +239,12 @@ def decode_with_program(argv: list[str], cases: list[tuple[bytes, int]]) -> list
         output = subprocess.run([*argv, corpus], capture_output=True, check=True).stdout
     finally:
         os.unlink(corpus)
+    if not output.endswith(b"\n"):
+        raise RuntimeError("unterminated decoder output")
     lines = output.decode("utf-8").split("\n")[:-1]  # not splitlines: U+2028 may appear in strings
     if len(lines) != len(cases):
         raise RuntimeError(f"the decoder printed {len(lines)} lines for {len(cases)} frames")
-    return [json.loads(line) for line in lines]
+    return [_read(line) for line in lines]
 
 
 def run_frames_with_program(vectors: dict[str, Any], argv: list[str]) -> list[str]:
@@ -205,7 +272,7 @@ def run_messages(vectors: dict[str, Any]) -> list[str]:
             accepted = True
         except FrameError:
             accepted = False
-        if accepted != case["valid"]:
+        if accepted is not case["valid"]:
             failures.append(f"message {case['name']!r}: {'accepted' if accepted else 'refused'}")
     return failures
 
@@ -221,7 +288,7 @@ def run_auth(vectors: dict[str, Any]) -> list[str]:
                 ok = True
             except FrameError:
                 ok = False
-            if ok != expected:
+            if ok is not expected:
                 failures.append(f"auth {case['name']!r} {'with' if with_key else 'without'} the key: {ok}")
             elif ok and decoded.identity != case["identity"]:
                 failures.append(f"auth {case['name']!r}: another identity")
@@ -265,7 +332,12 @@ def program_owner(argv: list[str]) -> OwnerFactory:
             except (ChannelClosed, OSError) as error:
                 raise RuntimeError(f"the owner program closed or did not answer: {error}") from error
 
-        return handle, None, channel.close
+        def finish() -> None:
+            channel.close()
+            if channel.returncode != 0:
+                raise RuntimeError(f"owner process exited with status {channel.returncode}")
+
+        return handle, None, finish
 
     return make
 
@@ -287,6 +359,8 @@ def run_scenarios(vectors: dict[str, Any], make_owner: OwnerFactory) -> tuple[li
         finally:
             for finish in reversed(closers):
                 finish()
+    if skipped == len(vectors["scenarios"]):
+        failures.append("no owner scenario ran")
     return failures, skipped
 
 
@@ -306,7 +380,8 @@ def _scenario(
     for index, step in enumerate(scenario["steps"]):
         name = f"scenario {scenario['name']!r} step {index}"
         if "stop" in step:
-            assert stop is not None
+            if stop is None:
+                raise ValueError("scenario needs a stop interface")
             stop()
             frames.append(None)
             responses.append(None)
@@ -320,7 +395,8 @@ def _scenario(
             continue
         if "repeat" in step:
             frame = frames[step["repeat"]]
-            assert frame is not None
+            if frame is None:
+                raise ValueError("cannot repeat a missing frame")
         else:
             if "open" in step:
                 spec = step["open"]
@@ -350,17 +426,18 @@ def _scenario(
         response = handle(frame)
         message = F.decode(response, F.MAX_BOUND).message
         observed = [message["outcome"], message["code"]]
-        if observed != step["expect"]:
+        if not same(observed, step["expect"]):
             failures.append(f"{name}: expected {step['expect']}, observed {observed}")
         if "repeat" in step:
             original = responses[step["repeat"]]
-            assert original is not None
+            if original is None:
+                raise ValueError("cannot repeat a missing response")
             first = F.decode(original, F.MAX_BOUND).message
             if _kept(first) and [first["outcome"], first["code"]] == step["expect"] and response != original:
                 failures.append(f"{name}: a copy of an admitted request got other bytes")
-        if "open_bound" in step and message["body"].get("bound") != step["open_bound"]:
+        if "open_bound" in step and not same(message["body"].get("bound"), step["open_bound"]):
             failures.append(f"{name}: open bound {message['body'].get('bound')}")
-        if "open_features" in step and message["body"].get("features") != step["open_features"]:
+        if "open_features" in step and not same(message["body"].get("features"), step["open_features"]):
             failures.append(f"{name}: open features {message['body'].get('features')}")
         if "response_body" in step and not same(message["body"], step["response_body"]):
             failures.append(f"{name}: the body {message['body']}, expected {step['response_body']}")
@@ -412,7 +489,8 @@ def _verdict(outcome: Any) -> dict[str, Any]:
     if isinstance(outcome, C.Rejected):
         rejected = {"kind": "rejected", "code": outcome.code}
         return rejected if outcome.reason is None else {**rejected, "reason": outcome.reason}
-    assert isinstance(outcome, C.Ended)
+    if not isinstance(outcome, C.Ended):
+        raise ValueError("unexpected client outcome")
     return {"kind": "ended", "code": outcome.code, "executed": outcome.executed.value}
 
 
@@ -443,7 +521,7 @@ def _client_case(vectors: dict[str, Any], contract: Contract, case: dict[str, An
                 first_open = first_open or frame
             sent = F.decode(frame, F.MAX_BOUND).message
             want = step.get("request")
-            if want and (sent["seq"] != want["seq"] or (want["ack"] == "last" and sent["ack"] != last)):
+            if want and (not same(sent["seq"], want["seq"]) or (want["ack"] == "last" and sent["ack"] != last)):
                 failures.append(f"{where}: request seq {sent['seq']} ack {sent['ack']}")
             continue
         if "reply" in step:
@@ -456,19 +534,20 @@ def _client_case(vectors: dict[str, Any], contract: Contract, case: dict[str, An
         else:
             state, outcome = C.closed(state)
         observed = _verdict(outcome)
-        if observed != step["expect"]:
+        if not same(observed, step["expect"]):
             failures.append(f"{where}: expected {step['expect']}, observed {observed}")
         want_state = step.get("state")
         if want_state is not None:
             got = {"seq": state.seq, "opened": state.opened, "ended": state.ended}
-            if got != want_state:
+            if not same(got, want_state):
                 failures.append(f"{where}: state {got}, expected {want_state}")
     return failures
 
 
 def _reply(state: C.ClientState, reply: dict[str, Any], to: str) -> bytes:
     pending = state.pending
-    assert pending is not None
+    if pending is None:
+        raise ValueError("reply with no pending request")
     if to == "garbage":
         return b"junk that is not a frame"
     message = {
@@ -500,7 +579,7 @@ def run_streams(vectors: dict[str, Any]) -> list[str]:
     for index, case in enumerate(vectors["streams"]):
         delivery = subscriber.receive(frame_bytes(case["frame"]))
         observed = (delivery.status, delivery.lost, delivery.end)
-        if observed != (case["status"], case["lost"], case["end"]):
+        if not same(list(observed), [case["status"], case["lost"], case["end"]]):
             failures.append(f"stream case {index}: {observed}, expected {(case['status'], case['lost'], case['end'])}")
     return failures
 
@@ -534,7 +613,7 @@ def run_transcripts(vectors: dict[str, Any]) -> list[str]:
                 handle.write(bytes.fromhex(case["file"]))
             key = bytes.fromhex(case["key"]) if case["key"] else None
             observed = transcript_summary(T.verify(path, key=key))
-            if observed != case["expect"]:
+            if not same(observed, case["expect"]):
                 failures.append(f"transcript {case['name']!r}: {observed}, expected {case['expect']}")
     return failures
 
@@ -547,7 +626,7 @@ def run_contracts(vectors: dict[str, Any]) -> list[str]:
             accepted = True
         except ContractError:
             accepted = False
-        if accepted != case["valid"]:
+        if accepted is not case["valid"]:
             failures.append(f"contract {case['name']!r}: {'accepted' if accepted else 'refused'}")
     return failures
 
@@ -557,17 +636,18 @@ def run_schemas(vectors: dict[str, Any]) -> list[str]:
     for index, case in enumerate(vectors["schemas"]):
         K.compile_schema(case["schema"])
         value = F.decode(frame_bytes(case["frame"]), F.MAX_BOUND).message["value"]
-        if (K.check(case["schema"], value) is None) != case["valid"]:
+        if (K.check(case["schema"], value) is None) is not case["valid"]:
             failures.append(f"schema case {index} {case['schema']}: {not case['valid']}")
     return failures
 
 
 def run_all(vectors: dict[str, Any] | None = None) -> dict[str, list[str]]:
     """Every part against this SDK."""
-    vectors = vectors or load()
-    scenario_failures, _ = run_scenarios(vectors, python_owner(vectors))
-    contract = hashlib.sha256(vectors["contract"].encode("utf-8")).hexdigest()
-    assert contract == vectors["contract_identity"]
+    vectors = load() if vectors is None else vectors
+    _check(vectors)
+    scenario_failures, skipped = run_scenarios(vectors, python_owner(vectors))
+    if skipped:
+        scenario_failures.append(f"{skipped} owner scenarios did not run")
     return {
         "frames": run_frames(vectors, python_decode),
         "messages": run_messages(vectors),

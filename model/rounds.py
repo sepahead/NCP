@@ -319,7 +319,7 @@ def _complete_closed_round(
         if sess.phase == "waiting" and sess.agent in slots_before:
             slot = slots_before[sess.agent]
             require(slot.done.is_set(), "R6", f"waiting slot for {sess.agent} was not marked done")
-            assert sess.pending_frame is not None
+            require(sess.pending_frame is not None, "R6", "missing waiting frame")
             decoded = F.decode(sess.pending_frame, sess.os.bound)
 
             class _FinishHandler:
@@ -329,7 +329,8 @@ def _complete_closed_round(
                 def execute(self, _req: O.Request) -> Any:
                     if slot.failed:
                         raise RuntimeError("step failed") from rounds.error
-                    assert slot.result is not None
+                    if slot.result is None:
+                        raise RuntimeError("no result for a completed slot")
                     return slot.result
 
             new_os, resp_frame, _note = O.step(config, sess.os, decoded, _FinishHandler())
@@ -349,7 +350,6 @@ def _complete_closed_round(
                 )
             else:
                 require(isinstance(verdict, C.Result), "R2", f"expected Result, got {verdict!r}")
-                assert isinstance(verdict, C.Result)
                 try:
                     rec = R.RoundRecord.of(verdict, sess.agent, expected_round=w.closed + 1)
                 except ncp.ProtocolError as err:
@@ -423,7 +423,6 @@ def _open_session(
     require(before_snap == after_snap, "R8", "accepting open mutated rounds state")
     cs, verdict = C.receive(cs, resp_frame, lossy=False)
     require(isinstance(verdict, C.Result), "R8", f"open failed: {verdict!r}")
-    assert isinstance(verdict, C.Result)
     enabled = verdict.body.get("features", {})
     if with_feature:
         rep = R.report(_ProxyClient(enabled))
@@ -488,7 +487,6 @@ def _check_decline_rules(mutant: str | None) -> None:
         cs, v = C.receive(cs, rf, lossy=False)
         require(len(step_calls) == before_calls, "R4", "declined request executed step")
         require(isinstance(v, O.Declined), "R4", f"expected Declined({code}, {reason}), got {v!r}")
-        assert isinstance(v, O.Declined)
         require(v.code == code, "R4", f"expected decline code {code}, got {v.code}")
         require(v.reason == reason, "R4", f"expected decline reason {reason}, got {v.reason}")
         got_facts = v.body.get(R.FEATURE) if type(v.body) is dict else None
@@ -556,7 +554,7 @@ def _check_restart_and_failure(mutant: str | None) -> None:
         h = R._AgentHandler(r)
         os_s, rf, _ = O.step(config, O.OwnerState(), F.decode(f, F.HANDSHAKE_BOUND), h)
         cs, v = C.receive(cs, rf, lossy=False)
-        assert isinstance(v, C.Result)
+        require(isinstance(v, C.Result), "R8", f"open failed: {v!r}")
         return cs, os_s, h, R.report(_ProxyClient(v.body["features"]))
 
     c1, o1, h1, rep1 = open_on(r1)
@@ -736,7 +734,6 @@ def _explore(members: tuple[str, ...], mutant: str | None, limit: int, faults: i
                 slots_before = dict(rounds._slots)
                 slot = rounds._slots.get(sess.agent)
                 require(slot is not None, "R6", f"reserved slot for {sess.agent} disappeared before _wait")
-                assert slot is not None
                 val = idx + 1
                 slot.body = _act_body(sess.agent, sess.pending_round, val)
                 rounds._pending -= 1
@@ -816,11 +813,19 @@ def main() -> None:
     parser.add_argument("--self-test", action="store_true", help="require every mutant to fail")
     parser.add_argument("--max-worlds", type=int, default=LIMIT)
     args = parser.parse_args()
+    if args.faults < 0 or args.max_worlds < 1:
+        parser.error("require --faults >= 0 and --max-worlds >= 1")
     if args.self_test:
+        targets = dict(zip(MUTANTS, ("R1", "R2", "R2", "R3", "R4", "R4", "R4",
+                                     "R4", "R5", "R6", "R7", "R8"), strict=True))
+        if len(targets) != 12:
+            parser.error("wrong rounds control inventory")
         for mutant in MUTANTS:
             try:
                 run_check(mutant=mutant, limit=args.max_worlds, faults=args.faults)
             except Violation as caught:
+                if caught.prop != targets[mutant]:
+                    sys.exit(f"{mutant}: expected {targets[mutant]}, found {caught}")
                 print(f"mutant {mutant:28s} caught by {caught.prop}: {caught}")
             else:
                 sys.exit(f"SELF-TEST FAILED: mutant {mutant!r} was NOT caught")

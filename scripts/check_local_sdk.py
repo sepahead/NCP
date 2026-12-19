@@ -110,6 +110,35 @@ REFERENCE_FILES = (
     "local/python/pyproject.toml",
 )
 
+# The repository-wide check requires serde_json 1.0.157. Keep both versions
+# of the two exact files pinned. No other dependency edit is admissible.
+DEPENDENCY_FILES = {
+    "local/rust/Cargo.toml": (
+        "22d41c7f2ce7954fe985c4a2668acd71d583c2644732dd468d7df99d4057587a",
+        "3626b5d428d83050962a539c5bce5fcb9391186256db054e9805b8828dcc6325",
+    ),
+    "local/rust/Cargo.lock": (
+        "5282b59ee27d1ba7d857d8cc67b20314c2082edb46d46dc90c37c174adfbde0d",
+        "01c2a930adade136202ede17cc309a1234f5bf84e022e22bbf96dc27c6f50a7a",
+    ),
+}
+
+
+def updated_dependency(name: str, original: bytes) -> bytes:
+    old, new = DEPENDENCY_FILES[name]
+    if hashlib.sha256(original).hexdigest() != old:
+        raise RuntimeError(f"unrecognized historical dependency file: {name}")
+    updated = original.replace(b"1.0.150", b"1.0.157", 1)
+    if name == "local/rust/Cargo.lock":
+        updated = updated.replace(
+            b"e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9",
+            b"debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
+            1,
+        )
+    if hashlib.sha256(updated).hexdigest() != new:
+        raise RuntimeError(f"unexpected dependency update: {name}")
+    return updated
+
 
 def git_executable():
     executable = shutil.which("git")
@@ -176,6 +205,8 @@ def reference_parity(
             env=git_environment(),
             timeout=20,
         )
+        if revision == REFERENCE_COMMIT and name in DEPENDENCY_FILES:
+            expected = updated_dependency(name, expected)
         if (root / name).read_bytes() != expected:
             raise RuntimeError(f"historical reference changed: {name}")
 
@@ -592,7 +623,8 @@ def main() -> None:
                     "source_unchanged": True,
                     "source_roster_sha256": source_digest,
                     "source_files": len(before),
-                    "historical_reference_files": len(REFERENCE_FILES),
+                    "historical_reference_files": len(REFERENCE_FILES) - len(DEPENDENCY_FILES),
+                    "pinned_dependency_updates": sorted(DEPENDENCY_FILES),
                     "rust_crate_sha256": rust_archive_digest,
                     "wheel_sha256": hashlib.sha256(wheels[0].read_bytes()).hexdigest(),
                     "release_authorized": False,

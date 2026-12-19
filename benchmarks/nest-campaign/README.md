@@ -14,9 +14,18 @@ Eight timing protocols and five exact-content protocols were fixed before their 
 | [`PROTOCOL-4.md`](PROTOCOL-4.md) | Protocol 3 under controlled conditions, with the time of every step | 43 attempts, then stopped | A pilot: its clock check at the end of a run marked normal readings as disturbed (see below) |
 | [`PROTOCOL-5.md`](PROTOCOL-5.md) | Protocol 4 with a clock limit of 3.8 GHz at the end of a run (pre-rev-3 SDKs) | 774 | Pre-rev-3 timing results for NCP 2 against NCP 1.0.1 and MUSIC |
 | [`PROTOCOL-6.md`](PROTOCOL-6.md) | Protocol 5 repeated on the December 2026 hardened and optimized rev-7 SDKs (`93fa84a`) | 774 (0 disturbed) | Current December 2026 timing results for NCP 2 against NCP 1.0.1 and MUSIC |
-| [`PROTOCOL-CONTENT-2.md`](PROTOCOL-CONTENT-2.md) to [`PROTOCOL-CONTENT-5.md`](PROTOCOL-CONTENT-5.md) | Exact delivery of every spike and membrane potential across up to 8 NEST networks | 96 to 216 trials | Current content results in [`results-content-5/`](results-content-5/analysis.json) |
+| [`PROTOCOL-CONTENT-2.md`](PROTOCOL-CONTENT-2.md) to [`PROTOCOL-CONTENT-5.md`](PROTOCOL-CONTENT-5.md) | Whole-run spike and voltage comparisons on up to eight networks | 96 to 216 trials | [Whole-run analysis](results-content-5/analysis.json) |
+| [`PROTOCOL-CONTENT-6.md`](PROTOCOL-CONTENT-6.md) | Compare each reply with a direct read and each complete run with one uninterrupted simulation | 576 trials, eight seeds per setting | [Every reply and the separate Rust recount](step-replay/README.md) |
 
 [`summary.md`](summary.md) holds the tables of protocols 1, 2, and the content part (`summary.py` writes it from the analysis files). [`results-3/summary.md`](results-3/summary.md) holds protocol 3, [`results-5/summary.md`](results-5/summary.md) holds protocol 5, and [`results-6/summary.md`](results-6/summary.md) holds protocol 6.
+
+## Can an agent use the right measurement at the right step?
+
+At `4dc4746` both clients matched all 691,200 replies in [content protocol 6](step-replay/README.md).
+We compared each reply with direct NEST in steps, then checked the same complete records
+against uninterrupted NEST. A mismatch in one reply fails even if the global count agrees.
+There were 6,766 quiet replies. Omitting one would change the agent's observation history.
+See the [72 settings](step-replay/results/settings.csv) for means and variability over eight seeds.
 
 ## In short (protocol 6 and content protocol 5, December 2026 SDKs)
 
@@ -24,10 +33,13 @@ In [protocol 6](PROTOCOL-6.md) (16 December 2026, clean commit `93fa84a`, 774 of
 NCP 1.0.1 added **216.2 to 245.0 µs** (Rust) and **487.1 to 521.3 µs** (Python), **7 to 10.5 times** as much.
 A round trip to an echo process without a protocol took **7.5 to 11.2 µs**.
 When each step returned its full spikes (part D4), NCP 2 added **39.1 to 130.7 µs** with a Rust host and **70.8 to 170.7 µs** with a Python host, whereas NCP 1.0.1 added **433.0 to 1,357.3 µs** (Rust) and **853.6 to 2,487.3 µs** (Python) and could not carry 10,000 neurons at 5 ms because of its 64 KiB frame limit.
-Hypotheses **G1, G2 (0.030 ms), G4, G5, G6, and G7** all hold (`G3` fails only on wall-time variance at 10,000 neurons, 5 ms, while direct per-step overhead `G7` passed at `130.7 µs <= 150 µs`).
+G1, G2 (0.030 ms), G4, G5, G6 and G7 met their criteria. **G3 failed.** At 10,000 neurons and 5 ms the median excess wall time per exchange was 264.010 µs. The direct median time outside owner work was 130.730 µs (G7). Each limit was 150 µs. [Different questions and calculations](../../docs/NCP-2-EVIDENCE.md)
 
-Every NCP host received the exact spikes that NEST recorded at every thread count (1 to 8 threads): NCP 2 passed all 216 trials of [content protocol 5](#results-of-content-protocol-5) across eight networks of seven NEST neuron models (66,165,804 spikes including 5,071,542 off-grid, and 172,713,600 float64 membrane-potential samples bit for bit).
-MUSIC delivered exact recorded spikes only with one NEST thread.
+At `c07127c` each of two hosts matched 33,082,902 reference spikes and 86,356,800 voltage samples in 216 trials. In 5,071,542 reference spikes the offset bits differed from positive zero. The test compared whole runs with multiplicities. It did not check which reply carried each event.
+In this installation MUSIC delivered exact recorded spikes only with one NEST thread.
+The [19 December study with eight seeds](music-threads/README.md) adds an event archive
+and a figure. In its 1,000-cell network the receiver got repeated copies of one train
+in each group of adjacent channels. Those timings cannot compare equal work.
 
 <a href="results-6/figures/overhead_light.svg">
 <picture>
@@ -155,12 +167,12 @@ For each configuration of content protocol 2, the reference spike total of each 
 [`PROTOCOL-CONTENT-5.md`](PROTOCOL-CONTENT-5.md) repeats content protocol 3 on the December 2026 hardened and optimized SDKs (commit `c07127c`, SHA-256 in [`PROTOCOL-CONTENT-5.sha256`](PROTOCOL-CONTENT-5.sha256)).
 
 The 216 trials ran on 15 December 2026 on the clean commit `c07127c` (`worktree_clean = true`), across all eight NEST networks and seven neuron models (`aeif`, `alpha`, `brunel` 1k and 10k, `brunel_stdp`, `gif`, `hh`, `izhikevich`, `precise`), 1–8 threads, and `delta_t = 1 ms` & `5 ms`. Zero trials failed.
-**Both Python and Rust hosts received exact reference outputs in 216 of 216 trials, and all six hypotheses (K1, K2, V1, V2, S1, K3) hold:** **66,165,804 spikes** (including **5,071,542 off-grid precise spike-time offsets**) and **172,713,600 membrane-potential float64 samples** matched bit for bit. [`results-content-5/analysis.json`](results-content-5/analysis.json) holds every trial and the analysis.
+At `c07127c` each of two hosts matched 33,082,902 reference spikes and 86,356,800 voltage samples in 216 trials. In 5,071,542 reference spikes the offset bits differed from positive zero. The test compared whole runs with multiplicities. It did not check which reply carried each event. Across the two hosts the comparisons therefore account for 66,165,804 spikes, including 10,143,084 offsets that differ from positive zero, and 172,713,600 voltage samples. Each of the six criteria (K1, K2, V1, V2, S1 and K3) held for its recorded observations. [Source](results-content-5/analysis.json)
 
 <a href="../../docs/figures/ncp2/ncp2-nest-coupling-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../docs/figures/ncp2/ncp2-nest-coupling-dark.svg">
-  <img src="../../docs/figures/ncp2/ncp2-nest-coupling-light.svg" alt="NEST biological coupling results: Panel A shows 216/216 exact trials across eight networks in content protocol 5; Panel B shows pre-rev-3 protocol 5 per-step coupling overhead ranges." width="860">
+  <img src="../../docs/figures/ncp2/ncp2-nest-coupling-light.svg" alt="In 216 trials each host reproduced the complete recorder contents. Across six Brunel settings the median time per 1 ms step outside owner work ranged from 23.3 to 34.0 microseconds for Rust and 46.9 to 66.5 for Python." width="860">
 </picture>
 </a>
 

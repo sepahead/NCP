@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="1126" viewBox="0 0 1600 1126" role="img" aria-labelledby="ncp2-why-title ncp2-why-desc">
-<title id="ncp2-why-title">Why NCP 2 exists: built-in guarantees and fast calls</title>
-<desc id="ncp2-why-desc">A table compares NCP 2 with gRPC, ZeroMQ, Zenoh, and HTTP/1.1. NCP 2 builds in four guarantees that the others do not. Its small call is the fastest of the five in both Rust and Python. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="1093" viewBox="0 0 1600 1093" role="img" aria-labelledby="ncp2-why-title ncp2-why-desc">
+<title id="ncp2-why-title">What the tested programs do</title>
+<desc id="ncp2-why-desc">A table compares NCP 2 with gRPC, ZeroMQ, Zenoh, and HTTP/1.1. These programs ran on one machine. Different links and options can change the order. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
 <pattern id="ncp2-why-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#F47E4E" stroke-width="3"/></pattern>
 </defs>
-<rect width="1600" height="1126" fill="#1A1A19"/>
+<rect width="1600" height="1093" fill="#1A1A19"/>
 <path d="M52 66 L1548 66" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
 <path d="M52 66 L260 66" stroke="#F47E4E" stroke-width="7" fill="none" stroke-linecap="butt"/>
 <rect x="52" y="256" width="196" height="116" rx="8" fill="#272724"/>
@@ -44,23 +44,21 @@
 <rect x="748" y="660" width="250" height="64" rx="6" fill="#232321"/>
 <rect x="998" y="660" width="250" height="64" rx="6" fill="#232321"/>
 <rect x="1248" y="660" width="300" height="64" rx="6" fill="#232321"/>
-<rect x="52" y="758" width="1496" height="328" rx="10" fill="#272724"/>
-<rect x="52" y="758" width="10" height="328" rx="5" fill="#F47E4E"/>
+<rect x="52" y="758" width="1496" height="295" rx="10" fill="#272724"/>
+<rect x="52" y="758" width="10" height="295" rx="5" fill="#F47E4E"/>
 <text x="52" y="46" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">WHY NCP 2</text>
-<text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">Guarantees built in, at the speed of the fast tools</text>
-<text x="52" y="166" class="r" font-size="25" fill="#F2F1ED">A closed loop needs each step to run once, a true answer after a failure, checked messages, and a record that can be checked. Other</text>
-<text x="52" y="199" class="r" font-size="25" fill="#F2F1ED">tools can add these on top. NCP 2 has them built in.</text>
+<text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">Which checks did the test programs include?</text>
+<text x="52" y="166" class="r" font-size="25" fill="#F2F1ED">The table describes the programs used for comparison. Other applications can add the same checks. A start can fail before completion.</text>
+<text x="52" y="199" class="r" font-size="25" fill="#F2F1ED">A new request can repeat an action.</text>
 <text x="66" y="322" class="s" font-size="24" fill="#5DA3FF" font-weight="700">System</text>
-<text x="262" y="308" class="s" font-size="24" fill="#5DA3FF" font-weight="700">A request sent</text>
-<text x="262" y="336" class="s" font-size="24" fill="#5DA3FF" font-weight="700">again runs once</text>
-<text x="512" y="294" class="s" font-size="24" fill="#5DA3FF" font-weight="700">Gives a true</text>
-<text x="512" y="322" class="s" font-size="24" fill="#5DA3FF" font-weight="700">answer after a</text>
-<text x="512" y="350" class="s" font-size="24" fill="#5DA3FF" font-weight="700">failure</text>
-<text x="762" y="294" class="s" font-size="24" fill="#5DA3FF" font-weight="700">Detects a damaged</text>
-<text x="762" y="322" class="s" font-size="24" fill="#5DA3FF" font-weight="700">message without</text>
-<text x="762" y="350" class="s" font-size="24" fill="#5DA3FF" font-weight="700">TLS</text>
-<text x="1012" y="308" class="s" font-size="24" fill="#5DA3FF" font-weight="700">Session record a</text>
-<text x="1012" y="336" class="s" font-size="24" fill="#5DA3FF" font-weight="700">verifier checks</text>
+<text x="262" y="308" class="s" font-size="24" fill="#5DA3FF" font-weight="700">At most one start</text>
+<text x="262" y="336" class="s" font-size="24" fill="#5DA3FF" font-weight="700">per step request</text>
+<text x="512" y="308" class="s" font-size="24" fill="#5DA3FF" font-weight="700">Reports a possible</text>
+<text x="512" y="336" class="s" font-size="24" fill="#5DA3FF" font-weight="700">start after failure</text>
+<text x="762" y="308" class="s" font-size="24" fill="#5DA3FF" font-weight="700">Digest on each</text>
+<text x="762" y="336" class="s" font-size="24" fill="#5DA3FF" font-weight="700">frame</text>
+<text x="1012" y="308" class="s" font-size="24" fill="#5DA3FF" font-weight="700">Rules for a record</text>
+<text x="1012" y="336" class="s" font-size="24" fill="#5DA3FF" font-weight="700">checker</text>
 <text x="1262" y="308" class="s" font-size="24" fill="#5DA3FF" font-weight="700">Small call,</text>
 <text x="1262" y="336" class="s" font-size="24" fill="#5DA3FF" font-weight="700">Rust · Python</text>
 <text x="66" y="421" class="s" font-size="25" fill="#5DA3FF" font-weight="700">NCP 2</text>
@@ -95,11 +93,10 @@
 <text x="1262" y="701" class="s" font-size="25" fill="#F2F1ED" font-weight="600">not measured · 76.8 µs</text>
 <text x="84" y="796" class="s" font-size="24" fill="#ABA9A0" font-weight="600">HOW TO READ IT</text>
 <text x="84" y="834" class="r" font-size="25" fill="#F2F1ED">Medians of comparison protocol 6 on one laptop, 15 December 2026, with 0 spikes per call (~16 B): NCP 2 over a pipe, gRPC</text>
-<text x="84" y="867" class="r" font-size="25" fill="#F2F1ED">over a Unix socket, ZeroMQ over ipc, Zenoh and HTTP/1.1 over TCP. With the same SHA-256 check added to every system,</text>
-<text x="84" y="900" class="r" font-size="25" fill="#F2F1ED">NCP 2 was the fastest at every payload size in Rust and in Python (pipe for 0 to 1,788 spikes per call, up to 21 KiB, and Unix</text>
-<text x="84" y="933" class="r" font-size="25" fill="#F2F1ED">socket for 87,381 spikes per call, 1 MiB).</text>
-<text x="84" y="966" class="r" font-size="25" fill="#F2F1ED">The others have what NCP 2 lacks: gRPC has typed interfaces with code generation, streaming calls, and deadlines. gRPC,</text>
-<text x="84" y="999" class="r" font-size="25" fill="#F2F1ED">ZeroMQ, and Zenoh authenticate peers without a shared key. The comparison document lists each difference with its source.</text>
-<text x="84" y="1032" class="r" font-size="25" fill="#F2F1ED">MUSIC, with which NEST exchanges spikes with other simulators, needs all of them in one MPI job. In this NEST build, it</text>
-<text x="84" y="1065" class="r" font-size="25" fill="#F2F1ED">delivered exact spikes only with one NEST thread.</text>
+<text x="84" y="867" class="r" font-size="25" fill="#F2F1ED">over a Unix socket, ZeroMQ over ipc, Zenoh and HTTP/1.1 over TCP. Compare the same link and checks before choosing a</text>
+<text x="84" y="900" class="r" font-size="25" fill="#F2F1ED">system.</text>
+<text x="84" y="933" class="r" font-size="25" fill="#F2F1ED">With gRPC you can generate typed interfaces, stream in both directions and pass a time budget to another service. A timeout</text>
+<text x="84" y="966" class="r" font-size="25" fill="#F2F1ED">alone cannot show whether a step ran.</text>
+<text x="84" y="999" class="r" font-size="25" fill="#F2F1ED">MUSIC, with which NEST exchanges spikes with other simulators, needs all of them in one MPI job. In this NEST build, it</text>
+<text x="84" y="1032" class="r" font-size="25" fill="#F2F1ED">delivered exact spikes only with one NEST thread.</text>
 </svg>

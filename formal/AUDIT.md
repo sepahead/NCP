@@ -129,7 +129,12 @@ An optional ceiling permits the SDK limit of 9007199254740991 or unbounded natur
 **Rule 5.7 is an operational precondition for `LockstepJudgeTruthful`.**
 The operator must establish `SafeRestarts` for the run. At each restart that requests history retention,
 the snapshot's start count must equal the start count immediately before that event.
-The counts are proof observations. The owner follows `keepHistory` directly and never compares the counts.
+At `4dc4746`, membership compared the complete snapshot. The comparison included a count of starts.
+Choosing a different count alone could turn a restore into a no-op. The operator had no such input.
+Now a position selects an actual saved entry. The count occurs in the proof condition only.
+For an absent position, the model does nothing. For a saved entry the owner follows `keepHistory`.
+The [six additional results](README.md#can-an-unavailable-observation-change-a-decision)
+show which observations the transition can ignore. They also show a limit of recovery.
 If a step started after the save, the operator must choose a fresh history.
 
 [`unsafe_reuse_false_notRun`](NCP2/LockstepProofs.lean) proves a counterexample.

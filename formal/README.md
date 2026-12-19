@@ -3,6 +3,7 @@
 Lean 4 checks 48 claims about the [NCP 2 exchange](../spec/NCP-2.md#7-exchange), admitted transcripts, Lockstep and Rounds.
 [Statements.lean](Statements.lean) gives each proposition without its proof.
 [Audit.lean](Audit.lean) proves each proposition and reports its axioms.
+[Projection.lean](Projection.lean) has six additional results about information available during a run.
 The build uses Lean's core library and the version in [lean-toolchain](lean-toolchain).
 The SDKs do not run the proofs. See the [branch audit](AUDIT.md) and [oracle protocol](ORACLE.md).
 
@@ -133,11 +134,51 @@ An ending without an advance preserves the previous sequence and acknowledgement
 | Other `rejected` | `unknown` | End without advancing. |
 | `ended` | `ran` for `resultTooLarge`, `notRun` for `shutdown`, otherwise `unknown` | End without advancing. |
 
-### How the audit works
+## Can an unavailable observation change a decision?
+
+Suppose the owner saves tick 0. Request 7 may start the next step before a crash.
+The operator can restore tick 0 in either case. Can the client tell the cases apart?
+
+At `4dc4746`, the model looked for the caller's entire snapshot in the saved list.
+Equality included the count of starts kept for the proof.
+For example, save the initial clock. Request a restore with a fresh history.
+Change only the supplied count from 0 to 1. The old model rejects that restore silently.
+The old check could change the history that the client observed. The SDKs had no such input.
+
+Now the operator selects a saved entry by position. Zero selects the newest entry.
+An absent entry leaves the model unchanged. This is a choice in the model, not a wire field.
+The proof still needs the actual starts to state the condition in rule 5.7.
+They cannot decide whether a restart occurs. The operator must supply evidence for retaining history.
+If the operator lacks that evidence, use a fresh history.
+
+| Result in [Projection.lean](Projection.lean) | What it establishes |
+| --- | --- |
+| `ownerTrace` | For every finite input list, erase the old owner log. The responses and final state outside the log stay the same. |
+| `clientTrace` | Prepend any list of old verdicts. The client preserves this prefix and computes the same new verdicts and other state. |
+| `Restart.covers` | Every saved observation can be selected. The two choices about history and term remain independent. |
+| `Restart.projectedTrace` | Erase the start list and all saved counts. Every finite command list gives the same remaining fields as a second model without those records. |
+| `Restart.sameObservation` | Restore tick 0 with its history and take control again. The entire remaining state agrees with and without a start of request 7. |
+| `Restart.cannotRecognize` | No function of those fields can determine whether that start occurred in both examples. |
+
+The second trace that retains history violates rule 5.7. It gives a false negative verdict.
+Using a fresh history in that trace gives `unknown`. The example explains the need for the condition.
+The theorem does not prove that a storage system, a simulator or an operator satisfies it.
+
+## How the audit works
 
 The gate checks that every proposition has one theorem of its stated type and one axiom report.
 It rejects axioms outside the three listed above.
-`leanchecker --fresh Audit` replays the compiled proofs outside the elaborator. It uses the same Lean kernel.
+[check_formal.py](check_formal.py) checks the source inventory and builds the modules in an empty directory.
+It compares all 48 and six axiom reports with the [expected records](expected).
+An importer checks the 48 theorem types and imports the additional results and controls.
+`leanchecker --fresh --verbose AllProofs` replays the declarations with Lean's own kernel.
+This step trusts the Lean installation and import reader. It adds axioms as axioms.
+It does not check partial or unsafe code as proofs. In particular it does not prove the executable oracle.
+The input hashes identify the reviewed bytes. They do not authenticate the reviewer or the toolchain.
+
+Three [concrete controls](ProjectionControls.lean) must first compile.
+Change the owner to consult its old log, the client to consult its old verdicts, or restart to read the saved count.
+Each change must make its own proposition false. The check compares the exact Lean diagnostic.
 
 ## How strong the claims are
 
@@ -147,9 +188,12 @@ Each changed module must compile with warnings treated as errors.
 Then a build of `Audit` must fail in a proof.
 
 Lake can stop before it checks dependent modules.
-The script replaces failing proofs with `sorry` only in the temporary copy and rebuilds until all modules compile.
-It follows `sorryAx` through the resulting axiom reports to find affected claims.
-All 51 mutants broke every required target in the table below.
+In each disposable copy the script removes only declarations that Lean reports as failed proofs.
+It also removes their axiom queries. This exposes dependent failures on the next build.
+It inserts no substitute proof. A separate importer checks reports for all remaining claims.
+Each of the 51 changes affected every required target in its column.
+The table includes dependent failures. A failed proof does not imply that its proposition is false.
+The unmodified build must always contain every declaration.
 The control `declines_every_call` must break exactly `StaleMayHaveExecuted`, `FaultFreeProgress`, `ClosedLoopProgress` and `TerminalCalls`.
 The other 44 proofs still hold for that change.
 
@@ -308,8 +352,9 @@ Run these commands in `formal/` with [elan](https://github.com/leanprover/elan) 
 
 ```sh
 lake build --wfail
-lake env leanchecker --fresh Audit
-lake env lean Audit.lean
+python3 -IBS test_formal.py
+python3 -OIBS test_formal.py
+python3 -IBS check_formal.py
 python3 -I mutants.py --check README.md
 python3 -I test_oracle.py
 ```

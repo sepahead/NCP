@@ -397,8 +397,8 @@
       "license_disposition": "MIT OR Apache-2.0 repository material",
       "path": "conformance/README.md",
       "provenance": "tracked repository source or reproducible generated output",
-      "sha256": "2df2d5cb97ebecec5e3eeb6e7a50b5bec992fac8f7b019f6cf9402c3dfcfe7ac",
-      "size_bytes": 6522
+      "sha256": "733a3f7404828e92b3df7baf0e8b53b6f27cca33c9bf21db3763a6096f165040",
+      "size_bytes": 7117
     },
     {
       "classification": "frozen-release-baseline",
@@ -1637,16 +1637,16 @@
       "license_disposition": "MIT OR Apache-2.0 repository material",
       "path": "conformance/fuzz.py",
       "provenance": "tracked repository source or reproducible generated output",
-      "sha256": "f9a832f1f488700423358383c223c1a0c3fad0ab08fb20623b3c24fed2979ce7",
-      "size_bytes": 16242
+      "sha256": "d58e4fc2bf6200484a69d593a2331dfaa9e7a63c5fd9c848c277575388f81966",
+      "size_bytes": 16911
     },
     {
       "classification": "conformance-fixture",
       "license_disposition": "MIT OR Apache-2.0 repository material",
       "path": "conformance/generate.py",
       "provenance": "tracked repository source or reproducible generated output",
-      "sha256": "94ac08c04536786fadbea6373e2e63835438d63b257ba870d30decc27fd2ca43",
-      "size_bytes": 68202
+      "sha256": "32c0b48ed889fd3a4ca58315fc50f10d0619b34f013d9f8a1a9e768f1fe2115f",
+      "size_bytes": 77188
     },
     {
       "classification": "conformance-fixture",
@@ -1693,8 +1693,8 @@
       "license_disposition": "MIT OR Apache-2.0 repository material",
       "path": "conformance/requirements.json",
       "provenance": "tracked repository source or reproducible generated output",
-      "sha256": "8673b5adb51b6c9e396656a1bb2592ad4e7433ca431f28d2eb2ed788011e7df0",
-      "size_bytes": 74454
+      "sha256": "2a0a69d0df06e556d80e1a81502c2ad6477b29f2cae61d3a77e16f9c280d73f3",
+      "size_bytes": 77049
     },
     {
       "classification": "conformance-fixture",
@@ -1709,8 +1709,8 @@
       "license_disposition": "MIT OR Apache-2.0 repository material",
       "path": "conformance/vectors.json",
       "provenance": "tracked repository source or reproducible generated output",
-      "sha256": "c2b91349eb9ffb470600fa821afa31eead431801b43862e58a70e5ed215eea9a",
-      "size_bytes": 604182
+      "sha256": "0ab4734a9bab6b538fa20525a10156d75b1e0de97bfc3d0d3eb0ab335fa6c60d",
+      "size_bytes": 670820
     },
     {
       "classification": "conformance-fixture",
@@ -2625,7 +2625,14 @@
         "scripts/diagram_font_metrics.v1.json"
       ],
       "path": "scripts/gen_diagrams.py",
-      "sha256": "43c2d049f01f78950816de9e90124926c1cd373d16c8a4607dbda63f57ac4e8f"
+      "sha256": "8451f0c743d3c51eff7093d3f4cb78aa2eb1883e38612c786e5dc3f5a7a12c15"
+    },
+    {
+      "outputs": [
+        "docs/figures/ncp2/*.svg"
+      ],
+      "path": "scripts/gen_ncp2_figures.py",
+      "sha256": "1b96b57b272eeed98c299c49d275f7c3527dfee733c8b939e5a92c38a07a5d01"
     },
     {
       "outputs": [
@@ -2732,7 +2739,7 @@
         "evidence/supply-chain/*.json"
       ],
       "path": "scripts/generate_supply_chain_evidence.py",
-      "sha256": "8597272e08cd2efcfb177fad1b395fd46d75ea6f17b1e1b57ef9695d3c3b5b12"
+      "sha256": "f03886f3e850f20fea9fd8ea2b9a53b7f4c6b2d20bbaed354e34ead2eeaab30c"
     },
     {
       "outputs": [
@@ -2783,7 +2790,7 @@
     }
   ],
   "locked_inputs": {
-    "Cargo.lock": "08458b787e912f8910de9f167e9c4604c91cbfcfb42d516fa671c53f1a5ae1cc",
+    "Cargo.lock": "ebbd96c5c5458b2437791c9ac7ecd0bf8dc84afdd73889fb12283d4f403b0030",
     "Cargo.toml": "7c7da37433f9f39bc277bc45580db5c0fb932cd3332d77c86bc1ef7130f5e273",
     "buf.gen.yaml": "7f690ea2319ceabab73f56a1a131c27a1d839ccbef10c601c77589b8990066ac",
     "buf.yaml": "62f7a56b96555a24f90ec0f258d17e480600e484a04481aa2c21d9d64d2f9ea3",

@@ -6,14 +6,24 @@
 # --quick runs 2,000 oracle traces, a model check with one fault, and 20,000 fuzzing cases,
 # instead of 20,000 traces, two faults, and 200,000 cases. The check of the lockstep profile runs
 # with one fault in both modes.
-# NCP2_SKIP_LEAN=1 leaves out the Lean proofs and the Lean oracle (they need elan and lake).
+# Both modes require Lean. Only the full mode qualifies for an integration check.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 python=${PYTHON:-python3}
 traces=20000
+mode=full
 faults=2
 cases=200000
+if [ "${NCP2_SKIP_LEAN:-0}" != 0 ]; then
+    echo "NCP2_SKIP_LEAN is no longer supported. Lean is required." >&2
+    exit 2
+fi
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--quick" ]; }; then
+    echo "Usage: scripts/check_ncp2.sh [--quick]" >&2
+    exit 2
+fi
 if [ "${1:-}" = "--quick" ]; then
+    mode=quick
     traces=2000
     faults=1
     cases=20000
@@ -29,14 +39,21 @@ echo "== Rules, requirements, and vectors: generated or checked, never edited"
 cmp conformance/vectors.json "$work/vectors.json"
 cmp python/ncp/vectors.json "$work/package-vectors.json"
 
-echo "== Python SDK, Python $("$python" -c 'import sys; print(sys.version.split()[0])')"
-"$python" -I python/tests/test_ncp.py
-"$python" -I python/tests/test_rounds.py
-"$python" -I python/tests/test_topologies.py
-"$python" -I python/tests/test_conformance.py
-
-echo "== Modular composition: 40 closed-loop runs with optional modules and faults"
-"$python" -I python/tests/test_composition.py
+echo "== Replay NEST content and fault reports with positive and adverse controls"
+"$python" -I -S -B benchmarks/check_measurements.py
+"$python" -O -I -S -B benchmarks/check_measurements.py
+"$python" -I -S -B benchmarks/check_timings.py
+"$python" -O -I -S -B benchmarks/check_timings.py
+"$python" -I -S -B benchmarks/readme_times.py
+"$python" -O -I -S -B benchmarks/readme_times.py
+"$python" -I -S -B benchmarks/coverage_ncp2.py > "$work/coverage.json"
+"$python" -O -I -S -B benchmarks/coverage_ncp2.py > "$work/coverage-opt.json"
+cmp "$work/coverage.json" "$work/coverage-opt.json"
+"$python" -I -S -B benchmarks/nest-campaign/step-replay/analyze.py
+"$python" -O -I -S -B benchmarks/nest-campaign/step-replay/analyze.py
+echo "== Reproduce the retained MUSIC discrepancy, including every channel"
+"$python" -I -S -B benchmarks/nest-campaign/music-threads/trains.py
+"$python" -O -I -S -B benchmarks/nest-campaign/music-threads/trains.py
 
 echo "== Rust core"
 (
@@ -46,15 +63,42 @@ echo "== Rust core"
     cargo test --locked --release
     cargo build --locked --release --examples
 )
-examples="$root/rust/target/release/examples"
+examples=$(cd rust && cargo metadata --format-version 1 --locked --no-deps | \
+    "$python" -I -c 'import json, sys; print(json.load(sys.stdin)["target_directory"] + "/release/examples")')
+export NCP_RUST_EXAMPLES="$examples"
+echo "== Python SDK, Python $("$python" -c 'import sys; print(sys.version.split()[0])')"
+"$python" -I python/tests/test_ncp.py
+"$python" -I python/tests/test_rounds.py
+"$python" -I python/tests/test_topologies.py
+"$python" -I python/tests/test_conformance.py
+"$python" -O -I python/tests/test_conformance.py
+echo "== Require complete searches, positive case counts and valid comparison inputs"
+"$python" -I -S -B model/test_checks.py
+"$python" -O -I -S -B model/test_checks.py
+
+echo "== Modular composition: 40 closed-loop runs with optional modules and faults"
+"$python" -I python/tests/test_composition.py
 
 echo "== The vectors against the Rust decoder and owner programs (python -m ncp conformance)"
-(cd python && "$python" -m ncp conformance --decoder "$examples/decode_corpus" --owner "$examples/conformance_owner")
+status=0
+(cd python && "$python" -m ncp conformance --decoder "$examples/decode_corpus" --owner "$examples/conformance_owner") > "$work/partial" || status=$?
+cat "$work/partial"
+test "$status" -eq 3
+cat > "$work/expected" <<'EOF'
+Partial check. Owner scenarios that need a stop interface: 1.
+frames (decoder program): pass
+owner program (9 of 10 scenarios run): pass
+EOF
+cmp "$work/expected" "$work/partial"
 
-echo "== Python clients with the Rust owner and the Rust lockstep owner"
-NCP_RUST_EXAMPLES="$examples" "$python" -I python/tests/test_ncp.py \
-    BindingTests.test_python_client_with_the_rust_owner \
-    BindingTests.test_python_lockstep_client_with_the_rust_lockstep_owner
+# The stdio runner cannot stop an owner. The native test must exercise that scenario.
+(
+    cd rust
+    cargo test --locked --release --test conformance owner_scenarios -- --exact > "$work/scenarios"
+    cat "$work/scenarios"
+    grep -q '^test owner_scenarios \.\.\. ok$' "$work/scenarios"
+    grep -q '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$work/scenarios"
+)
 
 echo "== Exhaustive model check of the SDK client and owner, up to $faults faults, with its mutation test"
 "$python" -I model/simulate.py --faults "$faults"
@@ -69,55 +113,38 @@ echo "== Exhaustive check of the rounds profile, up to $faults faults, with its 
 "$python" -I model/rounds.py --faults "$faults"
 "$python" -I model/rounds.py --faults "$faults" --self-test
 
-echo "== Exhaustive model check of the compiled Rust SDK (core, lockstep, rounds) with self-test"
+echo "== Rust core search and separate lockstep and rounds examples"
 rust_faults=$((faults + 1))
 "$examples/rust_model_check" --self-test
 "$examples/rust_model_check" "$rust_faults"
+"$python" -I -S -B model/test_rust_timeout.py
 
 echo "== The Rust owner against the Python owner, $traces traces"
 "$python" -I model/conformance.py --traces "$traces" --owner "$examples/model_owner"
 
-if [ "${NCP2_SKIP_LEAN:-0}" != "1" ]; then
-    echo "== Lean proofs of the owner and client models, warnings fatal"
-    (cd formal && lake build --wfail)
-    echo "== Replay of every proof by the Lean kernel, outside the elaborator"
-    (cd formal && lake env leanchecker --fresh Audit)
-    echo "== Axiom audit: only propext, Classical.choice, and Quot.sound"
-    (cd formal && lake env lean Audit.lean) > "$work/axioms.txt"
-    cat "$work/axioms.txt"
-    if grep -v -e "depends on axioms: \[" -e "does not depend on any axioms" "$work/axioms.txt" | grep -q . ||
-        sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' "$work/axioms.txt" | tr ',' '\n' |
-        sed 's/ //g' | grep -qvxE 'propext|Classical.choice|Quot.sound'; then
-        echo "axiom audit failed" >&2
-        exit 1
-    fi
-    # Every claim of Statements.lean needs a theorem of exactly its type and an axiom report.
-    claims=$(sed -n 's/^def \([A-Z][A-Za-z]*\) : Prop :=$/\1/p' formal/Statements.lean)
-    for claim in $claims; do
-        name="$(printf '%s' "${claim%"${claim#?}"}" | tr '[:upper:]' '[:lower:]')${claim#?}"
-        if ! grep -qE "^theorem $name : $claim :=" formal/Audit.lean ||
-            ! grep -qE "^'NCP2\.Audit\.$name' (depends on axioms|does not depend on any axioms)" "$work/axioms.txt"; then
-            echo "claim $claim has no proof or no axiom report in Audit.lean" >&2
-            exit 1
-        fi
-    done
-    if [ "$(printf '%s\n' $claims | grep -c .)" -ne "$(grep -cE 'depends on axioms|does not depend on any axioms' "$work/axioms.txt")" ]; then
-        echo "Audit.lean reports axioms for a theorem that is not a claim, or misses one" >&2
-        exit 1
-    fi
-    echo "every claim of Statements.lean is proved and audited: $(printf '%s\n' $claims | grep -c .) claims"
-    oracle="$root/formal/.lake/build/bin/ncp2-oracle"
-    echo "== The Python and Rust owners against the verified Lean model, $traces traces"
-    "$python" -I model/conformance.py --traces "$traces" --oracle "$oracle" --owner "$examples/model_owner"
-    echo "== The traces detect each known defect of an owner"
-    "$python" -I model/conformance.py --traces "$traces" --self-test --oracle "$oracle"
-    echo "== Lean client and transcript oracle against both Python and Rust SDKs"
-    (cd formal && "$python" -I test_oracle.py)
-    echo "== The claims break under each defect of the owner and client models"
-    (cd formal && "$python" -I mutants.py --check README.md)
-fi
+echo "== Lean proofs of the owner and client models, warnings fatal"
+(cd formal && lake build --wfail)
+echo "== Compare the 48 reports from Lake and a fresh build of all reviewed proofs"
+(cd formal && lake env lean -DwarningAsError=true Audit.lean) > "$work/axioms.txt"
+cmp formal/expected/core-axioms.txt "$work/axioms.txt"
+"$python" -I -S -B formal/test_formal.py
+"$python" -O -I -S -B formal/test_formal.py
+"$python" -I -S -B formal/check_formal.py
+oracle="$root/formal/.lake/build/bin/ncp2-oracle"
+echo "== The Python and Rust owners against the verified Lean model, $traces traces"
+"$python" -I model/conformance.py --traces "$traces" --oracle "$oracle" --owner "$examples/model_owner"
+echo "== The traces detect each known defect of an owner"
+"$python" -I model/conformance.py --traces "$traces" --self-test --oracle "$oracle"
+echo "== Lean client and transcript oracle against both Python and Rust SDKs"
+(cd formal && "$python" -I test_oracle.py)
+echo "== Proof sensitivity to 51 isolated model changes"
+(cd formal && "$python" -I mutants.py --check README.md)
 
 echo "== Differential fuzzing of the decoders and message checks, $cases cases"
 "$python" -I conformance/fuzz.py --decoder "$examples/decode_corpus" --cases "$cases"
 
-echo "NCP 2 gate passed"
+if [ "$mode" = quick ]; then
+    echo "NCP 2 quick checks passed. The full gate was not run."
+else
+    echo "NCP 2 full gate passed"
+fi

@@ -118,6 +118,22 @@ table of `formal/README.md`: run `conformance/generate.py` and
 `formal/mutants.py --table`. The Lean proofs use only `propext`,
 `Classical.choice`, and `Quot.sound`.
 
+When a proof needs facts that a program cannot read, separate them from the decision.
+Show that erasing the proof records preserves the observable behavior.
+Keep the [restart example](formal/README.md#can-an-unavailable-observation-change-a-decision)
+and the three negative controls. Update `formal/reviewed-sources.sha256` and its digest in
+`formal/check_formal.py` only after reviewing the statements, sources and reports.
+Every full check requires Lean. A quick check, missing case or resource limit cannot qualify a change.
+The external owner command returns 3 when the stop interface is absent.
+The complete gate also runs all ten scenarios in Rust and Python.
+
+For NCP 2 measurements, specify the question, schedule, comparison and failure rule before a new run.
+Check the full plan, counts, types, records and adverse cases in ordinary and optimized Python.
+See [the evidence review](docs/NCP-2-EVIDENCE.md) and [the measurement checks](benchmarks/check_measurements.py).
+Distinguish a core state search from profile examples. Count each NEST reference once per trial.
+Two hosts comparing with the same reference do not give two independent observations.
+Keep the older revision, incorrect result and affected comparisons when a check changes.
+
 The NEST step-timing and multi-agent benchmarks ran with pre-rev-3 SDKs (23 October to
 3 November 2026) and again on the December 2026 hardened and optimized SDKs at commit `93fa84a`
 (NEST protocol 6 and multi-agent protocol 2, adding Rust `Rounds`). The comparison benchmark ran

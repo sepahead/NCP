@@ -12,6 +12,12 @@ fn main() -> std::io::Result<()> {
         .nth(1)
         .expect("usage: decode_corpus CORPUS");
     let corpus = std::fs::read(path)?;
+    if corpus.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "empty corpus",
+        ));
+    }
     let mut out = BufWriter::new(std::io::stdout().lock());
     let mut at = 0;
     while at + 8 <= corpus.len() {
@@ -19,6 +25,12 @@ fn main() -> std::io::Result<()> {
             u32::from_be_bytes([corpus[i], corpus[i + 1], corpus[i + 2], corpus[i + 3]]) as usize
         };
         let (bound, length) = (word(at), word(at + 4));
+        if length > corpus.len() - at - 8 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "short frame",
+            ));
+        }
         let frame = corpus[at + 8..at + 8 + length].to_vec();
         at += 8 + length;
         let line = match ncp::frame::decode(frame, bound) {
@@ -39,6 +51,12 @@ fn main() -> std::io::Result<()> {
         };
         serde_json::to_writer(&mut out, &line)?;
         out.write_all(b"\n")?;
+    }
+    if at != corpus.len() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "short header",
+        ));
     }
     out.flush()
 }
