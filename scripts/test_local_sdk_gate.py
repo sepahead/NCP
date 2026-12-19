@@ -306,8 +306,14 @@ class GateIntegrity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             subprocess.run(  # noqa: S603
-                [gate.git_executable(), "clone", "--shared", "--no-checkout",
-                 str(gate.ROOT), str(root)],
+                [
+                    gate.git_executable(),
+                    "clone",
+                    "--shared",
+                    "--no-checkout",
+                    str(gate.ROOT),
+                    str(root),
+                ],
                 env=gate.git_environment(),
                 timeout=30,
                 check=True,
@@ -329,9 +335,15 @@ class GateIntegrity(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(current)
                 gate.reference_parity(root, files=(name,))
-                for wrong in (old, current + b"\n", current.replace(b"1.0.157", b"1.0.158")):
+                for wrong in (
+                    old,
+                    current + b"\n",
+                    current.replace(b"1.0.157", b"1.0.158"),
+                ):
                     path.write_bytes(wrong)
-                    with self.assertRaisesRegex(RuntimeError, "historical reference changed"):
+                    with self.assertRaisesRegex(
+                        RuntimeError, "historical reference changed"
+                    ):
                         gate.reference_parity(root, files=(name,))
 
     def test_root_lock_mutation_during_gate_still_rejects(self):

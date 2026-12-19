@@ -623,7 +623,8 @@ def main() -> None:
                     "source_unchanged": True,
                     "source_roster_sha256": source_digest,
                     "source_files": len(before),
-                    "historical_reference_files": len(REFERENCE_FILES) - len(DEPENDENCY_FILES),
+                    "historical_reference_files": len(REFERENCE_FILES)
+                    - len(DEPENDENCY_FILES),
                     "pinned_dependency_updates": sorted(DEPENDENCY_FILES),
                     "rust_crate_sha256": rust_archive_digest,
                     "wheel_sha256": hashlib.sha256(wheels[0].read_bytes()).hexdigest(),

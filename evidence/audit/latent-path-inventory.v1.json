@@ -13749,9 +13749,9 @@
       },
       {
         "path": "scripts/check_local_sdk.py",
-        "bytes": 21986,
-        "sha256": "2fbd9d9b14c0cd3e793ab54e952b2c7f2b79aa70b7072a7f0b9677b4d8794fc5",
-        "git_blob_oid": "ab3b50aec81de905c6a74efba0d1a5eb83d350a4",
+        "bytes": 22006,
+        "sha256": "fdc38be7f4950acd40600f10852e7f27ab9e64765bc86db489a210e53f57e514",
+        "git_blob_oid": "2d5ea0f1a575106802c3d81ca17b1da439fdb011",
         "indexed": true
       },
       {
@@ -14204,9 +14204,9 @@
       },
       {
         "path": "scripts/test_local_sdk_gate.py",
-        "bytes": 23392,
-        "sha256": "738965c5f10440d875e4474d9d0f5c1a1a82342bf6d4f982b283cff84e7f0f08",
-        "git_blob_oid": "85766811c17e900c599320c1f5adde2fb2d8fc6a",
+        "bytes": 23639,
+        "sha256": "134c4d7c533e14a7c2a7225fd04907d4ec1801b5a837cd18ec1a1f687474c2a7",
+        "git_blob_oid": "87d84e61b6239856691222d980e7c12f42d2c7cc",
         "indexed": true
       },
       {
