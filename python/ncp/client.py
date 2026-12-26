@@ -27,8 +27,8 @@ from .messages import (
     executed,
     is_name,
     is_nonce,
-    reason_of,
     is_session,
+    reason_of,
 )
 from .owner import Declined
 
@@ -186,12 +186,15 @@ def request(
         frame, raw_digest = F._encode_with_digest(
             {"ncp": PROTOCOL, "session": state.session, "seq": seq, "op": op, "ack": ack, "body": body},
             key=key,
+            limit=state.bound,
             check_body_only=True,
         )
+    except F.TooLarge as error:
+        if not error.json:
+            raise UsageError(f"a request of {error.size} bytes exceeds the session bound {state.bound}") from error
+        raise UsageError(f"the request cannot be sent: {error}") from error
     except FrameError as error:
         raise UsageError(f"the request cannot be sent: {error}") from error
-    if len(frame) > state.bound:
-        raise UsageError(f"a request of {len(frame)} bytes exceeds the session bound {state.bound}")
     pending = Pending(seq, op, frame, raw_digest.hex())
     return (
         ClientState(

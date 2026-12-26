@@ -550,7 +550,12 @@ class RoundsAndTimeoutRoutingTests(unittest.TestCase):
         c1.close()
         # A new session for member "a" must bind immediately without waiting for expire_after_s.
         c2 = ncp.Client(
-            Direct(server), contract, features={ncp.rounds.FEATURE: ncp.rounds.PARAMETERS}, timeout=0.5, retries=1, observer=QUIET
+            Direct(server),
+            contract,
+            features={ncp.rounds.FEATURE: ncp.rounds.PARAMETERS},
+            timeout=0.5,
+            retries=1,
+            observer=QUIET,
         )
         c2.open()
         r2 = c2.call("act", {"ncp.round": {"agent": "a", "round": 2}})
@@ -779,7 +784,9 @@ class KeyedRoutingTests(unittest.TestCase):
                 gate.wait(5)
                 return dict(request.body)
 
-        server = ncp_zenoh.Server(None, "test/drain", lambda: ncp.Owner(CONTRACT, Slow(), observer=QUIET), observer=QUIET)
+        server = ncp_zenoh.Server(
+            None, "test/drain", lambda: ncp.Owner(CONTRACT, Slow(), observer=QUIET), observer=QUIET
+        )
         self.servers.append(server)
         session = str(uuid.uuid4())
         opening = F.encode({"ncp": 2, "session": session, "seq": 0, "op": "open", "ack": None,
@@ -787,7 +794,9 @@ class KeyedRoutingTests(unittest.TestCase):
         open_replies: queue.SimpleQueue = queue.SimpleQueue()
         server._on_query(FakeQuery(opening, open_replies))
         opened = F.decode(open_replies.get(timeout=5), F.MAX_BOUND)
-        step1 = F.encode({"ncp": 2, "session": session, "seq": 1, "op": "echo", "ack": opened.identity, "body": {"k": 1}})
+        step1 = F.encode(
+            {"ncp": 2, "session": session, "seq": 1, "op": "echo", "ack": opened.identity, "body": {"k": 1}}
+        )
         replies1: queue.SimpleQueue = queue.SimpleQueue()
         replies2: queue.SimpleQueue = queue.SimpleQueue()
         server._on_query(FakeQuery(step1, replies1))
@@ -815,7 +824,9 @@ class ExpiryTests(unittest.TestCase):
             time.sleep(0.8)
             with self.assertRaises(ncp.Ended) as caught:
                 client.call("echo", {"k": 2})
-            self.assertEqual((caught.exception.code, caught.exception.executed), ("session_expired", ncp.Executed.UNKNOWN))
+            self.assertEqual(
+                (caught.exception.code, caught.exception.executed), ("session_expired", ncp.Executed.UNKNOWN)
+            )
             self.assertNotIn(2, service.counts)
         finally:
             service.close()

@@ -399,7 +399,9 @@ class OwnerTests(unittest.TestCase):
         self.assertEqual(code(open_request(self.session, features={"x": 1})), "body_invalid")
         self.assertIsNone(self.owner.session)
         reply = response_of(
-            self.owner.handle(open_request(self.session, bound=F.MAX_BOUND, run="r" * 256, features={"later": {"a": 1}}))
+            self.owner.handle(
+                open_request(self.session, bound=F.MAX_BOUND, run="r" * 256, features={"later": {"a": 1}})
+            )
         )
         self.assertEqual(reply["outcome"], "ok")
         body = reply["body"]
@@ -471,7 +473,9 @@ class OwnerTests(unittest.TestCase):
         ack = self.opened()
         first = self.owner.handle(request(self.session, 1, "echo", ack, {}))
         self.assertEqual((response_of(first)["outcome"], response_of(first)["code"]), ("declined", "conflict"))
-        self.assertEqual(response_of(first)["body"], {"detail": "busy", "ncp.app": {"next": 4}, "ncp.reason": "app.busy"})
+        self.assertEqual(
+            response_of(first)["body"], {"detail": "busy", "ncp.app": {"next": 4}, "ncp.reason": "app.busy"}
+        )
         self.assertEqual(self.owner.handle(request(self.session, 1, "echo", ack, {})), first)
         second = response_of(self.owner.handle(request(self.session, 2, "echo", F.identity(first), {"big": True})))
         self.assertEqual((second["code"], second["body"]), ("conflict", {"detail": "busy", "ncp.reason": "app.busy"}))
@@ -669,7 +673,9 @@ class OwnerTests(unittest.TestCase):
         ack = F.identity(owner.handle(open_request(session, contract=typed.identity)))
         ok = owner.handle(request(session, 1, "echo", ack, {"v": F.Array("f64", [2, 3], bytes(48))}))
         self.assertEqual(response_of(ok)["outcome"], "ok")
-        bad = response_of(owner.handle(request(session, 2, "echo", F.identity(ok), {"v": F.Array("f64", [3], bytes(24))})))
+        bad = response_of(
+            owner.handle(request(session, 2, "echo", F.identity(ok), {"v": F.Array("f64", [3], bytes(24))}))
+        )
         self.assertEqual((bad["outcome"], bad["code"]), ("declined", "body_invalid"))
         self.assertIn("shape", bad["body"]["detail"])
 
@@ -1224,14 +1230,26 @@ class TranscriptTests(unittest.TestCase):
             self.assertEqual((owner_report.closed, owner_report.chain_ok), (True, True))
             (owner_session,) = owner_report.sessions.values()
             self.assertEqual(
-                (owner_session.role, owner_session.requests, owner_session.complete, owner_session.ended, owner_session.problems),
+                (
+                    owner_session.role,
+                    owner_session.requests,
+                    owner_session.complete,
+                    owner_session.ended,
+                    owner_session.problems,
+                ),
                 ("owner", 2, False, "shutdown", []),
             )
             client_report = ncp.verify_transcript(client_path)
             self.assertTrue(client_report.ok, client_report)
             (client_session,) = client_report.sessions.values()
             self.assertEqual(
-                (client_session.role, client_session.requests, client_session.complete, client_session.ended, client_session.problems),
+                (
+                    client_session.role,
+                    client_session.requests,
+                    client_session.complete,
+                    client_session.ended,
+                    client_session.problems,
+                ),
                 ("client", 2, False, "shutdown", []),
             )
 
@@ -1316,7 +1334,10 @@ class BindingTests(unittest.TestCase):
             except Exception as error:  # noqa: BLE001 - reported by the assertion below
                 results.append(error)
 
-        threads = [threading.Thread(target=owner)] + [threading.Thread(target=client, args=(i,)) for i in range(clients)]
+        threads = [
+            threading.Thread(target=owner),
+            *(threading.Thread(target=client, args=(i,)) for i in range(clients)),
+        ]
         try:
             for thread in threads:
                 thread.start()
@@ -1817,8 +1838,18 @@ class LockstepTests(unittest.TestCase):
         result = stepper.step("step", {"dx": 2})
         monitor = self.session(lockstep)
         monitor.open()
-        self.assertEqual(monitor.enabled["ncp.lockstep"], {"rev": 5, "tick": 1, "state": "p2", "request": result.request,
-                                                           "term": 1, "history": lockstep.history, "take": True})
+        self.assertEqual(
+            monitor.enabled["ncp.lockstep"],
+            {
+                "rev": 5,
+                "tick": 1,
+                "state": "p2",
+                "request": result.request,
+                "term": 1,
+                "history": lockstep.history,
+                "take": True,
+            },
+        )
         self.assertEqual(lockstep.holder, stepper.client.nonce)
         self.assertEqual(stepper.step("step", {"dx": 1}).body["position"], 3)
         with self.assertRaises(ncp.Declined) as caught:
@@ -1833,19 +1864,22 @@ class LockstepTests(unittest.TestCase):
                 lockstep = ncp.Lockstep(self.World(), ["step"])
 
                 class Breaking(_Lossless):
-                    def __init__(self, owner) -> None:
+                    def __init__(self, owner, lose_side: str) -> None:
                         super().__init__(owner)
+                        self.lose_side = lose_side
                         self.broken = False
 
                     def send(self, frame: bytes) -> None:
                         if self.broken:
-                            if lose == "response":
+                            if self.lose_side == "response":
                                 self.owner.handle(frame)  # the owner executes; the answer is lost
                             raise ConnectionResetError("the connection broke")
                         super().send(frame)
 
-                channel = Breaking(ncp.Owner(self.CONTRACT, lockstep))
-                stepper = ncp.LockstepClient(ncp.Client(channel, self.CONTRACT, features={"ncp.lockstep": {"rev": [5]}}))
+                channel = Breaking(ncp.Owner(self.CONTRACT, lockstep), lose)
+                stepper = ncp.LockstepClient(
+                    ncp.Client(channel, self.CONTRACT, features={"ncp.lockstep": {"rev": [5]}})
+                )
                 stepper.step("step", {"dx": 1})
                 channel.broken = True
                 with self.assertRaises(ncp.Ended) as caught:
@@ -1990,8 +2024,11 @@ class LockstepTests(unittest.TestCase):
         lockstep = ncp.Lockstep(self.World(), ["step"])
         client = self.session(lockstep)
         client.open()
-        for op, body, code in (("ncp.lockstep.take", {}, "body_invalid"), ("ncp.lockstep.take", {"term": "0"}, "body_invalid"),
-                               ("ncp.lockstep.other", {}, "unknown_op")):
+        for op, body, code in (
+            ("ncp.lockstep.take", {}, "body_invalid"),
+            ("ncp.lockstep.take", {"term": "0"}, "body_invalid"),
+            ("ncp.lockstep.other", {}, "unknown_op"),
+        ):
             with self.assertRaises(ncp.Declined) as caught:
                 client.call(op, body)
             self.assertEqual((caught.exception.code, caught.exception.reason), (code, None))
@@ -2077,7 +2114,12 @@ class LockstepTests(unittest.TestCase):
                 client.call("step", {"dx": 1, "ncp.tick": member})
             self.assertEqual((caught.exception.code, caught.exception.reason), ("conflict", reason))
             self.assertEqual(caught.exception.body.get("ncp.lockstep"), facts)
-        for member in ({"tick": "1", "state": "p0"}, {"tick": 1}, {"tick": -1, "state": "p0"}, {"tick": 1, "state": ""}):
+        for member in (
+            {"tick": "1", "state": "p0"},
+            {"tick": 1},
+            {"tick": -1, "state": "p0"},
+            {"tick": 1, "state": ""},
+        ):
             with self.assertRaises(ncp.Declined) as caught:
                 client.call("step", {"dx": 1, "ncp.tick": member})
             self.assertEqual((caught.exception.code, caught.exception.reason), ("body_invalid", None))
@@ -2103,7 +2145,11 @@ class LockstepTests(unittest.TestCase):
             # A member name that is not a string is dropped; the other members stay.
             ({1: "x", "ncp.small": 1, "other": 2}, F.DEFAULT_BOUND, {"detail": "no", "ncp.small": 1}),
             # A member that is not plain JSON, such as an array attachment, is dropped, as in Rust.
-            ({"ncp.array": F.Array("u8", [2], b"ab"), "ncp.small": 1}, F.DEFAULT_BOUND, {"detail": "no", "ncp.small": 1}),
+            (
+                {"ncp.array": F.Array("u8", [2], b"ab"), "ncp.small": 1},
+                F.DEFAULT_BOUND,
+                {"detail": "no", "ncp.small": 1},
+            ),
         ]
         for members, bound, expected in cases:
             owner = ncp.Owner(self.CONTRACT, Refusing(members))
@@ -2201,7 +2247,9 @@ class LockstepTests(unittest.TestCase):
                 lockstep.open(info)
                 raise ncp.Refused("the owner serves its largest number of sessions")
 
-        refused = ncp.Client(_Lossless(ncp.Owner(self.CONTRACT, Full())), self.CONTRACT, features={"ncp.lockstep": {"rev": [5]}})
+        refused = ncp.Client(
+            _Lossless(ncp.Owner(self.CONTRACT, Full())), self.CONTRACT, features={"ncp.lockstep": {"rev": [5]}}
+        )
         with self.assertRaises(ncp.Rejected):
             refused.open()
         self.assertEqual(lockstep.holder, stepper.client.nonce)
@@ -2256,7 +2304,9 @@ class LockstepTests(unittest.TestCase):
         lockstep = ncp.Lockstep(self.World(), ["step"])
 
         def request(op, body, nonce, identity):
-            return ncp.Request(op, body, [], 1, "s", identity, self.CONTRACT, None, {"ncp.lockstep": {"rev": [5]}}, nonce)
+            return ncp.Request(
+                op, body, [], 1, "s", identity, self.CONTRACT, None, {"ncp.lockstep": {"rev": [5]}}, nonce
+            )
 
         def take(nonce, term, identity):
             took = request("ncp.lockstep.take", {"term": term}, nonce, identity)
@@ -2286,7 +2336,9 @@ class LockstepTests(unittest.TestCase):
         lockstep = ncp.Lockstep(self.World(), ["step"])
 
         def request(op, body, nonce, identity):
-            return ncp.Request(op, body, [], 1, "s", identity, self.CONTRACT, None, {"ncp.lockstep": {"rev": [5]}}, nonce)
+            return ncp.Request(
+                op, body, [], 1, "s", identity, self.CONTRACT, None, {"ncp.lockstep": {"rev": [5]}}, nonce
+            )
 
         first = request("ncp.lockstep.take", {"term": 0}, "n1", "t1")
         lockstep.validate(first)
@@ -2381,7 +2433,9 @@ class LockstepTests(unittest.TestCase):
                 return {}
 
         moving = Moving()
-        client = ncp.Client(_Lossless(ncp.Owner(self.CONTRACT, moving)), self.CONTRACT, features={"ncp.lockstep": {"rev": [5]}})
+        client = ncp.Client(
+            _Lossless(ncp.Owner(self.CONTRACT, moving)), self.CONTRACT, features={"ncp.lockstep": {"rev": [5]}}
+        )
         client.open()
         with self.assertRaises(ncp.Declined) as caught:
             ncp.lockstep.take(client)
@@ -2544,8 +2598,14 @@ class LockstepTests(unittest.TestCase):
         self.assertIs(judge(known, (5, "r5"), (5, "s5", "r5", "h1")), ncp.Executed.YES)
         self.assertIs(judge(known, (5, "r5"), (5, "s5", "r5", "h2")), ncp.Executed.YES)  # a restored state holds it
         self.assertIs(judge(known, (5, "r5"), known), ncp.Executed.NO)
-        for taken in ((5, "s5", "other", "h1"), (4, "s4", "other", "h1"), (4, "other", "r4", "h1"), (3, "s3", "r3", "h1"),
-                      (6, "s6", "r6", "h1"), (4, "s4", "r4", "h2")):
+        for taken in (
+            (5, "s5", "other", "h1"),
+            (4, "s4", "other", "h1"),
+            (4, "other", "r4", "h1"),
+            (3, "s3", "r3", "h1"),
+            (6, "s6", "r6", "h1"),
+            (4, "s4", "r4", "h2"),
+        ):
             with self.subTest(taken=taken):
                 self.assertIs(judge(known, (5, "r5"), taken), ncp.Executed.UNKNOWN)
         self.assertIs(judge(known, (5, None), (5, "s5", None, "h1")), ncp.Executed.UNKNOWN)  # "ran" cannot be shown
@@ -2759,7 +2819,11 @@ class ModularChannelTests(unittest.TestCase):
             def receive(self, bound: int, timeout: float | None = None) -> bytes:
                 assert timeout is not None
                 budgets.append(timeout)
-                time.sleep(min(0.03, timeout))
+                # Wait on the monotonic clock rather than sleeping, so OS timer coalescing
+                # cannot overshoot the 70 ms attempt deadline on the very first call.
+                until = time.monotonic() + min(0.015, timeout)
+                while time.monotonic() < until:
+                    pass
                 return junk  # always ignored by Client
 
             def close(self) -> None:

@@ -30,8 +30,8 @@ from .messages import (
     is_identity,
     is_nonce,
     is_session,
-    kind as message_kind,
 )
+from .messages import kind as message_kind
 
 MAGIC_V1 = b"NCPT\x00\x00\x00\x01"
 MAGIC = b"NCPT\x00\x00\x00\x02"
@@ -47,7 +47,7 @@ CHAIN_BYTES = 32
 def _now_rfc3339() -> str:
     nanoseconds = time.time_ns()
     seconds, fraction = divmod(nanoseconds, 1_000_000_000)
-    moment = datetime.datetime.fromtimestamp(seconds, tz=datetime.timezone.utc)
+    moment = datetime.datetime.fromtimestamp(seconds, tz=datetime.UTC)
     return f"{moment:%Y-%m-%dT%H:%M:%S}.{fraction:09d}Z"
 
 
@@ -191,15 +191,15 @@ def _records(
             return
         kind, time_ns, length = RECORD.unpack(head)
         if kind == END and version == 2:
-            value = handle.read(CHAIN_BYTES)
-            if length != 0 or len(value) != CHAIN_BYTES:
+            end_chain = handle.read(CHAIN_BYTES)
+            if length != 0 or len(end_chain) != CHAIN_BYTES:
                 out.truncated_at = offset
                 return
             if last_time is not None and time_ns < last_time:
                 out.problems.append(f"record {count}: the end record's time is earlier than the record before it")
             if check:
                 chain = _mac(key, chain, head, COUNT.pack(count))
-                if not hmac.compare_digest(chain, value):
+                if not hmac.compare_digest(chain, end_chain):
                     out.chain_ok = False
                     out.problems.append(f"record {count}: the end record's chain value differs")
             out.closed = True
@@ -335,24 +335,292 @@ class Report:
         )
 
 
+@dataclass(slots=True)
+class _SessionState:
+    """Mutable verification state for one exchange session."""
+
+    # request_id -> (seq, op, in_order) for every request still awaiting a response
+    pending: dict[str, tuple[int, str, bool]] = field(default_factory=dict)
+    last_pending: str | None = None
+    last: str | None = None
+    next_seq: int = 0
+    seen: set[str] = field(default_factory=set)
+    terminal: bool = False
+    has_open: bool = False
+    has_close_ok: bool = False
+
+
+class _Verifier:
+    """Stateful verifier for one transcript's exchange sessions and streams."""
+
+    def __init__(self, version: int, header: dict[str, Any] | None) -> None:
+        self.report = Report(version, header)
+        self.sessions: dict[str, _SessionState] = {}
+        self.answers: dict[str, str] = {}
+        self.open_nonces: dict[str, dict[str, str]] = {}
+        self.open_arrivals: dict[str, int] = {}
+        self.streams: dict[str, tuple[int, str, bool]] = {}
+
+    def _session(self, session: str) -> _SessionState:
+        state = self.sessions.get(session)
+        if state is None:
+            state = _SessionState()
+            self.sessions[session] = state
+        return state
+
+    @staticmethod
+    def _check_response_direction(entry: SessionReport, index: int, record: Record) -> None:
+        expected_kind = RECEIVED if entry.role == "client" else SENT
+        if record.kind != expected_kind:
+            entry.problems.append(f"record {index}: a response in the direction of the other role")
+
+    def request(self, index: int, record: Record, decoded: F.Decoded) -> None:
+        message = decoded.message
+        session, seq = message["session"], message["seq"]
+        if seq == 0 and message.get("op") == "open":
+            self.open_arrivals[decoded.identity] = self.open_arrivals.get(decoded.identity, 0) + 1
+        role = "client" if record.kind == SENT else "owner"
+        entry = self.report.sessions.get(session)
+        if entry is None:
+            entry = self.report.sessions[session] = SessionReport(session, role)
+        if role != entry.role:
+            entry.problems.append(f"record {index}: a request in the direction of the other role")
+        state = self._session(session)
+        if decoded.identity in state.pending:
+            entry.repeats += 1
+            return
+        if any(p_seq == seq for p_seq, _, _ in state.pending.values()):
+            entry.problems.append(f"seq {seq}: two different requests outstanding")
+            return
+        if decoded.identity in state.seen:
+            entry.repeats += 1  # a delayed copy of an earlier request (or repeated open on another opening)
+            return
+        disorder = []
+        if message["ncp"] != PROTOCOL:
+            disorder.append(f"seq {seq}: protocol version {message['ncp']} is not {PROTOCOL}")
+        elif state.terminal:
+            disorder.append(f"seq {seq}: request after the session ended")
+        else:
+            if seq != state.next_seq:
+                disorder.append(f"seq {seq}: expected {state.next_seq}")
+            if seq == 0:
+                if message["op"] != "open" or message["ack"] is not None:
+                    disorder.append("seq 0 is not an open without ack")
+            elif message["ack"] != state.last:
+                disorder.append(f"seq {seq}: ack does not name the previous response")
+        if role == "client":
+            entry.problems.extend(disorder)  # the recorder's own request
+        # An owner receives what a client sends; it must not admit a request out of order, and
+        # response() checks that.
+        state.seen.add(decoded.identity)
+        op = message["op"] if type(message.get("op")) is str else ""
+        state.pending[decoded.identity] = (seq, op, not disorder)
+        state.last_pending = decoded.identity
+
+    def _nameless_response(self, index: int, record: Record, message: dict[str, Any]) -> None:
+        """Handle a response that names no request: bad_frame or shutdown (section 6.2)."""
+        code = message["code"]
+        body = message["body"]
+        has_session = "session" in body
+        has_kept = "kept" in body
+        if has_session or has_kept:
+            bound_session = body.get("session")
+            bound_kept = body.get("kept")
+            if not (has_session and has_kept and is_session(bound_session) and is_identity(bound_kept)):
+                self.report.problems.append(f"record {index}: a {code} response has an invalid session binding")
+                return
+            entry = self.report.sessions.get(bound_session)
+            if entry is None:
+                self.report.problems.append(f"record {index}: a {code} response names an unknown session")
+                return
+            self._check_response_direction(entry, index, record)
+            state = self._session(bound_session)
+            if state.last != bound_kept:
+                entry.problems.append(f"record {index}: a {code} response does not name the last kept response")
+            if state.last_pending is not None:
+                state.pending.pop(state.last_pending, None)
+            state.terminal = True
+            entry.ended = code
+            return
+        outstanding = [session for session, state in self.sessions.items() if state.pending]
+        if len(outstanding) == 1:
+            owner = outstanding[0]
+            entry = self.report.sessions[owner]
+            state = self.sessions[owner]
+            self._check_response_direction(entry, index, record)
+            if state.last is not None:
+                entry.problems.append(f"record {index}: a {code} response does not bind to the open session")
+            if state.last_pending is not None:
+                state.pending.pop(state.last_pending, None)
+            state.terminal = True
+            entry.ended = code
+            return
+        if not outstanding:
+            active = [
+                session
+                for session, state in self.sessions.items()
+                if state.last is not None and not state.has_close_ok and not state.terminal
+            ]
+            if active:
+                self.report.problems.append(f"record {index}: an unbound {code} response while a session is open")
+                return
+            if len(self.report.sessions) == 1:
+                entry = next(iter(self.report.sessions.values()))
+                self._check_response_direction(entry, index, record)
+            return
+        self.report.problems.append(f"record {index}: a {code} response that no single session awaits")
+
+    def response(self, index: int, record: Record, decoded: F.Decoded) -> None:
+        message = decoded.message
+        session = message["session"]
+        if session is None:
+            self._nameless_response(index, record, message)
+            return
+        entry = self.report.sessions.get(session)
+        if entry is None:
+            role = "client" if record.kind == RECEIVED else "owner"
+            entry = self.report.sessions[session] = SessionReport(session, role)
+            entry.problems.append(f"record {index}: a response before any request of the session")
+            return
+        self._check_response_direction(entry, index, record)
+        state = self._session(session)
+        admits = _admits(message)
+        req_id = message["request"]
+        outcome = message["outcome"]
+        is_open_ok = message["seq"] == 0 and outcome == "ok"
+        body = message.get("body")
+        nonce = body.get("nonce") if type(body) is dict else None
+        if admits and is_open_ok:
+            if not is_nonce(nonce):
+                earlier = self.answers.get(req_id)
+                if earlier is not None and earlier != decoded.identity:
+                    entry.problems.append("seq 0: two different responses to one admitted request")
+                    return
+            else:
+                known_nonces = self.open_nonces.setdefault(req_id, {})
+                earlier_for_nonce = known_nonces.get(nonce)
+                if earlier_for_nonce is not None and earlier_for_nonce != decoded.identity:
+                    entry.problems.append("seq 0: two different responses to one admitted request")
+                    return
+                if earlier_for_nonce is None and known_nonces:
+                    # Rule 7.1.8: a distinct valid nonce for the same open request starts another opening,
+                    # provided the owner actually observed another arrival of that open request.
+                    if entry.role == "owner" and len(known_nonces) >= self.open_arrivals.get(req_id, 0):
+                        entry.problems.append("seq 0: response without request")
+                        return
+                    known_nonces[nonce] = decoded.identity
+                    state.pending.pop(req_id, None)
+                    if entry.role == "owner":
+                        entry.requests += 1
+                        entry.ended = None
+                        state.has_open = True
+                        state.has_close_ok = False
+                        state.terminal = False
+                        state.last = decoded.identity
+                        state.next_seq = 1
+                    else:
+                        entry.repeats += 1
+                    return
+        else:
+            earlier = self.answers.get(req_id)
+            if admits and earlier is not None and earlier != decoded.identity:
+                # The owner sends a kept response again byte for byte (rule 7.3.5).
+                entry.problems.append(f"seq {message['seq']}: two different responses to one admitted request")
+                return
+        if req_id not in state.pending:
+            if state.last == decoded.identity or req_id in state.seen:
+                entry.repeats += 1  # a copy of a kept response, or a response to a copy of a request
+            else:
+                entry.problems.append(f"seq {message['seq']}: response without request")
+            return
+        seq, op, in_order = state.pending[req_id]
+        if message["seq"] != seq:
+            entry.problems.append(f"seq {message['seq']}: response names another request")
+            return
+        del state.pending[req_id]
+        if admits and not in_order and entry.role == "owner":
+            entry.problems.append(f"seq {seq}: the owner admitted a request out of order")
+        if admits:
+            if is_open_ok and is_nonce(nonce):
+                self.open_nonces.setdefault(req_id, {})[nonce] = decoded.identity
+            else:
+                self.answers[req_id] = decoded.identity
+        if outcome == "rejected":
+            entry.rejected += 1
+            state.seen.discard(req_id)  # a corrected request may follow with the same seq
+            if entry.role == "client" and seq > 0:
+                state.terminal = True  # rule 7.6.4: rejection of a non-open request ends the session
+            return
+        entry.requests += 1
+        if admits:
+            state.last = decoded.identity
+            state.next_seq = seq + 1
+            if op == "open" and outcome == "ok":
+                state.has_open = True
+                state.has_close_ok = False
+                state.terminal = False
+        if outcome == "declined":
+            entry.declined += 1
+        elif outcome == "ended":
+            entry.ended = message["code"]
+            state.terminal = True
+        elif op == "close":
+            state.has_close_ok = True
+            state.terminal = True
+
+    def stream(self, decoded: F.Decoded) -> None:
+        message = decoded.message
+        name, seq = message["stream"], message["seq"]
+        entry = self.report.streams.setdefault(name, StreamReport(name))
+        end = type(message["body"]) is dict and "ncp.end" in message["body"]
+        state = self.streams.get(name)
+        if state is None:
+            self.streams[name] = (seq, decoded.identity, end)
+            entry.accepted += 1
+            entry.ended = end
+            return
+        last_seq, last_identity, ended = state
+        if seq <= last_seq:
+            if seq == last_seq and decoded.identity != last_identity:
+                entry.problems.append(f"seq {seq}: two different messages")
+            return
+        if ended:
+            entry.problems.append(f"seq {seq}: a message after the end of the stream")
+            return
+        if seq == last_seq + 1 and message["prev"] != last_identity:
+            entry.problems.append(f"seq {seq}: broken chain")
+            return
+        entry.lost += seq - last_seq - 1
+        entry.accepted += 1
+        entry.ended = end
+        self.streams[name] = (seq, decoded.identity, end)
+
+    def finalize(self, out: Transcript) -> Report:
+        report = self.report
+        report.closed, report.truncated_at, report.chain_ok = out.closed, out.truncated_at, out.chain_ok
+        report.problems.extend(out.problems)
+        if out.version == 2 and not out.closed and out.truncated_at is None:
+            report.problems.append("no end record: the recorder did not close the transcript")
+        if out.truncated_at is not None:
+            report.problems.append(f"the transcript is truncated at offset {out.truncated_at}")
+        for session, entry in report.sessions.items():
+            state = self.sessions.get(session)
+            unanswered = state.pending if state is not None else {}
+            for seq, _, _ in unanswered.values():
+                entry.problems.append(f"seq {seq}: no response")
+            entry.complete = bool(
+                state is not None and state.has_open and state.has_close_ok and not unanswered and not entry.problems
+            )
+        return report
+
+
 def verify(path: str | os.PathLike[str], *, key: bytes | None = None) -> Report:
     """Verify every exchange session and stream of a transcript (section 10.3). With `key`, the
     transcript must be authenticated with it."""
     out, records = iterate(path, key=key)
-    report = Report(out.version, out.header)
-    # session -> {request_id: (seq, op, in_order)} for every request still awaiting a response
-    pending: dict[str, dict[str, tuple[int, str, bool]]] = {}
-    last_pending: dict[str, str] = {}  # session -> most recent pending request_id
-    last: dict[str, str] = {}  # session -> identity of the last kept response
-    next_seq: dict[str, int] = {}
-    seen: dict[str, set[str]] = {}  # session -> identities of its requests
-    answers: dict[str, str] = {}  # request identity -> identity of its kept response (seq > 0 or non-ok)
-    open_nonces: dict[str, dict[str, str]] = {}  # open request identity -> {nonce: response identity}
-    open_arrivals: dict[str, int] = {}  # open request identity -> how many times this open frame appeared
-    terminal: dict[str, bool] = {}  # session -> current opening ended (close ok, ended, or client seq>0 rejected)
-    has_open: dict[str, bool] = {}
-    has_close_ok: dict[str, bool] = {}
-    streams: dict[str, tuple[int, str, bool]] = {}  # stream -> (seq, identity, ended)
+    verifier = _Verifier(out.version, out.header)
+    report = verifier.report
+    keyed = _keyed(out)
     previous_time = -1
     for index, record in enumerate(records):
         report.records += 1
@@ -360,7 +628,7 @@ def verify(path: str | os.PathLike[str], *, key: bytes | None = None) -> Report:
             report.problems.append(f"record {index}: its time is earlier than the record before it")
         previous_time = record.time_ns
         try:
-            if _keyed(out):
+            if keyed:
                 decoded = F.decode(record.frame, F.MAX_BOUND, key=key, check_digest=key is not None)
             else:
                 decoded = F.decode(record.frame, F.MAX_BOUND)
@@ -381,43 +649,14 @@ def verify(path: str | os.PathLike[str], *, key: bytes | None = None) -> Report:
             report.problems.append(f"record {index}: {error}")
             continue
         if what == "request" or is_foreign:
-            _request(report, index, record, decoded, pending, last_pending, last, next_seq, seen, terminal, open_arrivals)
+            verifier.request(index, record, decoded)
         elif what == "response":
-            _response(
-                report,
-                index,
-                record,
-                decoded,
-                pending,
-                last_pending,
-                last,
-                next_seq,
-                seen,
-                answers,
-                open_nonces,
-                open_arrivals,
-                terminal,
-                has_open,
-                has_close_ok,
-            )
+            verifier.response(index, record, decoded)
         elif what == "stream":
-            _stream(report, decoded, streams)
+            verifier.stream(decoded)
         else:
             report.problems.append(f"record {index}: not an NCP message")
-    report.closed, report.truncated_at, report.chain_ok = out.closed, out.truncated_at, out.chain_ok
-    report.problems.extend(out.problems)
-    if out.version == 2 and not out.closed and out.truncated_at is None:
-        report.problems.append("no end record: the recorder did not close the transcript")
-    if out.truncated_at is not None:
-        report.problems.append(f"the transcript is truncated at offset {out.truncated_at}")
-    for session, entry in report.sessions.items():
-        unanswered = pending.get(session, {})
-        for seq, _, _ in unanswered.values():
-            entry.problems.append(f"seq {seq}: no response")
-        entry.complete = bool(
-            has_open.get(session) and has_close_ok.get(session) and not unanswered and not entry.problems
-        )
-    return report
+    return verifier.finalize(out)
 
 
 def _keyed(out: Transcript) -> bool:
@@ -431,260 +670,3 @@ def _admits(message: dict[str, Any]) -> bool:
     if message["outcome"] == "rejected":
         return False
     return not (message["outcome"] == "ended" and message["code"] in ("session_expired", "shutdown"))
-
-
-def _request(
-    report: Report,
-    index: int,
-    record: Record,
-    decoded: F.Decoded,
-    pending: dict[str, dict[str, tuple[int, str, bool]]],
-    last_pending: dict[str, str],
-    last: dict[str, str],
-    next_seq: dict[str, int],
-    seen: dict[str, set[str]],
-    terminal: dict[str, bool],
-    open_arrivals: dict[str, int],
-) -> None:
-    message = decoded.message
-    session, seq = message["session"], message["seq"]
-    if seq == 0 and message.get("op") == "open":
-        open_arrivals[decoded.identity] = open_arrivals.get(decoded.identity, 0) + 1
-    role = "client" if record.kind == SENT else "owner"
-    entry = report.sessions.get(session)
-    if entry is None:
-        entry = report.sessions[session] = SessionReport(session, role)
-    if role != entry.role:
-        entry.problems.append(f"record {index}: a request in the direction of the other role")
-    requests = seen.setdefault(session, set())
-    waiting = pending.setdefault(session, {})
-    if decoded.identity in waiting:
-        entry.repeats += 1
-        return
-    if any(p_seq == seq for p_seq, _, _ in waiting.values()):
-        entry.problems.append(f"seq {seq}: two different requests outstanding")
-        return
-    if decoded.identity in requests:
-        entry.repeats += 1  # a delayed copy of an earlier request (or repeated open on another opening)
-        return
-    expected = next_seq.get(session, 0)
-    disorder = []
-    if message["ncp"] != PROTOCOL:
-        disorder.append(f"seq {seq}: protocol version {message['ncp']} is not {PROTOCOL}")
-    elif terminal.get(session, False):
-        disorder.append(f"seq {seq}: request after the session ended")
-    else:
-        if seq != expected:
-            disorder.append(f"seq {seq}: expected {expected}")
-        if seq == 0:
-            if message["op"] != "open" or message["ack"] is not None:
-                disorder.append("seq 0 is not an open without ack")
-        elif message["ack"] != last.get(session):
-            disorder.append(f"seq {seq}: ack does not name the previous response")
-    if role == "client":
-        entry.problems.extend(disorder)  # the recorder's own request
-    # An owner receives what a client sends; it must not admit a request out of order, and
-    # _response checks that.
-    requests.add(decoded.identity)
-    op = message["op"] if type(message.get("op")) is str else ""
-    waiting[decoded.identity] = (seq, op, not disorder)
-    last_pending[session] = decoded.identity
-
-
-def _response(
-    report: Report,
-    index: int,
-    record: Record,
-    decoded: F.Decoded,
-    pending: dict[str, dict[str, tuple[int, str, bool]]],
-    last_pending: dict[str, str],
-    last: dict[str, str],
-    next_seq: dict[str, int],
-    seen: dict[str, set[str]],
-    answers: dict[str, str],
-    open_nonces: dict[str, dict[str, str]],
-    open_arrivals: dict[str, int],
-    terminal: dict[str, bool],
-    has_open: dict[str, bool],
-    has_close_ok: dict[str, bool],
-) -> None:
-    message = decoded.message
-    session = message["session"]
-    if session is None:  # names no request: the bad-frame or shutdown response (section 6.2)
-        code = message["code"]
-        body = message["body"]
-        has_session = "session" in body
-        has_kept = "kept" in body
-        if has_session or has_kept:
-            bound_session = body.get("session")
-            bound_kept = body.get("kept")
-            if not (has_session and has_kept and is_session(bound_session) and is_identity(bound_kept)):
-                report.problems.append(f"record {index}: a {code} response has an invalid session binding")
-                return
-            entry = report.sessions.get(bound_session)
-            if entry is None:
-                report.problems.append(f"record {index}: a {code} response names an unknown session")
-                return
-            expected_kind = RECEIVED if entry.role == "client" else SENT
-            if record.kind != expected_kind:
-                entry.problems.append(f"record {index}: a response in the direction of the other role")
-            if last.get(bound_session) != bound_kept:
-                entry.problems.append(f"record {index}: a {code} response does not name the last kept response")
-            waiting = pending.get(bound_session)
-            if waiting:
-                latest = last_pending.get(bound_session)
-                if latest in waiting:
-                    del waiting[latest]
-            terminal[bound_session] = True
-            entry.ended = code
-            return
-        outstanding = [s for s, w in pending.items() if w]
-        if len(outstanding) == 1:
-            owner = outstanding[0]
-            entry = report.sessions[owner]
-            expected_kind = RECEIVED if entry.role == "client" else SENT
-            if record.kind != expected_kind:
-                entry.problems.append(f"record {index}: a response in the direction of the other role")
-            if owner in last:
-                entry.problems.append(f"record {index}: a {code} response does not bind to the open session")
-            waiting = pending[owner]
-            latest = last_pending.get(owner)
-            if latest in waiting:
-                del waiting[latest]
-            terminal[owner] = True
-            entry.ended = code
-            return
-        if not outstanding:
-            active = [s for s in last if not has_close_ok.get(s) and not terminal.get(s)]
-            if active:
-                report.problems.append(f"record {index}: an unbound {code} response while a session is open")
-                return
-            if len(report.sessions) == 1:
-                entry = next(iter(report.sessions.values()))
-                expected_kind = RECEIVED if entry.role == "client" else SENT
-                if record.kind != expected_kind:
-                    entry.problems.append(f"record {index}: a response in the direction of the other role")
-            return
-        report.problems.append(f"record {index}: a {code} response that no single session awaits")
-        return
-    entry = report.sessions.get(session)
-    if entry is None:
-        entry = report.sessions[session] = SessionReport(session, "client" if record.kind == RECEIVED else "owner")
-        entry.problems.append(f"record {index}: a response before any request of the session")
-        return
-    expected_kind = RECEIVED if entry.role == "client" else SENT
-    if record.kind != expected_kind:
-        entry.problems.append(f"record {index}: a response in the direction of the other role")
-    admits = _admits(message)
-    req_id = message["request"]
-    outcome = message["outcome"]
-    is_open_ok = message["seq"] == 0 and outcome == "ok"
-    if admits and is_open_ok:
-        nonce = message["body"].get("nonce") if type(message.get("body")) is dict else None
-        if not is_nonce(nonce):
-            earlier = answers.get(req_id)
-            if earlier is not None and earlier != decoded.identity:
-                entry.problems.append("seq 0: two different responses to one admitted request")
-                return
-        else:
-            known_nonces = open_nonces.setdefault(req_id, {})
-            earlier_for_nonce = known_nonces.get(nonce)
-            if earlier_for_nonce is not None and earlier_for_nonce != decoded.identity:
-                entry.problems.append("seq 0: two different responses to one admitted request")
-                return
-            if earlier_for_nonce is None and known_nonces:
-                # Rule 7.1.8: a distinct valid nonce for the same open request starts another opening,
-                # provided the owner actually observed another arrival of that open request.
-                if entry.role == "owner" and len(known_nonces) >= open_arrivals.get(req_id, 0):
-                    entry.problems.append("seq 0: response without request")
-                    return
-                known_nonces[nonce] = decoded.identity
-                waiting = pending.get(session, {})
-                if req_id in waiting:
-                    del waiting[req_id]
-                if entry.role == "owner":
-                    entry.requests += 1
-                    entry.ended = None
-                    has_open[session] = True
-                    has_close_ok[session] = False
-                    terminal[session] = False
-                    last[session] = decoded.identity
-                    next_seq[session] = 1
-                else:
-                    entry.repeats += 1
-                return
-    else:
-        earlier = answers.get(req_id)
-        if admits and earlier is not None and earlier != decoded.identity:
-            # The owner sends a kept response again byte for byte (rule 7.3.5).
-            entry.problems.append(f"seq {message['seq']}: two different responses to one admitted request")
-            return
-    waiting = pending.get(session, {})
-    if req_id not in waiting:
-        if last.get(session) == decoded.identity or req_id in seen.get(session, ()):
-            entry.repeats += 1  # a copy of a kept response, or a response to a copy of a request
-        else:
-            entry.problems.append(f"seq {message['seq']}: response without request")
-        return
-    seq, op, in_order = waiting[req_id]
-    if message["seq"] != seq:
-        entry.problems.append(f"seq {message['seq']}: response names another request")
-        return
-    del waiting[req_id]
-    if admits and not in_order and entry.role == "owner":
-        entry.problems.append(f"seq {seq}: the owner admitted a request out of order")
-    if admits:
-        if is_open_ok and type(message.get("body")) is dict and is_nonce(message["body"].get("nonce")):
-            open_nonces.setdefault(req_id, {})[message["body"]["nonce"]] = decoded.identity
-        else:
-            answers[req_id] = decoded.identity
-    if outcome == "rejected":
-        entry.rejected += 1
-        seen[session].discard(req_id)  # a corrected request may follow with the same seq
-        if entry.role == "client" and seq > 0:
-            terminal[session] = True  # rule 7.6.4: rejection of a non-open request ends the session
-        return
-    entry.requests += 1
-    if admits:
-        last[session] = decoded.identity
-        next_seq[session] = seq + 1
-        if op == "open" and outcome == "ok":
-            has_open[session] = True
-            has_close_ok[session] = False
-            terminal[session] = False
-    if outcome == "declined":
-        entry.declined += 1
-    elif outcome == "ended":
-        entry.ended = message["code"]
-        terminal[session] = True
-    elif op == "close":
-        has_close_ok[session] = True
-        terminal[session] = True
-
-
-def _stream(report: Report, decoded: F.Decoded, streams: dict[str, tuple[int, str, bool]]) -> None:
-    message = decoded.message
-    name, seq = message["stream"], message["seq"]
-    entry = report.streams.setdefault(name, StreamReport(name))
-    end = type(message["body"]) is dict and "ncp.end" in message["body"]
-    state = streams.get(name)
-    if state is None:
-        streams[name] = (seq, decoded.identity, end)
-        entry.accepted += 1
-        entry.ended = end
-        return
-    last_seq, last_identity, ended = state
-    if seq <= last_seq:
-        if seq == last_seq and decoded.identity != last_identity:
-            entry.problems.append(f"seq {seq}: two different messages")
-        return
-    if ended:
-        entry.problems.append(f"seq {seq}: a message after the end of the stream")
-        return
-    if seq == last_seq + 1 and message["prev"] != last_identity:
-        entry.problems.append(f"seq {seq}: broken chain")
-        return
-    entry.lost += seq - last_seq - 1
-    entry.accepted += 1
-    entry.ended = end
-    streams[name] = (seq, decoded.identity, end)

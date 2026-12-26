@@ -206,7 +206,9 @@ class Lockstep:
                     )
                 # The largest term, which no take can raise (rule 5.2).
                 if self.term >= MAX_TERM:
-                    raise Declined("term: the term is the largest; no take can follow it", code="conflict", reason=LIMIT)
+                    raise Declined(
+                        "term: the term is the largest; no take can follow it", code="conflict", reason=LIMIT
+                    )
             except BaseException:
                 self._lock.release()
                 raise
@@ -401,7 +403,13 @@ class LockstepClient:
             # the session ends.
             self.tick, self.state, self.request = self.tick + 1, None, result.request
             _end(self.client)
-            raise Ended("local.protocol", Executed.YES, result.body, "the result does not carry the next tick", result.request)
+            raise Ended(
+                "local.protocol",
+                Executed.YES,
+                result.body,
+                "the result does not carry the next tick",
+                result.request,
+            )
         self.tick, self.state, self.request = member["tick"], member["state"], member["request"]
         return result
 
@@ -510,7 +518,11 @@ def take(client: Client, term: int | None = None) -> tuple[Known, int]:
         if clock is None or result.body["term"] != term + 1:
             _end(client)
             raise Ended(
-                "local.protocol", Executed.YES, result.body, "the response of the take does not carry the clock", result.request
+                "local.protocol",
+                Executed.YES,
+                result.body,
+                "the response of the take does not carry the clock",
+                result.request,
             )
         return clock, result.body["term"]
     raise AssertionError("unreachable: the last attempt returns or raises")

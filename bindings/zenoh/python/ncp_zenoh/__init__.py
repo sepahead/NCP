@@ -202,7 +202,9 @@ class _Worker:
                 response, bound = None, F.HANDSHAKE_BOUND  # rule 9.2.3: a bad frame gets no reply
             except Exception as error:  # noqa: BLE001 - one query must not stop the session
                 bound = F.HANDSHAKE_BOUND
-                server.observer.event(E.Event("server_error", "server", self.session, detail="query dropped", error=error))
+                server.observer.event(
+                    E.Event("server_error", "server", self.session, detail="query dropped", error=error)
+                )
             with server.lock:
                 # Before the reply: a client can send a frame of the new session bound as soon as
                 # it has the `open` response.
@@ -247,7 +249,12 @@ class Server:
         key: bytes | None = None,
     ) -> None:
         if (
-            not (isinstance(expire_after_s, (int, float)) and not isinstance(expire_after_s, bool) and math.isfinite(expire_after_s) and expire_after_s > 0)
+            not (
+                isinstance(expire_after_s, (int, float))
+                and not isinstance(expire_after_s, bool)
+                and math.isfinite(expire_after_s)
+                and expire_after_s > 0
+            )
             or type(max_sessions) is not int
             or max_sessions < 1
         ):
@@ -357,7 +364,9 @@ class Server:
                         raise ValueError("the owner's key is not the server's key")
                     worker = _Worker(self, session, owner)
                 except Exception as error:  # noqa: BLE001 - a defect of the factory drops the query
-                    self.observer.event(E.Event("server_error", "server", session, detail="the owner factory failed", error=error))
+                    self.observer.event(
+                        E.Event("server_error", "server", session, detail="the owner factory failed", error=error)
+                    )
                     self._reply(query, None)
                     return
                 self.workers[session] = worker

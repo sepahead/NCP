@@ -66,7 +66,8 @@ def verify(arguments: argparse.Namespace) -> int:
         for problem in session.problems:
             print(f"  problem: {problem}")
     for stream in report.streams.values():
-        print(f"stream {stream.stream}: {stream.accepted} accepted, {stream.lost} lost{', ended' if stream.ended else ''}")
+        ended = ", ended" if stream.ended else ""
+        print(f"stream {stream.stream}: {stream.accepted} accepted, {stream.lost} lost{ended}")
         for problem in stream.problems:
             print(f"  problem: {problem}")
     print("verified" if report.ok else "NOT VERIFIED")
@@ -84,8 +85,8 @@ def inspect(arguments: argparse.Namespace) -> int:
         for index, record in enumerate(records):
             kind = {T.SENT: "sent", T.RECEIVED: "received"}[record.kind]
             try:
-                decoded = F.decode(record.frame, F.MAX_BOUND, key=key, check_digest=key is not None or out.header is None
-                                   or out.header.get("chain") == "sha256")
+                check_digest = key is not None or out.header is None or out.header.get("chain") == "sha256"
+                decoded = F.decode(record.frame, F.MAX_BOUND, key=key, check_digest=check_digest)
                 text = _show(decoded.message, arguments.limit)
             except FrameError as error:
                 text = f"BAD FRAME ({error})"

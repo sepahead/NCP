@@ -352,7 +352,9 @@ class RoundsTests(unittest.TestCase):
                     ncp.rounds.report(plain)
                 with self.assertRaises(ncp.Declined) as caught:
                     plain.call("act", act("a", 2))
-                self.assertEqual((caught.exception.code, caught.exception.reason), ("body_invalid", "ncp.rounds.feature"))
+                self.assertEqual(
+                    (caught.exception.code, caught.exception.reason), ("body_invalid", "ncp.rounds.feature")
+                )
         self.assertNotEqual(make_rounds(["a", "b"], World()).history, rounds.history)
 
     def test_members_and_deadline_are_checked(self) -> None:
@@ -377,7 +379,11 @@ class RoundsTests(unittest.TestCase):
                 parked = threading.Event()
                 calls = [0]
 
-                def clock() -> float:
+                def clock(
+                    calls: list[int] = calls,
+                    parked: threading.Event = parked,
+                    now: list[float] = now,
+                ) -> float:
                     calls[0] += 1
                     if calls[0] == 3:
                         parked.set()
@@ -387,7 +393,7 @@ class RoundsTests(unittest.TestCase):
                 a, b = client_for(rounds.owner()), client_for(rounds.owner())
                 holder: list[object] = []
 
-                def run_a() -> None:
+                def run_a(holder: list[object] = holder, a: ncp.Client = a) -> None:
                     holder.append(a.call("act", act("a", 1)))
 
                 thread = threading.Thread(target=run_a)
@@ -404,7 +410,9 @@ class RoundsTests(unittest.TestCase):
                 else:
                     with self.assertRaises(ncp.Declined) as caught:
                         b.call("act", act("b", 1))
-                    self.assertEqual((caught.exception.code, caught.exception.reason), ("conflict", "ncp.rounds.excluded"))
+                    self.assertEqual(
+                        (caught.exception.code, caught.exception.reason), ("conflict", "ncp.rounds.excluded")
+                    )
                     self.assertEqual(caught.exception.body["ncp.rounds"], {"missed": 1})
                     thread.join(5)
                     record = ncp.RoundRecord.of(holder[0], "a")

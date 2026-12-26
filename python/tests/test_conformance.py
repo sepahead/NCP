@@ -45,7 +45,7 @@ class ConformanceTests(unittest.TestCase):
     def test_strict_decoder(self) -> None:
         for value in (None, "false", 0, 1):
             bad = {} if value is None else {"ok": value}
-            failures = K.run_frames(VECTORS, lambda frame, bound: bad)
+            failures = K.run_frames(VECTORS, lambda frame, bound, result=bad: result)
             self.assertEqual(len(failures), 64)
             self.assertTrue(all("requires a Boolean" in item for item in failures))
         for line, reason in (('{"ok":1,"ok":true}', "duplicate key"),
@@ -63,7 +63,9 @@ class ConformanceTests(unittest.TestCase):
         self.assertEqual(len(stop[0]["steps"]), 8)
         observable = {**VECTORS, "scenarios": stop}
         self.assertEqual(K.run_scenarios(observable, K.python_owner(VECTORS)), ([], 0))
-        partial = lambda stopping: (lambda payload: b"", None, lambda: None)
+        def partial(stopping: bool):
+            return (lambda payload: b"", None, lambda: None)
+
         self.assertEqual(K.run_scenarios(observable, partial), (["no owner scenario ran"], 1))
 
     def test_messages(self) -> None:

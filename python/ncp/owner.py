@@ -21,14 +21,14 @@ from .frame import FrameError
 from .messages import (
     APPLICATION_DECLINE_CODES,
     MAX_FEATURES,
-    CallError,
     MAX_RUN,
     PROTOCOL,
     REASON,
+    CallError,
     check_request,
+    detail,
     feature_of,
     foreign,
-    detail,
     is_identity,
     is_name,
     reason_of,
@@ -283,11 +283,12 @@ def step(
             known_ops=None if state.contract is None else state.contract.operations,
         )
     request_id = decoded.identity
-    session, seq, op = request["session"], request["seq"], request.get("op")
+    session, seq = request["session"], request["seq"]
     key = config.key
 
     if request["ncp"] != PROTOCOL:
         return _reject(state, session, seq, request_id, key, "wrong_protocol")
+    op: str = request["op"]
     if state.session is None:
         if seq == 0 and op == "open":
             def reply(outcome: str, code: str | None, body: Any, limit: int | None = None) -> bytes:
@@ -387,7 +388,9 @@ def _call(
         mismatch = contract.check_request(op, body)
         if mismatch is not None:
             text = detail(f"request schema: {mismatch}")
-            response, raw_digest = _encode_reply(session, seq, request_id, key, "declined", "body_invalid", {"detail": text})
+            response, raw_digest = _encode_reply(
+                session, seq, request_id, key, "declined", "body_invalid", {"detail": text}
+            )
             return response, raw_digest, Note("admitted", "declined", "body_invalid", text)
     request = Request(
         op,
@@ -429,17 +432,30 @@ def _call(
         try:
             # Members in the order of their names, as every NCP encoder writes them.
             response, raw_digest = _encode_reply(
-                session, seq, request_id, key, "declined", code, dict(sorted({**facts, **core}.items())), limit=state.bound
+                session,
+                seq,
+                request_id,
+                key,
+                "declined",
+                code,
+                dict(sorted({**facts, **core}.items())),
+                limit=state.bound,
             )
         except Exception:  # noqa: BLE001 - members that cannot be sent leave the detail and the reason
             # Members that cannot be encoded, or that make the response larger than the session's
             # bound: decline with the detail and the reason alone, which always fit.
-            response, raw_digest = _encode_reply(session, seq, request_id, key, "declined", code, dict(sorted(core.items())))
+            response, raw_digest = _encode_reply(
+                session, seq, request_id, key, "declined", code, dict(sorted(core.items()))
+            )
         return response, raw_digest, Note("admitted", "declined", code, text or None)
     except Exception as error:  # noqa: BLE001 - a failure while checking ends the session (rule 12)
         response, raw_digest = _encode_reply(session, seq, request_id, key, "ended", "owner_failure", {})
         return response, raw_digest, Note(
-            "application_error", "ended", "owner_failure", "the application failed while it checked the body", error=error
+            "application_error",
+            "ended",
+            "owner_failure",
+            "the application failed while it checked the body",
+            error=error,
         )
     try:
         result = handler.execute(request)
@@ -452,7 +468,9 @@ def _call(
         response, raw_digest = _encode_reply(session, seq, request_id, key, "ok", None, result, limit=state.bound)
         return response, raw_digest, _NOTE_OK
     except F.TooLarge as error:
-        body_out = {"json": error.size, "limit": error.limit} if error.json else {"size": error.size, "bound": state.bound}
+        body_out = (
+            {"json": error.size, "limit": error.limit} if error.json else {"size": error.size, "bound": state.bound}
+        )
         response, raw_digest = _encode_reply(session, seq, request_id, key, "ended", "result_too_large", body_out)
         return response, raw_digest, Note("admitted", "ended", "result_too_large", executed=True)
     except FrameError as error:
@@ -473,17 +491,20 @@ def _open(
     handler: Any,
 ) -> tuple[OwnerState, bytes, Note]:
     """Section 7.1 for an `open` request while no session is held."""
-    plain_reject = reject
 
-    def reject(code: str, text: str = "", reason: str | None = None) -> tuple[OwnerState, bytes, Note]:  # noqa: F811
-        state_, response, note = plain_reject(code, text, reason)
+    def open_reject(code: str, text: str = "", reason: str | None = None) -> tuple[OwnerState, bytes, Note]:
+        state_, response, note = reject(code, text, reason)
         return state_, response, replace(note, kind="open_rejected")
 
     body = request["body"]
     if request["ack"] is not None or type(body) is not dict:
-        return reject("body_invalid", "open body")
-    if not {"application", "contract", "bound"} <= body.keys() <= {"application", "contract", "bound", "run", "features"}:
-        return reject("body_invalid", "open members")
+        return open_reject("body_invalid", "open body")
+    if not (
+        {"application", "contract", "bound"}
+        <= body.keys()
+        <= {"application", "contract", "bound", "run", "features"}
+    ):
+        return open_reject("body_invalid", "open members")
     has_run = "run" in body
     run = body["run"] if has_run else None
     bound, features = body["bound"], body.get("features", {})
@@ -494,17 +515,17 @@ def _open(
         or (has_run and (type(run) is not str or len(run) > MAX_RUN))
         or not _features(features)
     ):
-        return reject("body_invalid", "open member types")
+        return open_reject("body_invalid", "open member types")
     contract = next(
         (c for c in config.contracts if c.application == body["application"] and c.identity == body["contract"]),
         None,
     )
     if contract is None:
-        return reject("contract_mismatch")
+        return open_reject("contract_mismatch")
     if not F.HANDSHAKE_BOUND <= bound <= F.MAX_BOUND:
-        return reject("bound_unacceptable")
+        return open_reject("bound_unacceptable")
     if state.stopping:
-        return reject("refused", "the owner stops")
+        return open_reject("refused", "the owner stops")
     enabled: Mapping[str, Any] = {}
     nonce = config.nonce()
     opener = getattr(handler, "open", None)
@@ -513,19 +534,19 @@ def _open(
             granted = opener(OpenInfo(request["session"], contract, run, features, nonce)) or {}
         except Refused as refusal:
             if refusal.reason is None or is_name(refusal.reason):
-                return reject("refused", refusal.detail, refusal.reason)
+                return open_reject("refused", refusal.detail, refusal.reason)
             fault = ValueError("the application refused with a reason that is not a name (section 7.5)")
-            state_, response, _ = reject("refused", "the application failed to open the session")
+            state_, response, _ = open_reject("refused", "the application failed to open the session")
             return state_, response, Note(
                 "application_error", "rejected", "refused", "the application failed to open the session", error=fault
             )
         except Exception as error:  # noqa: BLE001 - the owner cannot open; it says so
-            state_, response, _ = reject("refused", "the application failed to open the session")
+            state_, response, _ = open_reject("refused", "the application failed to open the session")
             return state_, response, Note(
                 "application_error", "rejected", "refused", "the application failed to open the session", error=error
             )
         if not isinstance(granted, Mapping):
-            return reject("refused", "the application returned features that are not an object")
+            return open_reject("refused", "the application returned features that are not an object")
         # Only features that the client asked for, each with parameters that are an object.
         enabled = {name: dict(params) for name, params in granted.items() if name in features and type(params) is dict}
     effective = min(bound, config.max_bound)
@@ -550,7 +571,7 @@ def _open(
                 closer("refused")  # the application opened a session that the owner refuses
             except Exception:  # noqa: BLE001 - the session never opened
                 pass
-        state_, response, _ = reject("refused", text)
+        state_, response, _ = open_reject("refused", text)
         return state_, response, Note("application_error", "rejected", "refused", text, error=error)
     new_state = OwnerState(
         session=request["session"],

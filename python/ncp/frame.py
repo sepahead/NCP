@@ -136,9 +136,11 @@ class Array:
 
     def tolist(self) -> list[Any]:
         """Return the elements as a flat Python list."""
-        code, size, _ = DTYPES[self.dtype]
-        if size == 1:
-            return list(self.data.cast(code))
+        if self.dtype == "u8":
+            return list(self.data)
+        if self.dtype == "i8":
+            return list(self.data.cast("b"))
+        code = DTYPES[self.dtype][0]
         return [value for (value,) in struct.iter_unpack(code, self.data)]
 
     def __eq__(self, other: object) -> bool:
@@ -192,7 +194,9 @@ def _encode_with_digest(
         if key is None:
             raw_digest = _SHA256(body).digest()
         else:
-            raw_digest = hmac.digest(check_key(key), body, "sha256")  # type: ignore[arg-type]
+            checked = check_key(key)
+            assert checked is not None
+            raw_digest = hmac.digest(checked, body, "sha256")
         return body + raw_digest, raw_digest
 
     found: list[Array] = []

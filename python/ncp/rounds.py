@@ -101,7 +101,12 @@ class Rounds:
             or not all(type(name) is str and 1 <= len(name) <= MAX_NAME for name in names)
         ):
             raise ValueError(f"members: one or more distinct names of 1 to {MAX_NAME} characters")
-        if not (isinstance(deadline, (int, float)) and not isinstance(deadline, bool) and math.isfinite(deadline) and deadline > 0):
+        if not (
+            isinstance(deadline, (int, float))
+            and not isinstance(deadline, bool)
+            and math.isfinite(deadline)
+            and deadline > 0
+        ):
             raise ValueError("deadline must be a finite positive number")
         if op not in contract.operations:
             raise ValueError(f"the contract has no operation {op!r}")

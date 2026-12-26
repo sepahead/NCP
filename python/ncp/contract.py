@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any
 
 from . import frame as F
 from .frame import FrameError
@@ -134,7 +135,7 @@ def json_equal(a: Any, b: Any) -> bool:
     if isinstance(a, F.Array) or isinstance(b, F.Array):
         return False  # an array of section 5 never equals a value written in a contract
     if kind == "array":
-        return len(a) == len(b) and all(json_equal(x, y) for x, y in zip(a, b))
+        return len(a) == len(b) and all(json_equal(x, y) for x, y in zip(a, b, strict=True))
     if kind == "object":
         return a.keys() == b.keys() and all(json_equal(a[k], b[k]) for k in a)
     return a == b
@@ -213,7 +214,9 @@ def _check_array(schema: Mapping[str, Any], value: F.Array, path: str) -> str | 
     if value.dtype not in dtypes:
         return f"{path}: dtype {value.dtype} is not {' or '.join(dtypes)}"
     shape = spec["shape"]
-    if len(shape) != len(value.shape) or any(n is not None and n != m for n, m in zip(shape, value.shape)):
+    if len(shape) != len(value.shape) or any(
+        n is not None and n != m for n, m in zip(shape, value.shape, strict=True)
+    ):
         return f"{path}: shape {list(value.shape)} does not match {list(shape)}"
     return None
 

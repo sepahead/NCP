@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import enum
 import re
-from typing import Any
+from typing import Any, TypeGuard
 
 from . import frame as F
 from .frame import FrameError
@@ -92,15 +92,12 @@ class ProtocolError(Exception):
     for example a round record that does not list the agent's request."""
 
 
-class Executed(str, enum.Enum):
+class Executed(enum.StrEnum):
     """Whether a request executed, as far as the client can know (spec section 7.7, property 7)."""
 
     YES = "yes"
     NO = "no"
     UNKNOWN = "unknown"
-
-    def __str__(self) -> str:
-        return self.value
 
 
 def executed(code: str) -> Executed:
@@ -109,15 +106,15 @@ def executed(code: str) -> Executed:
     return Executed(ENDING_CODES.get(code, "unknown"))
 
 
-def is_identity(value: Any) -> bool:
+def is_identity(value: Any) -> TypeGuard[str]:
     return type(value) is str and len(value) == 64 and _IDENTITY_MATCH(value) is not None
 
 
-def is_session(value: Any) -> bool:
+def is_session(value: Any) -> TypeGuard[str]:
     return type(value) is str and len(value) == 36 and _SESSION_MATCH(value) is not None
 
 
-def is_name(value: Any) -> bool:
+def is_name(value: Any) -> TypeGuard[str]:
     """An operation name, feature name, or stream type name (spec section 6)."""
     return type(value) is str and _NAME_MATCH(value) is not None
 
@@ -129,7 +126,7 @@ def reason_of(body: Any) -> str | None:
     return value if is_name(value) else None
 
 
-def is_nonce(value: Any) -> bool:
+def is_nonce(value: Any) -> TypeGuard[str]:
     return type(value) is str and len(value) == 32 and _NONCE_MATCH(value) is not None
 
 
@@ -141,11 +138,11 @@ def feature_of(op: str) -> str | None:
     return feature if dot and name and feature.startswith("ncp.") else None
 
 
-def is_code(value: Any) -> bool:
+def is_code(value: Any) -> TypeGuard[str]:
     return type(value) is str and _CODE_MATCH(value) is not None
 
 
-def is_stream(value: Any) -> bool:
+def is_stream(value: Any) -> TypeGuard[str]:
     return type(value) is str and _STREAM_MATCH(value) is not None
 
 
@@ -160,7 +157,13 @@ def foreign(message: dict[str, Any]) -> bool:
     number. It is not a bad frame, whatever its other members: the owner rejects it with
     `wrong_protocol` (rule 7.3.2)."""
     ncp = message.get("ncp")
-    return type(ncp) is int and ncp >= 0 and ncp != PROTOCOL and is_session(message.get("session")) and _counter(message.get("seq"))
+    return (
+        type(ncp) is int
+        and ncp >= 0
+        and ncp != PROTOCOL
+        and is_session(message.get("session"))
+        and _counter(message.get("seq"))
+    )
 
 
 def check_request(
@@ -237,7 +240,12 @@ def check_response(
         valid = code is None and names
     elif outcome == "ended":
         nameless = session is None and seq is None and req is None
-        valid = (type(code) is str and _CODE_MATCH(code) is not None) and type(message["body"]) is dict and (names or nameless)
+        valid = (
+            type(code) is str
+            and _CODE_MATCH(code) is not None
+            and type(message["body"]) is dict
+            and (names or nameless)
+        )
     else:
         valid = (type(code) is str and _CODE_MATCH(code) is not None) and type(message["body"]) is dict and names
     if not valid:

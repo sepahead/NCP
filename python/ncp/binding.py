@@ -119,9 +119,12 @@ class StreamChannel:
             except OSError:
                 pass  # the kernel keeps its own limit
         local = getattr(socket, "AF_UNIX", None) is not None and sock.family == socket.AF_UNIX
-        is_tls = isinstance(sock, ssl.SSLSocket)
-        pending = sock.pending if is_tls else None
-        settimeout = sock.settimeout if is_tls else None
+        pending: Callable[[], int] | None
+        settimeout: Callable[[float | None], None] | None
+        if isinstance(sock, ssl.SSLSocket):
+            pending, settimeout = sock.pending, sock.settimeout
+        else:
+            pending = settimeout = None
         return cls(
             sock.recv_into,
             sock.sendall,
@@ -440,7 +443,7 @@ def _resolve(host: str, port: int, allow_remote: bool) -> list[tuple[Any, ...]]:
     except socket.gaierror as error:
         raise ValueError(f"cannot resolve {host!r}") from error
     if not allow_remote and not all(
-        ipaddress.ip_address(info[4][0].split("%")[0]).is_loopback for info in infos
+        ipaddress.ip_address(str(info[4][0]).split("%")[0]).is_loopback for info in infos
     ):
         raise ValueError(
             f"{host!r} is not a loopback address; pass allow_remote=True for a trusted "
@@ -527,6 +530,9 @@ class Limits:
     def __post_init__(self) -> None:
         if self.max_sessions < 1:
             raise ValueError("max_sessions must be at least 1")
+
+
+_DEFAULT_LIMITS = Limits()
 
 
 class _Server:
@@ -658,7 +664,7 @@ class TcpServer(_Server):
         *,
         allow_remote: bool = False,
         tls: TlsConfig | None = None,
-        limits: Limits = Limits(),
+        limits: Limits = _DEFAULT_LIMITS,
         observer: Any = None,
     ) -> None:
         _resolve(host, port, allow_remote)
@@ -684,7 +690,7 @@ class UnixServer(_Server):
         make_owner: Callable[[], Owner],
         path: str,
         *,
-        limits: Limits = Limits(),
+        limits: Limits = _DEFAULT_LIMITS,
         mode: int = 0o600,
         observer: Any = None,
     ) -> None:

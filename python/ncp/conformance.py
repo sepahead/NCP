@@ -258,7 +258,7 @@ def run_messages(vectors: dict[str, Any]) -> list[str]:
         if not foreign(message):
             raise FrameError("not a request of another protocol version")
 
-    checks = {
+    checks: dict[str, Callable[[dict[str, Any]], None]] = {
         "request": check_request,
         "response": check_response,
         "stream": check_stream_message,
@@ -418,7 +418,14 @@ def _scenario(
                 "other": "0" * 64,
             }[step["ack"]]
             session = vectors["session"] if step.get("session") != "other" else str(uuid.uuid4())
-            request = {"ncp": step.get("ncp", 2), "session": session, "seq": step["seq"], "op": step["op"], "ack": ack, "body": body}
+            request = {
+                "ncp": step.get("ncp", 2),
+                "session": session,
+                "seq": step["seq"],
+                "op": step["op"],
+                "ack": ack,
+                "body": body,
+            }
             for member in step.get("drop", ()):
                 del request[member]
             request.update(step.get("extra", {}))
@@ -524,6 +531,7 @@ def _client_case(vectors: dict[str, Any], contract: Contract, case: dict[str, An
             if want and (not same(sent["seq"], want["seq"]) or (want["ack"] == "last" and sent["ack"] != last)):
                 failures.append(f"{where}: request seq {sent['seq']} ack {sent['ack']}")
             continue
+        outcome: Any
         if "reply" in step:
             frame = _reply(state, step["reply"], step["to"])
             state, outcome = C.receive(state, frame, lossy=lossy)
