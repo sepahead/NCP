@@ -1,66 +1,14 @@
 name: NCP 2
 
-# The gate of NCP 2 (scripts/check_ncp2.sh): the rules data and the requirements map, the Python
-# and Rust SDKs, the shared vectors against both SDKs and the Rust programs, the exhaustive model
-# check of the SDK client and owner, the Lean proofs of the owner and client models with their axiom
-# audit and mutation test, the owners against the compiled Lean model, and differential fuzzing of
-# the decoders and message checks. Re-read the recorded faults and NEST measurements.
+# The gate of NCP 2 (scripts/check_ncp2.sh): rules data and requirements map, Python and Rust
+# SDKs, shared vectors against both SDKs and Rust programs, exhaustive model checks, Lean 4 proofs
+# with axiom audit and mutation sensitivity, Lean-to-SDK oracles, differential fuzzing, retained
+# measurement checks, and repository hygiene (Markdown links, agent index, SVG diagrams).
 on:
   workflow_dispatch:
   push:
-    paths:
-      - "README.md"
-      - "python/**"
-      - "rust/**"
-      - "model/**"
-      - "conformance/vectors.json"
-      - "conformance/generate.py"
-      - "conformance/fuzz.py"
-      - "conformance/requirements.json"
-      - "spec/NCP-2*.md"
-      - "spec/ncp2-rules.json"
-      - "formal/**"
-      - "benchmarks/*.py"
-      - "benchmarks/*.sha256"
-      - "benchmarks/comparison/**"
-      - "benchmarks/multi-agent/**"
-      - "benchmarks/zenoh-benchmark/**"
-      - "benchmarks/equivalent-baseline/**"
-      - "benchmarks/fault-campaign/**"
-      - "benchmarks/nest-campaign/**"
-      - "bindings/zenoh/python/tests/**"
-      - "bindings/zenoh/rust/tests/**"
-      - "scripts/check_ncp2.sh"
-      - "scripts/check_ncp2_rules.py"
-      - "scripts/check_ncp2_requirements.py"
-      - ".github/workflows/ncp2.yml"
+    branches: [main]
   pull_request:
-    paths:
-      - "README.md"
-      - "python/**"
-      - "rust/**"
-      - "model/**"
-      - "conformance/vectors.json"
-      - "conformance/generate.py"
-      - "conformance/fuzz.py"
-      - "conformance/requirements.json"
-      - "spec/NCP-2*.md"
-      - "spec/ncp2-rules.json"
-      - "formal/**"
-      - "benchmarks/*.py"
-      - "benchmarks/*.sha256"
-      - "benchmarks/comparison/**"
-      - "benchmarks/multi-agent/**"
-      - "benchmarks/zenoh-benchmark/**"
-      - "benchmarks/equivalent-baseline/**"
-      - "benchmarks/fault-campaign/**"
-      - "benchmarks/nest-campaign/**"
-      - "bindings/zenoh/python/tests/**"
-      - "bindings/zenoh/rust/tests/**"
-      - "scripts/check_ncp2.sh"
-      - "scripts/check_ncp2_rules.py"
-      - "scripts/check_ncp2_requirements.py"
-      - ".github/workflows/ncp2.yml"
 
 env:
   CARGO_TERM_COLOR: always
@@ -69,6 +17,28 @@ permissions:
   contents: read
 
 jobs:
+  hygiene:
+    name: links, index, diagrams
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Check Markdown links, agent index, and NCP 2 SVG diagrams
+        run: |
+          python -I scripts/check_markdown_links.py --self-test
+          python -I scripts/check_markdown_links.py
+          python -I scripts/check_agent_index.py
+          python -I scripts/gen_diagrams.py --check
+
   gate:
     name: ${{ matrix.os }}, Python ${{ matrix.python }}, Rust ${{ matrix.rust }}
     runs-on: ${{ matrix.os }}
@@ -83,24 +53,24 @@ jobs:
           - { os: macos-latest, python: "3.15", rust: stable, numpy: false }
     steps:
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # pinned 2026-07-10
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # pinned 2026-12-10
         with:
           toolchain: ${{ matrix.rust }}
           components: rustfmt, clippy
 
       - name: Install numpy for the array tests
         if: matrix.numpy
-        run: python -m pip install --disable-pip-version-check numpy==2.5.4
+        run: python -m pip install --disable-pip-version-check numpy==2.5.5
 
       - name: Install elan, which installs the Lean version in formal/lean-toolchain
         run: |
