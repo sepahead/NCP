@@ -1,6 +1,6 @@
 # NCP 2.0.0 release record
 
-Status: prepared on 11 November 2026, rebuilt on 17 and 19 November 2026, and updated on 15 December 2026. The December update covers SDK hardening, composable channels, Rust `Rounds` parity, 48 de-obfuscated Lean 4 proofs (51/51 mutants), Python hot-path optimization, and refreshed benchmark, fault, and NEST campaigns on commit `c07127c`. Release-candidate versions stay at `2.0.0rc7` (Python) and `2.0.0-rc.7` (Rust). Final `2.0.0` launch packages are not built yet pending owner co-author and freeze decisions. Tagging and publication are owner actions. The tagged commit changes versions to `2.0.0`, and the owner rebuilds archives from that commit (section "Owner steps").
+Status: prepared on 11 November 2026, rebuilt on 17 and 19 November 2026, updated on 15 December 2026, and refreshed on 26 December 2026. The 26 December 2026 update removes legacy NCP 1 surfaces from `main` (preserved in Git history and tags), updates NCP 2 dependencies and workflow pins, refactors both SDKs and Zenoh bindings without wire changes, and refreshes the reproducible RC7 build records. Release-candidate versions stay at `2.0.0rc7` (Python) and `2.0.0-rc.7` (Rust). Final `2.0.0` launch packages are not built yet pending owner co-author and freeze decisions. Tagging and publication are owner actions. The tagged commit changes versions to `2.0.0`, and the owner rebuilds archives from that commit (section "Owner steps").
 
 ## What 2.0.0 is
 
@@ -25,11 +25,11 @@ The script builds each archive twice from fresh copies of Git-tracked package fi
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `sepahead-ncp-core-2.0.0-rc.7.crate` | 78,817 | `6e783a2f5977b124234f308be767dac9ab93d6352b4a0b75d6215cfe7ce70257` |
-| `sepahead_ncp-2.0.0rc7-py3-none-any.whl` | 120,408 | `b0bae3e6a12e933aa4fb336e4b19b5167303da7ef463ba0250cd2ec49dd61df3` |
-| `sepahead_ncp-2.0.0rc7.tar.gz` | 117,261 | `f90d3a366f5bdd7ed8651ecd21911188e344a1738469117009ad84a57a1066d2` |
-| `sepahead_ncp_zenoh-2.0.0rc7-py3-none-any.whl` | 14,120 | `5cca8c2109cc4264e6e32404581baa964c2cd61024f07ef53a45c96c62d98a79` |
-| `sepahead_ncp_zenoh-2.0.0rc7.tar.gz` | 12,962 | `81f62a48eba8d73a400dad06619057d9e9b0f9d0fbfaa8c18f055a0710ac6dff` |
+| `sepahead-ncp-core-2.0.0-rc.7.crate` | 100,954 | `48166d4697135aa017e7eb47def93d0df6356a78d9ee7326095ce36ca48ffc9f` |
+| `sepahead_ncp-2.0.0rc7-py3-none-any.whl` | 129,610 | `9f40784b86696d18b70e71a6d0dde84fe0f9ec27ddefd77674dc2251d532d23d` |
+| `sepahead_ncp-2.0.0rc7.tar.gz` | 125,976 | `943d6358ef4fc0dad483c7c8cf6f78d04732bf29f21e13f80a068879fd69b375` |
+| `sepahead_ncp_zenoh-2.0.0rc7-py3-none-any.whl` | 14,278 | `69c879a64268fa4697e38eb2bb94b49fd01c66b367c1898f8e3787a333c387da` |
+| `sepahead_ncp_zenoh-2.0.0rc7.tar.gz` | 13,034 | `18fc54fe26590639f9a09117248718e6084e1141a6ac366d525e92d9ac1c09ae` |
 
 The Python package ships the conformance vectors (`ncp/vectors.json`) for `python -m ncp conformance`. Those vectors make up most of its size.
 
@@ -42,7 +42,7 @@ The checksums are in [`evidence/release/ncp-2.0.0/SHA256SUMS`](../../evidence/re
 ## Build environment
 
 - Host: Apple M4 Max running macOS 26.5.1
-- Python: 3.15.0 with pinned `build` 1.6.1 and `setuptools` 84.1.0
+- Python: 3.14.0 with pinned `build` 1.6.1 and `setuptools` 84.2.1
 - Rust: 1.99.1 with Cargo 1.99.1
 
 ## Dependencies
@@ -53,8 +53,8 @@ The packages require compatible ranges (such as `serde` 1.0.230 or later 1.x) ra
 
 - `sepahead-ncp` requires only Python 3.11 or later.
 - `sepahead-ncp-zenoh` (Python) requires `sepahead-ncp` 2.0.0rc7 or later 2.x and `eclipse-zenoh` 1.10.2 or later 1.x (EPL-2.0 OR Apache-2.0). Tests use 1.10.2.
-- `sepahead-ncp-core` uses five direct crates: `getrandom` 0.3.4, `serde` 1.0.230, `serde_json` 1.0.157, `sha2` 0.11.1, and `socket2` 0.6.5 (29 resolved packages total). Each package permits MIT or Apache-2.0, and `unicode-ident` also permits Unicode-3.0. Three crates (`r-efi`, `wasip2`, and `wit-bindgen`) build only for UEFI and WASI targets.
-- `sepahead-ncp-zenoh` (Rust) resolves 312 packages with Zenoh 1.10.2. Zenoh crates use EPL-2.0 OR Apache-2.0, `webpki-roots` uses CDLA-Permissive-2.0, and `option-ext` 0.2.0 (via `dirs`) uses MPL-2.0, which requires changed distributed files to stay available as source. All other crates use permissive licenses (MIT, Apache-2.0, BSD, ISC, or Zlib).
+- `sepahead-ncp-core` uses five direct crates: `getrandom` 0.4.4, `serde` 1.0.230, `serde_json` 1.0.157, `sha2` 0.11.3, and `socket2` 0.6.7 (27 resolved packages total). Each package permits MIT or Apache-2.0, and `unicode-ident` also permits Unicode-3.0. One crate (`r-efi` 7.2.0) builds only for UEFI targets.
+- `sepahead-ncp-zenoh` (Rust) resolves 317 packages with Zenoh 1.10.2. Zenoh crates use EPL-2.0 OR Apache-2.0, `webpki-roots` uses CDLA-Permissive-2.0, and `option-ext` 0.2.0 (via `dirs`) uses MPL-2.0, which requires changed distributed files to stay available as source. All other crates use permissive licenses (MIT, Apache-2.0, BSD, ISC, or Zlib).
 - The binding lockfile holds `lz4_flex` 0.10.0 via `zenoh-transport`. Advisory GHSA-vvp9-7p8x-rfvv (RUSTSEC-2026-0041) affects decompression under `transport_compression`. This binding does not enable `transport_compression`.
 - `scripts/check_ncp2_advisories.sh` checks both Rust lockfiles against RustSec for advisories, licenses, sources, and banned features. The core crate has zero exceptions. The binding has five exceptions because Zenoh 1.10.2 is the latest 1.x release: the banned-feature advisory above and four unmaintained notices without vulnerabilities (`paste`, `unsafe-libyaml`, `rustls-pemfile`, and `humantime`).
 
@@ -76,10 +76,10 @@ Each gate is PASS, with its evidence, NOT RUN, or OPEN, which is a decision of t
 
 | Gate | State |
 | --- | --- |
-| Both NCP 2 gates on this computer (macOS) | PASS on 15 December 2026 (`scripts/check_ncp2.sh`, `scripts/check_ncp2_zenoh.sh`), including 48 de-obfuscated Lean proofs (`leanchecker --fresh Audit`, 51/51 mutants), Python core/lockstep/rounds model checks, compiled Rust model check, Lean-to-SDK owner & client/transcript oracles, and 200k differential fuzz frames |
+| Both NCP 2 gates on this computer (macOS) | PASS on 26 December 2026 (`scripts/check_ncp2.sh`, `scripts/check_ncp2_zenoh.sh`), including 48 de-obfuscated Lean proofs (`leanchecker --fresh Audit`, 51/51 mutants), Python core/lockstep/rounds model checks, compiled Rust model check, Lean-to-SDK owner & client/transcript oracles, and 200k differential fuzz frames |
 | Both NCP 2 gates on Linux and macOS in hosted CI | Open for the final release. Check the exact tag candidate. |
-| Reproducible release build | Last rebuilt on 14 December 2026 (`2.0.0rc7` / `2.0.0-rc.7`, section "Artifacts"). **NOT RUN** for final `2.0.0` launch packages (deferred by owner decision pending co-authors and freeze scope) |
-| Advisories, licenses, and sources of both Rust lockfiles | PASS on this computer on 15 December 2026 (`scripts/check_ncp2_advisories.sh`, section "Dependencies"); the workflow `NCP 2 advisories` repeats the check on each change and every week, and its run at the tagged commit is the evidence for the tag |
+| Reproducible release build | Rebuilt on 26 December 2026 (`2.0.0rc7` / `2.0.0-rc.7`, section "Artifacts"). **NOT RUN** for final `2.0.0` launch packages (deferred by owner decision pending co-authors and freeze scope) |
+| Advisories, licenses, and sources of both Rust lockfiles | PASS on this computer on 26 December 2026 (`scripts/check_ncp2_advisories.sh`, RustSec `bc59f0e1`, section "Dependencies"); the workflow `NCP 2 advisories` repeats the check on each change and every week, and its run at the tagged commit is the evidence for the tag |
 | Fault campaign on the revision that the tag names | Open. Earlier sources `c07127c` and `93fa84a` only. Protocols 10 to 12 have 9,690 trials. Of these, 360 tested the owner after a client died. Of 9,330 step schedules, 841 have no step report. The logs show 3,611 starts for 4,296 uncertain steps and no contradictory verdict in the recorded cases. Nine separate long runs have 6.6 million calls. |
 | Benchmarks on the revision that the tag names | Open. The December records measure `c07127c` and `93fa84a`. The wall time test G3 and comparisons H5 and R1 failed. [Details](../NCP-2-EVIDENCE.md) |
 | Fault campaign on the Zenoh binding, with owner restarts, session expiry, delayed and repeated `open`, and replayed frames | PASS on this computer at commit `c07127c` (`worktree_clean = true`): protocol 11, 960 trials including two simultaneous faults, E1–E4 and Z1–Z2 all hold, 840/840 network-only trials completed ([fault campaign](../../benchmarks/fault-campaign/README.md#results-of-protocols-10-and-11)). Session expiry is covered by the binding's tests |
@@ -105,5 +105,5 @@ Each gate is PASS, with its evidence, NOT RUN, or OPEN, which is a decision of t
 
 ## Not part of this release
 
-- Consumers move from NCP 1 to NCP 2 one at a time ([migration plan](../design/NCP-2-MIGRATION.md)). NCP 1 stays on the main branch until the last consumer moves.
+- Legacy NCP 1 code and documentation left `main` on 26 December 2026. Historical commits and tags (`v0.8.0`, `sdk-v1.0.0`, `sdk-v1.0.1`) keep those sources reachable for consumers that still pin them ([migration plan](../design/NCP-2-MIGRATION.md)).
 - Final `2.0.0` launch packages are not created yet. Release-candidate versions stay at `2.0.0rc7` and `2.0.0-rc.7` until the owner finalizes co-authors and freeze scope.

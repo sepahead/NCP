@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### NCP 2 streamline, package updates, and SDK refactoring, 26 December 2026
+
+- Remove legacy NCP 1 surfaces (`local/`, `ncp-core/`, `ncp-cpp/`, `ncp-gateway/`, `ncp-python/`,
+  `ncp-ts/`, `ncp-zenoh/`, `proto/`, `schemas/`, `contract/`, `docs/local-v1/`, legacy workflows,
+  and legacy scripts) from `main`. Historical NCP 1 code stays in Git history and under the tags
+  `v0.8.0`, `sdk-v1.0.0`, and `sdk-v1.0.1`.
+- Update NCP 2 dependencies and workflow pins: `getrandom` 0.4.4 (reducing `sepahead-ncp-core`
+  from 29 to 27 resolved crates), `sha2` 0.11.3, `socket2` 0.6.7, Zenoh transitive lockfile crates,
+  `setuptools` 84.2.1, CI `numpy` 2.5.5, pinned GitHub Actions SHAs, and a repository hygiene job
+  in `.github/workflows/ncp2.yml`.
+- Refactor the Rust SDK and Zenoh binding without wire changes: single-pass frame validation and
+  single-pass transcript verification, stack-linked zero-allocation schema paths, `O(log N)`
+  contract operation lookup, static-dispatch `StreamListener` transport abstraction, three socket
+  file descriptors per stream connection instead of four, and zero `clippy::redundant_clone`,
+  `clippy::needless_collect`, `clippy::manual_let_else`, or rustdoc warnings.
+- Refactor the Python SDK and Zenoh binding without wire or hot-path call-count regressions:
+  replace 11 parallel transcript verification tables with `_SessionState` and `_Verifier`, check
+  request bounds before frame assembly and hashing, migrate `Executed` to `enum.StrEnum`, add
+  `TypeGuard[str]` narrowing, and reach zero `ruff` and zero `mypy` issues across all 15 source
+  modules.
+- Refresh the reproducible `2.0.0rc7` / `2.0.0-rc.7` build records in `evidence/release/ncp-2.0.0/`
+  and `docs/release/NCP-2.0.0.md`. No package version was bumped, tagged, or published.
+
 ### Publication and build dependencies, 22 December 2026
 
 - The proposed pypdf 6.21.4 update still falls in the
