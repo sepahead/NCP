@@ -17,8 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `NCP_PUBLICATION_PYTHON` to test the parser. The 29 controls, mathematical text
   and 15 ordered diagrams passed with ordinary and optimized Python 3.12.
 - Test Pillow 13.0.0 for the four historical plots. For the optional earlier
-  guide use its [tested environment](docs/local-v1/requirements-docs-tested.txt)
-  with Python 3.13.7, including svglib 2.3.1 and pypdf 7.4.2.
+  guide use its tested environment (`docs/local-v1/requirements-docs-tested.txt`,
+  archived in Git history) with Python 3.13.7, including svglib 2.3.1 and pypdf 7.4.2.
   The eight pages retain the same extracted text. The new rendering differs
   in glyph placement. The archived PDF and its previous build at `479ae41`
   remain identifiable. The optional guide describes an earlier profile.

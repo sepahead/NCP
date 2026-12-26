@@ -1,7 +1,6 @@
 <!--
-Thanks for contributing to NCP! Repository HEAD is the unreleased, release-blocked
-1.0.0-rc.1 candidate; v0.8.0 remains the latest immutable release.
-Please fill out the checklist below. Remove sections that genuinely don't apply, but don't skip them silently.
+Thanks for contributing to NCP 2! Repository HEAD is the NCP 2 release candidate
+(revision 7 of spec/NCP-2.md). Please fill out the checklist below.
 -->
 
 ## Summary
@@ -11,26 +10,22 @@ Please fill out the checklist below. Remove sections that genuinely don't apply,
 ## Checklist
 
 - [ ] Tests added or updated for the change
-- [ ] `scripts/check.sh` passes locally
-- [ ] No required local tool is missing
-- [ ] No applicable local vector is skipped
-- [ ] Each separate external pre-release gate that was not executed is recorded as `NOT RUN`
-- [ ] The mandatory exact-set corpus has no applicable skips or unknown vectors
-- [ ] Generated schemas, bindings, manifests, full contract digest, and candidate baseline are current
-- [ ] Docs updated where behavior or public API changed
-- [ ] No vendor-specific or project-specific names introduced (NCP is project-agnostic)
-- [ ] No local pass is described as production, security, safety, consumer, or release certification
+- [ ] `scripts/check_ncp2.sh` (full mode, with Lean) passes locally
+- [ ] `scripts/check_ncp2_zenoh.sh` passes locally (if SDKs, bindings, or spec changed)
+- [ ] `scripts/check_ncp2_advisories.sh` passes locally (if Rust manifests, lockfiles, or deny policies changed)
+- [ ] `python3 scripts/check_markdown_links.py` and `python3 scripts/check_agent_index.py` pass locally
+- [ ] Generated artifacts (`conformance/vectors.json`, `python/ncp/vectors.json`, diagrams) were regenerated, not hand-edited
+- [ ] Unexecuted external gates remain recorded as `NOT RUN`
 
-## Wire change?
+## Wire or rule change?
 
-- [ ] This PR **does not** change the wire format (frames, planes, schema, or proto)
+- [ ] This PR **does not** change the NCP 2 wire format or specification rules
 
-If it **does** change the wire format, all of the following are required:
+If it **does** change the wire format or specification rules, all of the following are required:
 
-- [ ] Compatibility impact and migration behavior are explicit; no silent 0.8 coercion was added
-- [ ] Spec, registries, proto, schemas, canonical vectors, behavior corpus, and digest were regenerated coherently
-- [ ] The frozen candidate baseline was deliberately refreshed and exact-verified when required
+- [ ] `spec/NCP-2*.md`, `spec/ncp2-rules.json`, both SDKs, Zenoh bindings, Lean models, generated vectors, and `conformance/requirements.json` updated together
+- [ ] `formal/mutants.py --check README.md` and `formal/check_formal.py` pass
 
 ## Notes for reviewers
 
-<!-- Anything reviewers should pay special attention to (tricky bits, follow-ups, known gaps). -->
+<!-- Anything reviewers should pay special attention to (tricky bits, performance impact, open gaps). -->

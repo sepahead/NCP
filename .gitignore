@@ -1,23 +1,21 @@
-/target
-/local/rust/target/
-/candidate-dossier/
-
-# TS package
-node_modules/
-ncp-ts/node_modules/
-
-# Buf preview codegen (not yet the shipped SDKs; see buf.gen.yaml)
-/gen
-
-# Python bytecode
+# Python bytecode and packaging
 __pycache__/
 *.pyc
+/python/build/
+/python/*.egg-info/
+/bindings/zenoh/python/build/
+/bindings/zenoh/python/*.egg-info/
 
-# Deployment identity material (never commit real mTLS credentials)
+# Rust and Lean build directories
+/rust/target/
+/bindings/zenoh/rust/target/
+/benchmarks/**/target/
+/formal/.lake/
+
+# Secrets and certificates (never commit credentials)
 .env
 .env.*
 !.env.example
-deploy/certs/
 *.pem
 *.crt
 *.cer
@@ -25,31 +23,17 @@ deploy/certs/
 *.p12
 *.pfx
 
-# Internal review scratch (not a shipped artifact)
-REVIEW_AND_PLAN.md
-
-# OS noise
+# OS and editor noise
 .DS_Store
-
-# Editor / IDE local-history
 .idea/
 .vscode/
 *.iml
 *.swp
 
-# Agent-tool working directories (scratch; commit shared config, ignore local)
+# Local agent and tool caches
 .claude/settings.local.json
 .playwright-mcp/
-
-# Caches
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-/formal/.lake/
-/rust/target/
-/bindings/zenoh/rust/target/
-/bindings/zenoh/python/build/
-/bindings/zenoh/python/*.egg-info/
-/benchmarks/**/target/
-/python/build/
-/python/*.egg-info/
+REVIEW_AND_PLAN.md

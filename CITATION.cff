@@ -11,14 +11,14 @@ authors:
 repository-code: 'https://github.com/sepahead/NCP'
 url: 'https://github.com/sepahead/NCP'
 abstract: >-
-  NCP couples programs that different people write, such as a spiking neural
-  simulation, a simulated body or robot, and recorders, so that they work
-  together in steps. NCP 2, a release candidate, makes each step run at most
-  once, gives the client a true verdict after every failure, checks each
-  message with a digest, and keeps a session record that a verifier can check.
-  It has Python and Rust SDKs, an optional Zenoh binding, and claims proved in
-  Lean. NCP 1 holds the released local SDK and the earlier wire contracts.
-  Outputs are control artifacts, never validated reproductions.
+  NCP 2 couples independent programs, such as a spiking neural simulation,
+  a simulated body or robot, and recorders, so that they work together in
+  steps. Each wire request runs at most once, the client gets a truthful
+  execution verdict after every failure, every frame carries a SHA-256 or
+  HMAC-SHA-256 integrity code, and a session transcript forms a verifiable
+  hash chain. The repository provides Python and Rust SDKs, an optional
+  Zenoh binding, bounded model checks, and Lean 4 proofs. Outputs are
+  simulation and control artifacts, never validated reproductions.
 keywords:
   - spiking-neural-network
   - neurorobotics
@@ -30,9 +30,7 @@ keywords:
   - closed-loop-control
   - formal-verification
   - provenance
-  - pyo3
-  - typescript
 license:
   - MIT
   - Apache-2.0
-version: 1.0.0-rc.1
+version: 2.0.0-rc.7

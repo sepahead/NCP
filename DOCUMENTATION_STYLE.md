@@ -132,7 +132,7 @@ git diff --check
 Run the complete local gate before a release-candidate handoff:
 
 ```bash
-scripts/check.sh
+scripts/check_ncp2.sh
 ```
 
 ## Three review passes

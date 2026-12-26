@@ -7,22 +7,23 @@ precedence over this guide.
 
 ## Start here
 
-1. Read `README.md` and the required owner documents for the change.
+1. Read `README.md` and the required specification and status documents for the change.
 2. Read `DOCUMENTATION_STYLE.md` before you change maintained prose.
-3. Inspect the owning source, generator, tests, and current evidence.
-4. Preserve unrelated work in each dirty repository.
+3. Inspect the owning source, generator, tests, formal models, and current evidence.
+4. Preserve unrelated work in a dirty checkout.
 
 ## Reminders
 
 - The owner authorizes unsigned commits, pushes, and merges to `main` after the
-  applicable complete gate.
+  applicable complete gates pass.
 - Do not add AI attribution or co-author trailers to commits or pull requests.
-- Start only a dependency-ready ledger task.
-- Treat a change as wire-visible unless you can prove that it is not.
-- Regenerate the tracked-file audit inventory after each tracked change.
-- Keep every unexecuted external gate at **NOT RUN**.
+- Keep `spec/`, `spec/ncp2-rules.json`, `rust/`, `python/`, `bindings/zenoh/`, `formal/`,
+  generated vectors, and `conformance/requirements.json` synchronized in one change.
+- Do not hand-edit generated vectors, diagrams, or the mutant table.
+- Keep every unexecuted external gate recorded as **NOT RUN**.
 - Model review is optional, read-only advice. It is not certification evidence.
-  Give an external model only the context that its focused question requires.
 
-Run [`scripts/check.sh`](scripts/check.sh) when the task requires the complete local
-gate. Report the exact local result and each gate that remains **NOT RUN**.
+Run [`scripts/check_ncp2.sh`](scripts/check_ncp2.sh),
+[`scripts/check_ncp2_zenoh.sh`](scripts/check_ncp2_zenoh.sh), and
+[`scripts/check_ncp2_advisories.sh`](scripts/check_ncp2_advisories.sh) as applicable before
+pushing. Report the exact local results and each gate that remains **NOT RUN**.

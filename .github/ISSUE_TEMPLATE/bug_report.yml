@@ -1,18 +1,18 @@
 name: Bug report
-description: Report a defect in NCP (a crash, incorrect behavior, or spec/conformance mismatch).
+description: Report a defect in NCP 2 (a crash, incorrect verdict, or spec/conformance mismatch).
 title: "bug: "
 labels: ["bug", "triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for filing a bug. NCP is pre-1.0 and experimental — the wire format may still change.
-        Please search existing issues first, and include enough detail for someone else to reproduce.
+        Thanks for filing a bug. NCP 2 is currently a release candidate (revision 7).
+        Please search existing issues first and include enough detail to reproduce the issue.
   - type: textarea
     id: what-happened
     attributes:
       label: What happened?
-      description: A clear and concise description of the bug, including what you expected to happen instead.
+      description: Clear description of the bug and what you expected instead.
       placeholder: |
         I expected ... but instead ...
     validations:
@@ -21,34 +21,34 @@ body:
     id: repro-steps
     attributes:
       label: Steps to reproduce
-      description: Minimal, ordered steps. A small code snippet or command sequence is ideal.
+      description: Minimal, ordered steps or a small reproducer.
       placeholder: |
-        1. Run `...`
-        2. Send a frame on the ... plane
+        1. Open a session with ...
+        2. Send ...
         3. Observe ...
     validations:
       required: true
   - type: input
     id: ncp-version
     attributes:
-      label: ncp_version
-      description: The NCP protocol/crate version (e.g. 0.3.1, or a git commit SHA).
-      placeholder: "0.3.1"
+      label: NCP 2 version / commit
+      description: Package version (e.g. 2.0.0-rc.7 / 2.0.0rc7) or git commit SHA.
+      placeholder: "2.0.0-rc.7"
     validations:
       required: true
   - type: dropdown
-    id: crate
+    id: component
     attributes:
-      label: Affected crate / binding
+      label: Affected component
       description: Which component is affected?
       multiple: true
       options:
-        - ncp-core
-        - ncp-zenoh
-        - ncp-gateway
-        - ncp-python (PyO3)
-        - ncp-cpp
-        - spec / schema / proto
+        - sepahead-ncp-core (Rust)
+        - sepahead-ncp (Python)
+        - sepahead-ncp-zenoh (Rust)
+        - sepahead-ncp-zenoh (Python)
+        - spec / conformance / model
+        - formal (Lean 4)
         - other / not sure
     validations:
       required: true
@@ -57,22 +57,22 @@ body:
     attributes:
       label: Operating system
       description: OS name and version.
-      placeholder: "macOS 14.5 / Ubuntu 24.04 / Windows 11"
+      placeholder: "macOS 26 / Ubuntu 24.04"
     validations:
       required: true
   - type: input
-    id: rust-version
+    id: toolchain
     attributes:
-      label: Rust version
-      description: Output of `rustc --version`.
-      placeholder: "rustc 1.78.0 (9b00956e5 2024-04-29)"
+      label: Rust / Python version
+      description: Output of `rustc --version` and/or `python3 --version`.
+      placeholder: "rustc 1.88.0 / Python 3.13"
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: Relevant logs / output
-      description: Paste any logs, backtraces, or error output. This is automatically formatted as code, so no backticks needed.
+      description: Paste any logs, transcripts, or error output.
       render: shell
     validations:
       required: false

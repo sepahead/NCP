@@ -1,7 +1,7 @@
 # NEST campaign
 
 This campaign measures the cost of coupling NEST 3.10.0 to a peer process with NCP 1.0.x, NCP 2, and MUSIC 1.2.1 across three networks, four network sizes, one to eight NEST threads, 1/5/20 ms intervals, and two payloads. It also verifies whether each coupling delivers exact spikes and membrane potentials.
-All runs used the NEST 3.10.0 build in [`../nest-coupling`](../nest-coupling) with Open MPI 5.0.10 and MUSIC 1.2.1 on an Apple MacBook Pro (Mac16,5, M4 Max, macOS 26.5.1).
+All runs used the NEST 3.10.0 build (recorded in Git history under `benchmarks/nest-coupling`) with Open MPI 5.0.10 and MUSIC 1.2.1 on an Apple MacBook Pro (Mac16,5, M4 Max, macOS 26.5.1).
 
 Eight timing protocols and five exact-content protocols were fixed before their runs:
 
