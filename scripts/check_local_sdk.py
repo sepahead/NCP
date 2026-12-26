@@ -110,8 +110,8 @@ REFERENCE_FILES = (
     "local/python/pyproject.toml",
 )
 
-# The repository-wide check requires serde_json 1.0.157. Keep both versions
-# of the two exact files pinned. No other dependency edit is admissible.
+# Preserve the SDK 1.0.1 reference. The only approved edits in its 21 files
+# are the exact serde_json update and the Python wheel builder update.
 DEPENDENCY_FILES = {
     "local/rust/Cargo.toml": (
         "22d41c7f2ce7954fe985c4a2668acd71d583c2644732dd468d7df99d4057587a",
@@ -121,14 +121,31 @@ DEPENDENCY_FILES = {
         "5282b59ee27d1ba7d857d8cc67b20314c2082edb46d46dc90c37c174adfbde0d",
         "01c2a930adade136202ede17cc309a1234f5bf84e022e22bbf96dc27c6f50a7a",
     ),
+    "local/python/pyproject.toml": (
+        "c2131b58ae43753ebc400229087ac85f3638cffc1f467421af6db1d691345250",
+        "8f786385f1a2614057c130ba90a58252330ab462b6c7d28c14d3a818734a7ad8",
+    ),
 }
+BUILD_TOOLS = "scripts/requirements-local-sdk-build.txt"
+BUILD_PIN = "a1a71c9a9c563ba8d93b1f6cff39f393bdc9cc31a07e8c701a5fe3070d61cbfe"
+
+
+def build_tools(root=ROOT) -> Path:
+    # pip wheel runs without build isolation. Pin its environment too.
+    path = root / BUILD_TOOLS
+    if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != BUILD_PIN:
+        raise RuntimeError("unrecognized SDK build requirements")
+    return path
 
 
 def updated_dependency(name: str, original: bytes) -> bytes:
     old, new = DEPENDENCY_FILES[name]
     if hashlib.sha256(original).hexdigest() != old:
         raise RuntimeError(f"unrecognized historical dependency file: {name}")
-    updated = original.replace(b"1.0.150", b"1.0.157", 1)
+    if name == "local/python/pyproject.toml":
+        updated = original.replace(b"setuptools==84.0.0", b"setuptools==84.1.0", 1)
+    else:
+        updated = original.replace(b"1.0.150", b"1.0.157", 1)
     if name == "local/rust/Cargo.lock":
         updated = updated.replace(
             b"e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9",
@@ -527,7 +544,7 @@ def main() -> None:
                 "install",
                 "--only-binary=:all:",
                 "-r",
-                ROOT / "scripts/requirements-local-sdk-build.txt",
+                build_tools(),
             ],
             environment=environment,
             timeout=300,

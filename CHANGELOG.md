@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Publication and build dependencies, 22 December 2026
+
+- The proposed pypdf 6.21.4 update still falls in the
+  [affected range](https://github.com/advisories/GHSA-vxwm-8m4v-3m2w).
+  Pin the [7.4.2 wheel](https://pypi.org/project/pypdf/7.4.2/) for the publication check.
+  Run `scripts/check_ncp_system_design_pdf.sh --check` to compare bytes.
+  Run it again with `--cross-toolchain` and the installed reader in
+  `NCP_PUBLICATION_PYTHON` to test the parser. The 29 controls, mathematical text
+  and 15 ordered diagrams passed with ordinary and optimized Python 3.12.
+- Test Pillow 13.0.0 for the four historical plots. For the optional earlier
+  guide use its [tested environment](docs/local-v1/requirements-docs-tested.txt)
+  with Python 3.13.7, including svglib 2.3.1 and pypdf 7.4.2.
+  The eight pages retain the same extracted text. The new rendering differs
+  in glyph placement. The archived PDF and its previous build at `479ae41`
+  remain identifiable. The optional guide describes an earlier profile.
+- Build the standalone Python package with setuptools 84.1.0.
+  The build runs without isolation after installing its own tool list.
+  Updating only the package manifest left the previous builder in that list.
+  Check both inputs and retain the reference at `8346549`.
+  Of 21 files, 18 must still match exactly. The other three must match
+  the two earlier Rust dependency edits and the single Python builder edit.
+  Reject extra edits, including an altered build requirement.
+- Test rustls 0.23.46 in the separate ingress prototype. None of these changes
+  alters the NCP 2 wire, its SDKs or a published package.
+
 ### NCP 2 evidence and simulation records, 19 December 2026
 
 - [The review](docs/NCP-2-EVIDENCE.md) traces eight findings to their inputs and

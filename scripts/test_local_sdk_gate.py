@@ -297,8 +297,12 @@ class GateIntegrity(unittest.TestCase):
                 path.write_bytes(original)
                 gate.reference_parity(root, revision)
 
-    def test_only_the_two_reviewed_dependency_files_can_change(self):
-        names = {"local/rust/Cargo.toml", "local/rust/Cargo.lock"}
+    def test_only_the_three_reviewed_dependency_files_can_change(self):
+        names = {
+            "local/rust/Cargo.toml",
+            "local/rust/Cargo.lock",
+            "local/python/pyproject.toml",
+        }
         self.assertEqual(set(gate.DEPENDENCY_FILES), names)
         self.assertEqual(len(set(gate.REFERENCE_FILES)), 21)
         self.assertTrue(names <= set(gate.REFERENCE_FILES))
@@ -327,8 +331,17 @@ class GateIntegrity(unittest.TestCase):
                 )
                 current = (gate.ROOT / name).read_bytes()
                 self.assertEqual(gate.updated_dependency(name, old), current)
-                self.assertEqual(old.count(b"1.0.150"), 1)
-                self.assertEqual(current.count(b"1.0.157"), 1)
+                if name == "local/python/pyproject.toml":
+                    before, after, wrong_pin = (
+                        b"setuptools==84.0.0",
+                        b"setuptools==84.1.0",
+                        b"setuptools==84.1.1",
+                    )
+                    self.assertEqual(current, old.replace(before, after))
+                else:
+                    before, after, wrong_pin = b"1.0.150", b"1.0.157", b"1.0.158"
+                self.assertEqual(old.count(before), 1)
+                self.assertEqual(current.count(after), 1)
                 with self.assertRaisesRegex(RuntimeError, "historical dependency"):
                     gate.updated_dependency(name, old + b"\n")
                 path = root / name
@@ -338,13 +351,34 @@ class GateIntegrity(unittest.TestCase):
                 for wrong in (
                     old,
                     current + b"\n",
-                    current.replace(b"1.0.157", b"1.0.158"),
+                    current.replace(after, wrong_pin),
                 ):
                     path.write_bytes(wrong)
                     with self.assertRaisesRegex(
                         RuntimeError, "historical reference changed"
                     ):
                         gate.reference_parity(root, files=(name,))
+
+    def test_build_tools_match_the_package_and_reject_drift(self):
+        tools = gate.build_tools().read_bytes()
+        pin = b"setuptools==84.1.0"
+        self.assertEqual(tools.splitlines().count(pin), 1)
+        manifest = (ROOT / "local/python/pyproject.toml").read_bytes()
+        self.assertIn(b'requires = ["' + pin + b'"]', manifest.splitlines())
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / gate.BUILD_TOOLS
+            path.parent.mkdir()
+            path.write_bytes(tools)
+            self.assertEqual(gate.build_tools(root), path)
+            for other in (
+                tools.replace(pin, b"setuptools==84.0.0"),
+                tools.replace(pin, b"setuptools>=84.1.0"),
+                tools + b"extra==1\n",
+            ):
+                path.write_bytes(other)
+                with self.assertRaisesRegex(RuntimeError, "SDK build requirements"):
+                    gate.build_tools(root)
 
     def test_root_lock_mutation_during_gate_still_rejects(self):
         root, revision = self.repository((*gate.REFERENCE_FILES, "Cargo.lock"))
