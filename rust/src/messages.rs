@@ -101,14 +101,24 @@ fn is_hex(s: &str, length: usize) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
+/// Whether a string is an identity: 64 lowercase hexadecimal characters.
+pub(crate) fn is_identity_str(s: &str) -> bool {
+    is_hex(s, 64)
+}
+
+/// Whether a string is a nonce: 32 lowercase hexadecimal characters (section 7.1).
+pub(crate) fn is_nonce_str(s: &str) -> bool {
+    is_hex(s, 32)
+}
+
 /// Whether a value is an identity: 64 lowercase hexadecimal characters.
 pub fn is_identity(value: &Value) -> bool {
-    value.as_str().is_some_and(|s| is_hex(s, 64))
+    value.as_str().is_some_and(is_identity_str)
 }
 
 /// Whether a value is a nonce: 32 lowercase hexadecimal characters (section 7.1).
 pub fn is_nonce(value: &Value) -> bool {
-    value.as_str().is_some_and(|s| is_hex(s, 32))
+    value.as_str().is_some_and(is_nonce_str)
 }
 
 /// The feature that a feature operation belongs to (section 15, rule 3): `F` for an operation

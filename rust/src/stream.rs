@@ -1,7 +1,7 @@
 //! Streams: sequenced, hash-chained messages without retries (sections 6.3 and 8).
 
 use crate::frame::{self, Array, Decoded, FrameError, Key, Verify, DEFAULT_BOUND};
-use crate::messages::{check_stream_message, is_identity, is_stream, PROTOCOL};
+use crate::messages::{check_stream_message, is_identity_str, is_stream, PROTOCOL};
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 
@@ -34,7 +34,7 @@ impl Publisher {
 
     /// A publisher whose stream identifier is exactly `identifier`.
     pub fn exact(identifier: &str, contract: &str) -> Result<Publisher, FrameError> {
-        if !is_stream(identifier) || !is_identity(&Value::from(contract)) {
+        if !is_stream(identifier) || !is_identity_str(contract) {
             return Err(FrameError("stream identifier or contract".into()));
         }
         Ok(Publisher {
@@ -213,11 +213,10 @@ impl Subscriber {
             (None, true) => Verify::Digest,
             (None, false) => Verify::Trust,
         };
-        let decoded = match frame::decode_verified(frame_bytes, self.bound, verify)
+        let Ok(decoded) = frame::decode_verified(frame_bytes, self.bound, verify)
             .and_then(|d| check_stream_message(&d.message).map(|()| d))
-        {
-            Ok(decoded) => decoded,
-            Err(_) => return (Delivery::BadFrame, None),
+        else {
+            return (Delivery::BadFrame, None);
         };
         let message = &decoded.message;
         if !self

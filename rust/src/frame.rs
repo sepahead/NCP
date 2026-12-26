@@ -4,6 +4,7 @@ use serde::de::{DeserializeSeed, Deserializer, Error as _, MapAccess, SeqAccess,
 use serde_json::{Map, Number, Value};
 use sha2::{Digest, Sha256};
 use std::fmt;
+use std::io::Write;
 use std::sync::Arc;
 
 /// The frame magic: `"NCP"` and the protocol version 2.
@@ -345,9 +346,8 @@ pub fn encode_with(
     limit: Option<usize>,
 ) -> Result<Vec<u8>, EncodeError> {
     let invalid = |reason: &str| EncodeError::Invalid(FrameError(reason.to_owned()));
-    let object = match message {
-        Value::Object(object) => object,
-        _ => return Err(invalid("message is not an object")),
+    let Value::Object(object) = message else {
+        return Err(invalid("message is not an object"));
     };
     if object.contains_key("att") {
         return Err(invalid("the encoder sets att"));
@@ -355,8 +355,7 @@ pub fn encode_with(
     if arrays.len() > MAX_ATTACHMENTS {
         return Err(invalid("too many attachments"));
     }
-    check_tree(message, 1).map_err(EncodeError::Invalid)?;
-    check_references(message, arrays).map_err(EncodeError::Invalid)?;
+    check_message_and_references(message, arrays).map_err(EncodeError::Invalid)?;
     let mut text = serde_json::to_vec(message).map_err(|e| invalid(&e.to_string()))?;
     if !arrays.is_empty() {
         text.pop(); // the closing brace of the object
@@ -368,7 +367,7 @@ pub fn encode_with(
             if index > 0 {
                 text.push(b',');
             }
-            text.extend_from_slice(array.data.len().to_string().as_bytes());
+            let _ = write!(&mut text, "{}", array.data.len());
         }
         text.extend_from_slice(b"]}");
     }
@@ -435,49 +434,16 @@ pub fn encode_with(
     Ok(frame)
 }
 
-/// The rules of section 4 that `serde_json::Value` does not guarantee: integers within
-/// 2^53 - 1 and at most MAX_DEPTH levels of nesting.
-fn check_tree(value: &Value, depth: usize) -> Result<(), FrameError> {
-    // Only objects and arrays count as levels, as in the decoder's scan.
-    let too_deep = || {
-        if depth > MAX_DEPTH {
-            bad("nesting depth")
-        } else {
-            Ok(())
-        }
-    };
-    match value {
-        Value::Number(number) => {
-            let magnitude = number
-                .as_u64()
-                .or_else(|| number.as_i64().map(i64::unsigned_abs));
-            if magnitude.is_some_and(|m| m > MAX_INTEGER) {
-                return bad("integer magnitude");
-            }
-        }
-        Value::Array(items) => {
-            too_deep()?;
-            items
-                .iter()
-                .try_for_each(|item| check_tree(item, depth + 1))?;
-        }
-        Value::Object(object) => {
-            too_deep()?;
-            object
-                .values()
-                .try_for_each(|item| check_tree(item, depth + 1))?;
-        }
-        _ => {}
-    }
-    Ok(())
-}
-
-/// Every array is referred to exactly once, with its own dtype and shape (section 5).
-fn check_references(message: &Value, arrays: &[Array]) -> Result<(), FrameError> {
-    let mut references = Vec::new();
-    collect_references(message, &mut references)?;
+/// Single-pass validation of section 4 (integers within 2^53 - 1, nesting depth <= MAX_DEPTH)
+/// and section 5 (every array referenced exactly once with matching dtype and shape).
+fn check_message_and_references(message: &Value, arrays: &[Array]) -> Result<(), FrameError> {
+    let mut references = Vec::with_capacity(arrays.len());
+    visit_encode_tree(message, 1, &mut references)?;
     if references.len() != arrays.len() {
         return bad("each array needs exactly one reference in the message");
+    }
+    if arrays.is_empty() {
+        return Ok(());
     }
     let mut used = vec![false; arrays.len()];
     for (dtype, shape, index) in references {
@@ -492,6 +458,120 @@ fn check_references(message: &Value, arrays: &[Array]) -> Result<(), FrameError>
         if dtype != array.dtype || shape != array.shape || count != Some(array.data.len() as u64) {
             return bad("array reference differs from the array");
         }
+    }
+    Ok(())
+}
+
+fn parse_array_ref(
+    object: &Map<String, Value>,
+    spec: &Value,
+) -> Result<(Dtype, Vec<u64>, usize), FrameError> {
+    if object.len() != 1 {
+        return bad("array object with other members");
+    }
+    let Value::Object(spec) = spec else {
+        return bad("array members");
+    };
+    if spec.len() != 3 {
+        return bad("array members");
+    }
+    let dtype = spec
+        .get("dtype")
+        .and_then(Value::as_str)
+        .and_then(Dtype::parse)
+        .ok_or_else(|| FrameError("array dtype".into()))?;
+    let shape = spec
+        .get("shape")
+        .and_then(Value::as_array)
+        .filter(|items| items.len() <= MAX_RANK)
+        .and_then(|items| {
+            items
+                .iter()
+                .map(|n| n.as_u64().filter(|&v| v <= MAX_INTEGER))
+                .collect::<Option<Vec<u64>>>()
+        })
+        .ok_or_else(|| FrameError("array members".into()))?;
+    let index = spec
+        .get("att")
+        .and_then(Value::as_u64)
+        .filter(|&v| v <= MAX_INTEGER)
+        .ok_or_else(|| FrameError("array members".into()))?;
+    Ok((dtype, shape, index as usize))
+}
+
+fn visit_encode_tree(
+    value: &Value,
+    depth: usize,
+    out: &mut Vec<(Dtype, Vec<u64>, usize)>,
+) -> Result<(), FrameError> {
+    match value {
+        Value::Number(number) => {
+            let magnitude = number
+                .as_u64()
+                .or_else(|| number.as_i64().map(i64::unsigned_abs));
+            if magnitude.is_some_and(|m| m > MAX_INTEGER) {
+                return bad("integer magnitude");
+            }
+        }
+        Value::Array(items) => {
+            if depth > MAX_DEPTH {
+                return bad("nesting depth");
+            }
+            for item in items {
+                visit_encode_tree(item, depth + 1, out)?;
+            }
+        }
+        Value::Object(object) => {
+            if depth > MAX_DEPTH {
+                return bad("nesting depth");
+            }
+            if let Some(spec) = object.get(ARRAY_KEY) {
+                // {"ncp.array": {"dtype": ..., "shape": [...], "att": ...}} nests two levels deeper.
+                if depth + 2 > MAX_DEPTH {
+                    return bad("nesting depth");
+                }
+                // Check raw integer bounds inside the array ref before validating its fields so
+                // an out-of-range integer reports "integer magnitude" consistently.
+                check_tree_numbers(spec, depth + 1)?;
+                out.push(parse_array_ref(object, spec)?);
+                return Ok(());
+            }
+            for child in object.values() {
+                visit_encode_tree(child, depth + 1, out)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn check_tree_numbers(value: &Value, depth: usize) -> Result<(), FrameError> {
+    match value {
+        Value::Number(number) => {
+            let magnitude = number
+                .as_u64()
+                .or_else(|| number.as_i64().map(i64::unsigned_abs));
+            if magnitude.is_some_and(|m| m > MAX_INTEGER) {
+                return bad("integer magnitude");
+            }
+        }
+        Value::Array(items) => {
+            if depth > MAX_DEPTH {
+                return bad("nesting depth");
+            }
+            for item in items {
+                check_tree_numbers(item, depth + 1)?;
+            }
+        }
+        Value::Object(object) => {
+            if depth > MAX_DEPTH {
+                return bad("nesting depth");
+            }
+            for item in object.values() {
+                check_tree_numbers(item, depth + 1)?;
+            }
+        }
+        _ => {}
     }
     Ok(())
 }
@@ -645,7 +725,6 @@ pub fn decode_verified(
     bound: usize,
     verify: Verify<'_>,
 ) -> Result<Decoded, FrameError> {
-    let frame = Arc::new(frame);
     let rest = remaining_length(&frame, bound)?;
     if frame.len() != HEADER_BYTES + rest {
         return bad("frame length");
@@ -684,11 +763,12 @@ pub fn decode_verified(
         attachment_length,
         &frame,
     )?;
+    let identity = hex(&frame[end..]);
     Ok(Decoded {
         message,
         arrays,
-        identity: hex(&frame[end..]),
-        frame,
+        identity,
+        frame: Arc::new(frame),
     })
 }
 
@@ -919,38 +999,7 @@ fn collect_references(
     match value {
         Value::Object(object) => {
             if let Some(spec) = object.get(ARRAY_KEY) {
-                if object.len() != 1 {
-                    return bad("array object with other members");
-                }
-                let spec = match spec {
-                    Value::Object(spec) if spec.len() == 3 => spec,
-                    _ => return bad("array members"),
-                };
-                let dtype = spec
-                    .get("dtype")
-                    .and_then(Value::as_str)
-                    .and_then(Dtype::parse);
-                let shape = spec
-                    .get("shape")
-                    .and_then(Value::as_array)
-                    .filter(|items| items.len() <= MAX_RANK)
-                    .and_then(|items| {
-                        items
-                            .iter()
-                            .map(|n| if n.is_u64() { n.as_u64() } else { None })
-                            .collect::<Option<Vec<u64>>>()
-                    });
-                let index = spec
-                    .get("att")
-                    .filter(|n| n.is_u64())
-                    .and_then(Value::as_u64);
-                match (dtype, shape, index) {
-                    (Some(dtype), Some(shape), Some(index)) => {
-                        out.push((dtype, shape, index as usize))
-                    }
-                    (None, _, _) => return bad("array dtype"),
-                    _ => return bad("array members"),
-                }
+                out.push(parse_array_ref(object, spec)?);
                 return Ok(());
             }
             for child in object.values() {

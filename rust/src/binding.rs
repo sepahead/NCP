@@ -275,6 +275,20 @@ fn chain<H: Handler>(owner: &Owner<H>) -> Option<(&str, &str)> {
     }
 }
 
+fn is_peer_closed(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::UnexpectedEof | io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
+    )
+}
+
+fn is_write_closed(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
+    )
+}
+
 /// Serve one session on a byte stream until it ends. Returns how it ended: "closed", "ended",
 /// "lost", "shutdown", or "bad_frame".
 pub fn serve<H: Handler, R: Read, W: Write>(
@@ -333,21 +347,17 @@ pub fn serve_with<H: Handler, R: Read, W: Write>(
                         let _ = channel.send_frame(&shutdown_response(key.as_ref(), chain(owner)));
                         return Ok("shutdown");
                     }
-                    return match error.kind() {
-                        io::ErrorKind::UnexpectedEof
-                        | io::ErrorKind::BrokenPipe
-                        | io::ErrorKind::ConnectionReset => Ok(how),
-                        _ => Err(error),
+                    return if is_peer_closed(&error) {
+                        Ok(how)
+                    } else {
+                        Err(error)
                     };
                 }
             };
             match owner.handle(frame_bytes) {
                 Ok(response) => {
                     if let Err(error) = channel.send_frame(&response) {
-                        return if matches!(
-                            error.kind(),
-                            io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
-                        ) {
+                        return if is_write_closed(&error) {
                             Ok(how)
                         } else {
                             Err(error)
@@ -568,13 +578,13 @@ pub fn tcp_channel(stream: TcpStream) -> io::Result<TcpChannel> {
     stream.set_nodelay(true)?;
     enlarge_buffers(socket2::SockRef::from(&stream));
     let writer = stream.try_clone()?;
-    let closer = stream.try_clone()?;
-    let timeouts = stream.try_clone()?;
+    let control = Arc::new(stream.try_clone()?);
+    let closer = Arc::clone(&control);
     let mut channel = StreamChannel::new(stream, writer);
     channel.closer = Some(Box::new(move || {
         let _ = closer.shutdown(Shutdown::Both);
     }));
-    channel.timeouts = Some(Box::new(move |t| timeouts.set_read_timeout(t)));
+    channel.timeouts = Some(Box::new(move |t| control.set_read_timeout(t)));
     Ok(channel)
 }
 
@@ -622,13 +632,13 @@ pub fn connect_unix(path: impl AsRef<std::path::Path>) -> io::Result<UnixChannel
 pub fn unix_channel(stream: std::os::unix::net::UnixStream) -> io::Result<UnixChannel> {
     enlarge_buffers(socket2::SockRef::from(&stream));
     let writer = stream.try_clone()?;
-    let closer = stream.try_clone()?;
-    let timeouts = stream.try_clone()?;
+    let control = Arc::new(stream.try_clone()?);
+    let closer = Arc::clone(&control);
     let mut channel = StreamChannel::new(stream, writer).local();
     channel.closer = Some(Box::new(move || {
         let _ = closer.shutdown(Shutdown::Both);
     }));
-    channel.timeouts = Some(Box::new(move |t| timeouts.set_read_timeout(t)));
+    channel.timeouts = Some(Box::new(move |t| control.set_read_timeout(t)));
     Ok(channel)
 }
 
@@ -753,9 +763,8 @@ fn session<F, H, R, W>(
 {
     let id = shared.next.fetch_add(1, Ordering::Relaxed);
     let full = {
-        let mut active = match shared.active.lock() {
-            Ok(active) => active,
-            Err(_) => return,
+        let Ok(mut active) = shared.active.lock() else {
+            return;
         };
         if active.len() >= shared.limits.max_sessions {
             true
@@ -803,7 +812,9 @@ fn session<F, H, R, W>(
     if !shared.stop.load(Ordering::Acquire) {
         let mut owner = (shared.make_owner)();
         if let Ok(mut config) = shared.config.lock() {
-            *config = Some(owner.config().clone());
+            if config.is_none() {
+                *config = Some(owner.config().clone());
+            }
         }
         let options = ServeOptions {
             frame_timeout: shared.limits.frame_timeout,
@@ -815,6 +826,112 @@ fn session<F, H, R, W>(
         }
     } else {
         channel.close_now();
+    }
+}
+
+type ShutdownFn = Box<dyn Fn() + Send>;
+type AcceptedChannel<R, W> = (StreamChannel<R, W>, ShutdownFn);
+
+trait StreamListener: Send + 'static {
+    type Stream: Send + 'static;
+    type Reader: Read + Send + 'static;
+    type Writer: Write + Send + 'static;
+
+    fn accept_stream(&self) -> io::Result<Self::Stream>;
+
+    fn wrap_stream(stream: Self::Stream)
+        -> io::Result<AcceptedChannel<Self::Reader, Self::Writer>>;
+}
+
+#[cfg(unix)]
+impl StreamListener for std::os::unix::net::UnixListener {
+    type Stream = std::os::unix::net::UnixStream;
+    type Reader = std::os::unix::net::UnixStream;
+    type Writer = std::os::unix::net::UnixStream;
+
+    fn accept_stream(&self) -> io::Result<Self::Stream> {
+        self.accept().map(|(stream, _)| stream)
+    }
+
+    fn wrap_stream(
+        stream: Self::Stream,
+    ) -> io::Result<AcceptedChannel<Self::Reader, Self::Writer>> {
+        let shutter = stream.try_clone()?;
+        let channel = unix_channel(stream)?;
+        let shut: ShutdownFn = Box::new(move || {
+            let _ = shutter.shutdown(Shutdown::Read);
+        });
+        Ok((channel, shut))
+    }
+}
+
+impl StreamListener for TcpListener {
+    type Stream = TcpStream;
+    type Reader = TcpStream;
+    type Writer = TcpStream;
+
+    fn accept_stream(&self) -> io::Result<Self::Stream> {
+        self.accept().map(|(stream, _)| stream)
+    }
+
+    fn wrap_stream(
+        stream: Self::Stream,
+    ) -> io::Result<AcceptedChannel<Self::Reader, Self::Writer>> {
+        let shutter = stream.try_clone()?;
+        let channel = tcp_channel(stream)?;
+        let shut: ShutdownFn = Box::new(move || {
+            let _ = shutter.shutdown(Shutdown::Read);
+        });
+        Ok((channel, shut))
+    }
+}
+
+fn spawn_listener_server<F, H, L>(
+    listener: L,
+    make_owner: F,
+    limits: Limits,
+    wake: Box<dyn Fn() + Send>,
+    address: String,
+    path: Option<std::path::PathBuf>,
+) -> Server
+where
+    F: Fn() -> Owner<H> + Send + Sync + 'static,
+    H: Handler + 'static,
+    L: StreamListener,
+{
+    let stop = Arc::new(AtomicBool::new(false));
+    let active: Sessions = Arc::default();
+    let shared = Arc::new(Shared {
+        make_owner,
+        limits,
+        stop: stop.clone(),
+        active: active.clone(),
+        config: Mutex::new(None),
+        observer: default_observer(),
+        next: AtomicU64::new(0),
+    });
+    let accept_stop = stop.clone();
+    let accept = std::thread::spawn(move || loop {
+        let stream = listener.accept_stream();
+        if accept_stop.load(Ordering::Acquire) {
+            return;
+        }
+        let Ok(stream) = stream else { continue };
+        let shared = shared.clone();
+        std::thread::spawn(move || {
+            let Ok((channel, shut)) = L::wrap_stream(stream) else {
+                return;
+            };
+            session(&shared, channel, shut);
+        });
+    });
+    Server {
+        stop,
+        active,
+        accept: Some(accept),
+        wake,
+        address,
+        path,
     }
 }
 
@@ -835,50 +952,18 @@ where
     let path = path.as_ref().to_path_buf();
     let listener = std::os::unix::net::UnixListener::bind(&path)?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
-    let stop = Arc::new(AtomicBool::new(false));
-    let active: Sessions = Arc::default();
-    let shared = Arc::new(Shared {
+    let wake_path = path.clone();
+    let address = path.display().to_string();
+    Ok(spawn_listener_server(
+        listener,
         make_owner,
         limits,
-        stop: stop.clone(),
-        active: active.clone(),
-        config: Mutex::new(None),
-        observer: default_observer(),
-        next: AtomicU64::new(0),
-    });
-    let accept_stop = stop.clone();
-    let accept = std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            if accept_stop.load(Ordering::Acquire) {
-                return;
-            }
-            let Ok(stream) = stream else { continue };
-            let shared = shared.clone();
-            std::thread::spawn(move || {
-                let Ok(shutter) = stream.try_clone() else {
-                    return;
-                };
-                let Ok(channel) = unix_channel(stream) else {
-                    return;
-                };
-                let shut: Box<dyn Fn() + Send> = Box::new(move || {
-                    let _ = shutter.shutdown(Shutdown::Read);
-                });
-                session(&shared, channel, shut);
-            });
-        }
-    });
-    let wake_path = path.clone();
-    Ok(Server {
-        stop,
-        active,
-        accept: Some(accept),
-        wake: Box::new(move || {
+        Box::new(move || {
             let _ = std::os::unix::net::UnixStream::connect(&wake_path);
         }),
-        address: path.display().to_string(),
-        path: Some(path),
-    })
+        address,
+        Some(path),
+    ))
 }
 
 /// Serve one owner session for each TCP connection, each in its own thread. Remote addresses
@@ -895,39 +980,6 @@ where
 {
     let listener = listen_tcp(address, allow_remote)?;
     let local = listener.local_addr()?;
-    let stop = Arc::new(AtomicBool::new(false));
-    let active: Sessions = Arc::default();
-    let shared = Arc::new(Shared {
-        make_owner,
-        limits,
-        stop: stop.clone(),
-        active: active.clone(),
-        config: Mutex::new(None),
-        observer: default_observer(),
-        next: AtomicU64::new(0),
-    });
-    let accept_stop = stop.clone();
-    let accept = std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            if accept_stop.load(Ordering::Acquire) {
-                return;
-            }
-            let Ok(stream) = stream else { continue };
-            let shared = shared.clone();
-            std::thread::spawn(move || {
-                let Ok(shutter) = stream.try_clone() else {
-                    return;
-                };
-                let Ok(channel) = tcp_channel(stream) else {
-                    return;
-                };
-                let shut: Box<dyn Fn() + Send> = Box::new(move || {
-                    let _ = shutter.shutdown(Shutdown::Read);
-                });
-                session(&shared, channel, shut);
-            });
-        }
-    });
     let wake_addr = if local.ip().is_unspecified() {
         match local {
             SocketAddr::V4(_) => SocketAddr::from(([127, 0, 0, 1], local.port())),
@@ -936,16 +988,16 @@ where
     } else {
         local
     };
-    Ok(Server {
-        stop,
-        active,
-        accept: Some(accept),
-        wake: Box::new(move || {
+    Ok(spawn_listener_server(
+        listener,
+        make_owner,
+        limits,
+        Box::new(move || {
             let _ = TcpStream::connect_timeout(&wake_addr, Duration::from_secs(1));
         }),
-        address: local.to_string(),
-        path: None,
-    })
+        local.to_string(),
+        None,
+    ))
 }
 
 /// Wrap any [`Channel`] to record every sent and received frame on a [`Tap`] (section 10.2).
@@ -1246,11 +1298,10 @@ pub fn serve_channel<H: Handler, C: Channel>(
                         let _ = channel.send(&shutdown_response(key.as_ref(), chain(owner)));
                         return Ok("shutdown");
                     }
-                    return match error.kind() {
-                        io::ErrorKind::UnexpectedEof
-                        | io::ErrorKind::BrokenPipe
-                        | io::ErrorKind::ConnectionReset => Ok(how),
-                        _ => Err(error),
+                    return if is_peer_closed(&error) {
+                        Ok(how)
+                    } else {
+                        Err(error)
                     };
                 }
             };
@@ -1264,10 +1315,7 @@ pub fn serve_channel<H: Handler, C: Channel>(
                         owner.finish(how);
                     }
                     if let Err(error) = channel.send(&response) {
-                        return if matches!(
-                            error.kind(),
-                            io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
-                        ) {
+                        return if is_write_closed(&error) {
                             Ok(how)
                         } else {
                             Err(error)

@@ -1033,7 +1033,7 @@ fn run_rounds_examples() -> usize {
     srv.join().unwrap();
 
     let r2 = Rounds::new(
-        contract.clone(),
+        contract,
         "step",
         vec!["a".into(), "b".into()],
         Duration::from_secs(1),

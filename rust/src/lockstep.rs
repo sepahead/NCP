@@ -10,7 +10,7 @@
 
 use crate::client::{Channel, Client, Error};
 use crate::frame::{Array, Decoded, MAX_INTEGER};
-use crate::messages::{is_identity, is_nonce, reason_of, Executed};
+use crate::messages::{is_identity, is_identity_str, is_nonce, is_nonce_str, reason_of, Executed};
 use crate::owner::{
     conflict, declined, AppError, Decline, DeclineCode, Handler, Invalid, OpenInfo, Refused, Reply,
     Request,
@@ -56,11 +56,12 @@ pub const MAX_TERM: u64 = MAX_INTEGER;
 /// The largest tick, for the same reason (profile, rule 5.4).
 pub const MAX_TICK: u64 = MAX_INTEGER;
 
+fn state_str_ok(s: &str) -> bool {
+    (1..=MAX_STATE).contains(&s.chars().count())
+}
+
 fn state_ok(value: &Value) -> bool {
-    value.is_null()
-        || value
-            .as_str()
-            .is_some_and(|s| (1..=MAX_STATE).contains(&s.chars().count()))
+    value.is_null() || value.as_str().is_some_and(state_str_ok)
 }
 
 fn term_of(value: &Value) -> Option<u64> {
@@ -91,7 +92,7 @@ fn refused(reason: &str, detail: String, facts: Option<Value>) -> Invalid {
 }
 
 /// The clock in a report or in the body of the `ok` response to a take, if the body carries one.
-fn clock_of(body: &Value) -> Option<Known> {
+fn clock_of_map(body: &Map<String, Value>) -> Option<Known> {
     let valid = body.get("state").is_some_and(state_ok)
         && body
             .get("request")
@@ -110,6 +111,10 @@ fn clock_of(body: &Value) -> Option<Known> {
             body["history"].as_str().unwrap_or_default().to_owned(),
         )
     })
+}
+
+fn clock_of(body: &Value) -> Option<Known> {
+    body.as_object().and_then(clock_of_map)
 }
 
 /// The owner's term that a `declined` response with `reason` names in its member
@@ -206,7 +211,7 @@ impl<S: Stepper> Lockstep<S> {
     pub fn new(stepper: S, ops: &[&str]) -> Lockstep<S> {
         let state = stepper.state();
         assert!(
-            state_ok(&state.clone().map_or(Value::Null, Value::from)),
+            state.as_deref().is_none_or(state_str_ok),
             "the application's state digest must have 1 to 128 characters"
         );
         let clock = Clock {
@@ -239,15 +244,11 @@ impl<S: Stepper> Lockstep<S> {
         term: u64,
         history: Option<String>,
     ) -> Result<Lockstep<S>, Error> {
-        if !state_ok(&state.clone().map_or(Value::Null, Value::from))
-            || request
-                .as_deref()
-                .is_some_and(|r| !is_identity(&Value::from(r)))
+        if !state.as_deref().is_none_or(state_str_ok)
+            || request.as_deref().is_some_and(|r| !is_identity_str(r))
             || tick > MAX_TICK
             || term > MAX_TERM
-            || history
-                .as_deref()
-                .is_some_and(|h| !is_nonce(&Value::from(h)))
+            || history.as_deref().is_some_and(|h| !is_nonce_str(h))
         {
             return Err(Error::Usage(
                 "a state digest has 1 to 128 characters, a request is the identity of a request, \
@@ -419,8 +420,7 @@ impl<S: Stepper> Handler for Lockstep<S> {
                 Some(json!({"next": next})),
             ));
         }
-        let expected = guard.1.state.clone().map_or(Value::Null, Value::from);
-        if member["state"] != expected {
+        if member["state"].as_str() != guard.1.state.as_deref() {
             return Err(refused(
                 OTHER_STATE,
                 "state: the step answers another state".into(),
@@ -455,7 +455,7 @@ impl<S: Stepper> Handler for Lockstep<S> {
         // 5.5): the tick advances, so that a recovery says that the step ran.
         let outcome = guard.0.execute(request);
         let state = guard.0.state();
-        let valid = state_ok(&state.clone().map_or(Value::Null, Value::from));
+        let valid = state.as_deref().is_none_or(state_str_ok);
         guard.1.tick += 1;
         guard.1.state = if valid { state.clone() } else { None };
         guard.1.request = Some(request.identity.to_owned());
@@ -534,7 +534,7 @@ pub fn report<C: Channel>(client: &Client<C>) -> Result<Map<String, Value>, Erro
         .and_then(Value::as_object)
         .filter(|g| {
             g.get("rev").and_then(Value::as_u64) == Some(REVISION)
-                && clock_of(&Value::Object((*g).clone())).is_some()
+                && clock_of_map(g).is_some()
                 && g.get("take").is_some_and(Value::is_boolean)
         })
         .cloned()
@@ -592,14 +592,16 @@ pub fn take<C: Channel>(client: &mut Client<C>, term: Option<u64>) -> Result<(Kn
                 };
                 return Ok((known, term + 1));
             }
-            Err(ref error)
-                if attempt < TAKE_ATTEMPTS
-                    && told_term(error, TERM_MOVED).is_some_and(|moved| moved != term) =>
-            {
-                term = told_term(error, TERM_MOVED).unwrap_or_default();
-                attempt += 1;
+            Err(error) => {
+                if attempt < TAKE_ATTEMPTS {
+                    if let Some(moved) = told_term(&error, TERM_MOVED).filter(|&m| m != term) {
+                        term = moved;
+                        attempt += 1;
+                        continue;
+                    }
+                }
+                return Err(error);
             }
-            Err(error) => return Err(error),
         }
     }
 }

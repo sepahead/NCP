@@ -539,19 +539,30 @@ type Replier<'r> = dyn Fn(&str, Option<&str>, Value, &[Array], Option<usize>) ->
     + 'r;
 
 /// Why NCP cannot send a decline of the application (rule 7.3.12 and section 11), or `None`.
-fn decline_fault(reason: Option<&str>, reasons: Option<&[String]>) -> Option<String> {
-    let reason = reason?;
+fn decline_fault(
+    contract: &Contract,
+    op: &str,
+    of_feature: bool,
+    decline: &Decline,
+) -> Option<String> {
+    if decline.code == DeclineCode::UnknownOp && !of_feature {
+        return Some(
+            "the application declined with unknown_op; it can give only body_invalid or conflict"
+                .into(),
+        );
+    }
+    let reason = decline.reason.as_deref()?;
     if !is_name(reason) {
         return Some(
             "the application declined with a reason that is not a name (section 7.5)".into(),
         );
     }
-    match reasons {
-        Some(listed) if !reason.starts_with(RESERVED) && !listed.iter().any(|r| r == reason) => Some(format!(
+    if !of_feature && !contract.allows_reason(op, reason) {
+        return Some(format!(
             "the application declined with the reason {reason:?}, which the operation does not list in ncp.reasons"
-        )),
-        _ => None,
+        ));
     }
+    None
 }
 
 /// Rule 12 for an operation of the application.
@@ -611,17 +622,7 @@ fn call<H: Handler + ?Sized>(
     };
     if let Some(decline) = refusal {
         let code = decline.code.as_str();
-        let reasons = if of_feature {
-            None
-        } else {
-            contract.reasons(op)
-        };
-        let fault = if decline.code == DeclineCode::UnknownOp && !of_feature {
-            Some("the application declined with unknown_op; it can give only body_invalid or conflict".into())
-        } else {
-            decline_fault(decline.reason.as_deref(), reasons.as_deref())
-        };
-        if let Some(fault) = fault {
+        if let Some(fault) = decline_fault(contract, op, of_feature, &decline) {
             // A decline that NCP cannot send is a defect of the application while it checked the
             // body (rule 12): the session ends, and the client learns nothing false.
             let response = small("ended", "owner_failure", json!({}))?;
@@ -729,9 +730,8 @@ fn open<H: Handler + ?Sized>(
         ))
     };
     let reject = |code: &'static str, text: &str| refuse(code, text, None);
-    let body = match (&request["ack"], request["body"].as_object()) {
-        (Value::Null, Some(body)) => body,
-        _ => return reject("body_invalid", "open body"),
+    let (Value::Null, Some(body)) = (&request["ack"], request["body"].as_object()) else {
+        return reject("body_invalid", "open body");
     };
     let keys_ok = ["application", "contract", "bound"]
         .iter()
@@ -777,14 +777,15 @@ fn open<H: Handler + ?Sized>(
         return reject("refused", "the owner stops");
     }
     let contract = &config.contracts[index];
-    let requested = features.as_object().cloned().unwrap_or_default();
+    let empty_features = Map::new();
+    let requested = features.as_object().unwrap_or(&empty_features);
     let run = body.get("run").and_then(Value::as_str);
     let nonce = (config.nonce)();
     let info = OpenInfo {
         session: request["session"].as_str().unwrap_or_default(),
         contract,
         run,
-        features: &requested,
+        features: requested,
         nonce: &nonce,
     };
     let granted = match handler.open(&info) {

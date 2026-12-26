@@ -49,8 +49,49 @@ fn fail<T>(text: String) -> Result<T, ContractError> {
     Err(ContractError(text))
 }
 
-fn is_number(value: &Value) -> bool {
-    value.is_number()
+fn all_distinct(names: &[&str]) -> bool {
+    names
+        .iter()
+        .enumerate()
+        .all(|(i, a)| !names[i + 1..].contains(a))
+}
+
+/// Stack-linked JSON path that allocates a formatted string only on schema mismatch.
+enum SchemaPath<'a> {
+    Root(&'a str),
+    Field(&'a SchemaPath<'a>, &'a str),
+    Index(&'a SchemaPath<'a>, usize),
+}
+
+impl fmt::Display for SchemaPath<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SchemaPath::Root(root) => f.write_str(root),
+            SchemaPath::Field(parent, name) => write!(f, "{parent}.{name}"),
+            SchemaPath::Index(parent, index) => write!(f, "{parent}[{index}]"),
+        }
+    }
+}
+
+fn type_matches(allowed: &Value, kind: &str) -> bool {
+    let matches_one = |name: &str| name == kind || (kind == "integer" && name == "number");
+    match allowed {
+        Value::String(name) => matches_one(name),
+        Value::Array(items) => items.iter().filter_map(Value::as_str).any(matches_one),
+        _ => false,
+    }
+}
+
+fn format_allowed_str_list(value: &Value) -> String {
+    match value {
+        Value::String(name) => name.clone(),
+        Value::Array(items) => items
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(" or "),
+        _ => String::new(),
+    }
 }
 
 /// Check that `schema` uses only the keywords of section 11.1 with values of their kind.
@@ -68,19 +109,18 @@ pub fn compile_schema(schema: &Value, path: &str) -> Result<(), ContractError> {
         }
     }
     if let Some(kind) = object.get("type") {
-        let kinds: Vec<&Value> = match kind {
-            Value::Array(items) => items.iter().collect(),
-            other => vec![other],
+        let valid = match kind {
+            Value::String(name) => TYPES.contains(&name.as_str()),
+            Value::Array(items) => {
+                let names: Option<Vec<&str>> = items
+                    .iter()
+                    .map(|k| k.as_str().filter(|n| TYPES.contains(n)))
+                    .collect();
+                names.is_some_and(|names| !names.is_empty() && all_distinct(&names))
+            }
+            _ => false,
         };
-        let names: Vec<&str> = kinds.iter().filter_map(|k| k.as_str()).collect();
-        let mut distinct = names.clone();
-        distinct.sort_unstable();
-        distinct.dedup();
-        if kinds.is_empty()
-            || names.len() != kinds.len()
-            || names.iter().any(|n| !TYPES.contains(n))
-            || distinct.len() != names.len()
-        {
+        if !valid {
             return fail(format!("{path}.type: one of {TYPES:?} or a list of them"));
         }
     }
@@ -88,7 +128,7 @@ pub fn compile_schema(schema: &Value, path: &str) -> Result<(), ContractError> {
         return fail(format!("{path}.enum: an array"));
     }
     for keyword in NUMBER_KEYWORDS {
-        if object.get(keyword).is_some_and(|v| !is_number(v)) {
+        if object.get(keyword).is_some_and(|v| !v.is_number()) {
             return fail(format!("{path}.{keyword}: a number"));
         }
     }
@@ -112,13 +152,7 @@ pub fn compile_schema(schema: &Value, path: &str) -> Result<(), ContractError> {
         let names: Option<Vec<&str>> = required
             .as_array()
             .and_then(|items| items.iter().map(Value::as_str).collect());
-        let distinct = names.as_ref().is_some_and(|names| {
-            let mut sorted = names.clone();
-            sorted.sort_unstable();
-            sorted.dedup();
-            sorted.len() == names.len()
-        });
-        if !distinct {
+        if !names.as_deref().is_some_and(all_distinct) {
             return fail(format!(
                 "{path}.required: an array of distinct member names"
             ));
@@ -215,18 +249,16 @@ fn number(value: &Value) -> f64 {
 
 /// None if `value` matches `schema` (section 11.1), otherwise the first mismatch.
 pub fn check(schema: &Value, value: &Value, path: &str) -> Option<String> {
+    check_at(schema, value, &SchemaPath::Root(path))
+}
+
+fn check_at(schema: &Value, value: &Value, path: &SchemaPath<'_>) -> Option<String> {
     let kind = json_type(value);
     if let Some(allowed) = schema.get("type") {
-        let allowed: Vec<&str> = match allowed {
-            Value::Array(items) => items.iter().filter_map(Value::as_str).collect(),
-            other => other.as_str().into_iter().collect(),
-        };
-        // An integer is also a number (section 11.1).
-        let integer_as_number = kind == "integer" && allowed.contains(&"number");
-        if !(allowed.contains(&kind) || integer_as_number) {
+        if !type_matches(allowed, kind) {
             return Some(format!(
                 "{path}: expected {}, found {kind}",
-                allowed.join(" or ")
+                format_allowed_str_list(allowed)
             ));
         }
     }
@@ -287,7 +319,8 @@ pub fn check(schema: &Value, value: &Value, path: &str) -> Option<String> {
             }
             if let Some(item_schema) = schema.get("items") {
                 for (index, item) in items.iter().enumerate() {
-                    if let Some(error) = check(item_schema, item, &format!("{path}[{index}]")) {
+                    let child = SchemaPath::Index(path, index);
+                    if let Some(error) = check_at(item_schema, item, &child) {
                         return Some(error);
                     }
                 }
@@ -309,14 +342,14 @@ pub fn check(schema: &Value, value: &Value, path: &str) -> Option<String> {
             let extra = schema.get("additionalProperties");
             for (name, member) in object {
                 let error = if let Some(member_schema) = properties.and_then(|p| p.get(name)) {
-                    check(member_schema, member, &format!("{path}.{name}"))
+                    check_at(member_schema, member, &SchemaPath::Field(path, name))
                 } else if name.starts_with(RESERVED) {
                     // A reserved member belongs to NCP or a profile (section 11.1).
                     None
                 } else if extra == Some(&Value::Bool(false)) {
                     return Some(format!("{path}: the member {name:?} is not allowed"));
                 } else if let Some(extra_schema) = extra {
-                    check(extra_schema, member, &format!("{path}.{name}"))
+                    check_at(extra_schema, member, &SchemaPath::Field(path, name))
                 } else {
                     None
                 };
@@ -334,35 +367,36 @@ pub fn check(schema: &Value, value: &Value, path: &str) -> Option<String> {
 fn check_array(
     schema: &Value,
     spec: &serde_json::Map<String, Value>,
-    path: &str,
+    path: &SchemaPath<'_>,
 ) -> Option<String> {
     let wanted = schema.get("ncp.array")?;
     let dtype = spec
         .get("dtype")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let dtypes: Vec<&str> = match &wanted["dtype"] {
-        Value::Array(items) => items.iter().filter_map(Value::as_str).collect(),
-        other => other.as_str().into_iter().collect(),
+    let dtype_ok = match &wanted["dtype"] {
+        Value::String(name) => name == dtype,
+        Value::Array(items) => items.iter().any(|item| item.as_str() == Some(dtype)),
+        _ => false,
     };
-    if !dtypes.contains(&dtype) {
+    if !dtype_ok {
         return Some(format!(
             "{path}: dtype {dtype} is not {}",
-            dtypes.join(" or ")
+            format_allowed_str_list(&wanted["dtype"])
         ));
     }
-    let shape: Vec<u64> = spec
+    let shape_items = spec
         .get("shape")
         .and_then(Value::as_array)
-        .map(|items| items.iter().filter_map(Value::as_u64).collect())
-        .unwrap_or_default();
+        .map_or(&[][..], Vec::as_slice);
     let pattern = wanted["shape"].as_array().map_or(&[][..], Vec::as_slice);
-    let matches = pattern.len() == shape.len()
-        && pattern
-            .iter()
-            .zip(&shape)
-            .all(|(p, n)| p.is_null() || p.as_u64() == Some(*n));
+    let matches = pattern.len() == shape_items.len()
+        && pattern.iter().zip(shape_items).all(|(p, n)| {
+            n.as_u64()
+                .is_some_and(|dim| p.is_null() || p.as_u64() == Some(dim))
+        });
     if !matches {
+        let shape: Vec<u64> = shape_items.iter().filter_map(Value::as_u64).collect();
         return Some(format!(
             "{path}: shape {shape:?} does not match {}",
             wanted["shape"]
@@ -534,7 +568,22 @@ impl Contract {
 
     /// Whether the contract has the operation `op`.
     pub fn has_operation(&self, op: &str) -> bool {
-        self.operations.iter().any(|name| name == op)
+        self.document["operations"].get(op).is_some()
+    }
+
+    /// Whether `reason` is permitted for `op` without allocating a reason list.
+    pub(crate) fn allows_reason(&self, op: &str, reason: &str) -> bool {
+        if reason.starts_with(RESERVED) {
+            return true;
+        }
+        let Some(listed) = self.document["operations"]
+            .get(op)
+            .and_then(|entry| entry.get(REASONS))
+            .and_then(Value::as_array)
+        else {
+            return true;
+        };
+        listed.iter().any(|r| r.as_str() == Some(reason))
     }
 
     /// The schema of an operation's `request` or `result`, if any.

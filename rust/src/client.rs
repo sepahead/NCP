@@ -9,7 +9,8 @@
 use crate::contract::Contract;
 use crate::events::{default_observer, Event, Observer};
 use crate::frame::{
-    self, Array, Decoded, FrameError, Key, Verify, DEFAULT_BOUND, HANDSHAKE_BOUND, MAX_BOUND,
+    self, Array, Decoded, EncodeError, FrameError, Key, Verify, DEFAULT_BOUND, HANDSHAKE_BOUND,
+    MAX_BOUND,
 };
 use crate::messages::{
     check_response, executed, is_name, is_nonce, is_session, reason_of, Executed, PROTOCOL,
@@ -317,15 +318,18 @@ pub fn request(
     };
     let message = json!({"ncp": PROTOCOL, "session": state.session, "seq": seq, "op": op,
                          "ack": ack, "body": body});
-    let frame = frame::encode_with(&message, arrays, options.key, None)
-        .map_err(|e| Error::Usage(format!("the request cannot be sent: {e}")))?;
-    if frame.len() > state.bound {
-        return Err(Error::Usage(format!(
-            "a request of {} bytes exceeds the session bound {}",
-            frame.len(),
-            state.bound
-        )));
-    }
+    let frame =
+        frame::encode_with(&message, arrays, options.key, Some(state.bound)).map_err(|error| {
+            match error {
+                EncodeError::TooLarge(t) if !t.json && t.limit == state.bound => {
+                    Error::Usage(format!(
+                        "a request of {} bytes exceeds the session bound {}",
+                        t.size, state.bound
+                    ))
+                }
+                other => Error::Usage(format!("the request cannot be sent: {other}")),
+            }
+        })?;
     let frame = Arc::new(frame);
     let mut next = state.clone();
     next.pending = Some(Pending {
@@ -791,8 +795,8 @@ impl<C: Channel> Client<C> {
     /// Open the session and return the owner's `open` body.
     pub fn open(&mut self) -> Result<Value, Error> {
         let pending = self.start_any("open", json!({}), &[])?;
-        let result = self.finish(pending)?;
-        let body = result.message["body"].clone();
+        let mut result = self.finish(pending)?;
+        let body = result.message["body"].take();
         self.owner = Some(body.clone());
         Ok(body)
     }
@@ -872,7 +876,14 @@ impl<C: Channel> Client<C> {
 
     /// Wait for the response to the request that `start` sent: the second half of `call`.
     pub fn finish(&mut self, pending: Pending) -> Result<Decoded, Error> {
-        if self.state.pending.as_ref() != Some(&pending) {
+        let same_pending = self.state.pending.as_ref().is_some_and(|active| {
+            active.seq == pending.seq
+                && active.op == pending.op
+                && active.identity == pending.identity
+                && active.sends == pending.sends
+                && (Arc::ptr_eq(&active.frame, &pending.frame) || active.frame == pending.frame)
+        });
+        if !same_pending {
             return Err(Error::Usage(
                 "finish() takes the request that start() returned, once".into(),
             ));
@@ -923,7 +934,7 @@ impl<C: Channel> Client<C> {
             role: "client",
             session: Some(self.state.session.clone()),
             seq: Some(pending.seq),
-            op: Some(pending.op.clone()),
+            op: Some(pending.op),
             outcome: Some(match &verdict {
                 Ok(_) => "ok",
                 Err(Error::Declined { .. }) => "declined",

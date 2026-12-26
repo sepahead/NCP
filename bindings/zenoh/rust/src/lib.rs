@@ -324,15 +324,13 @@ impl<H: Handler + Send + 'static> Shared<H> {
             .as_str()
             .unwrap_or_default()
             .to_owned();
-        let (op, seq) = (
-            decoded.message["op"].clone(),
-            decoded.message["seq"].clone(),
-        );
+        let is_open = decoded.message["op"].as_str() == Some("open");
+        let seq = decoded.message["seq"].as_u64();
         let small = size <= HANDSHAKE_BOUND;
         let mut table = lock(&self.table);
         if !table.workers.contains_key(&session)
-            && op == "open"
-            && seq == 0
+            && is_open
+            && seq == Some(0)
             && !other
             && small
             && !table.stopping
@@ -383,11 +381,11 @@ impl<H: Handler + Send + 'static> Shared<H> {
         drop(table);
         let response = if !small {
             None // above the handshake bound of a session that the server does not hold
-        } else if other || seq.as_u64().is_some_and(|seq| seq > 0) {
+        } else if other || seq.is_some_and(|seq| seq > 0) {
             // seq > 0: a session that this server does not hold: it forgot it, it restarted, or
             // it never served it. An earlier copy of the request may have executed (rule 9.2.7).
             self.answer(&decoded, "ended", "session_expired")
-        } else if op != "open" {
+        } else if !is_open {
             self.answer(&decoded, "rejected", "not_open")
         } else if stopping || full {
             self.answer(&decoded, "rejected", "refused")

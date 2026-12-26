@@ -192,11 +192,10 @@ fn rust_rounds_exclusion_session_rebind_and_failure_finality() {
     });
     let mut cla = Client::new(ca, &world_contract()).with_features(rounds_features());
     cla.open().expect("open a");
-    let clk_bump = now_ms.clone();
     let r_poll = rounds.clone();
     let kicker = std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(25));
-        clk_bump.store(150, Ordering::SeqCst);
+        now_ms.store(150, Ordering::SeqCst);
         r_poll.poll_deadline();
     });
     let d1 = cla

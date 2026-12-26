@@ -657,13 +657,9 @@ fn transcripts_detect_tampering() {
     let tap = Arc::new(ncp::Tap::create(&path).expect("tap"));
     {
         let mut client = memory(Echo::default(), false, 0);
-        // Record by hand around the memory channel.
-        let state_tap = tap.clone();
         client.open().expect("open");
         let reply = client.call("echo", json!({"n": 1}), &[]).expect("call");
-        state_tap
-            .record(transcript::SENT, &reply.frame)
-            .expect("record");
+        tap.record(transcript::SENT, &reply.frame).expect("record");
     }
     tap.close().expect("close");
     let mut data = std::fs::read(&path).expect("read");
@@ -716,7 +712,7 @@ fn a_keyed_transcript_and_an_authenticated_session() {
         ncp::connect_tcp(server.address(), false).expect("connect"),
         &contract(),
     )
-    .with_key(key.clone());
+    .with_key(key);
     client.open().expect("open");
     client.call("echo", json!({"a": 1}), &[]).expect("call");
     client.close().expect("close");
@@ -1004,7 +1000,7 @@ fn streams_detect_loss_repeats_conflicts_and_forgery() {
     assert_eq!(receive(&damaged), Delivery::BadFrame);
     let end = publisher.end(json!({"why": "done"})).expect("end");
     assert!(publisher.publish(json!({}), &[]).is_err());
-    let mut late = Subscriber::new([identity.clone()]);
+    let mut late = Subscriber::new([identity]);
     assert_eq!(late.receive(end).0, Delivery::Joined { end: true });
     let mut stranger = Publisher::new("other", &"0".repeat(64)).expect("publisher");
     assert_eq!(
@@ -1215,7 +1211,7 @@ fn encoders_refuse_frames_that_receivers_must_reject() {
     for _ in 0..63 {
         deep = json!([deep]);
     }
-    assert!(frame::encode(&json!({"d": deep.clone()}), &[]).is_ok());
+    assert!(frame::encode(&json!({"d": deep}), &[]).is_ok());
     assert!(frame::encode(&json!({"d": [deep]}), &[]).is_err());
     let big = json!({"a": "x".repeat(frame::MAX_JSON)});
     assert!(matches!(

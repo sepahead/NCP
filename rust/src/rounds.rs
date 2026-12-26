@@ -12,8 +12,22 @@ use crate::owner::{
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn parse_round_member(body: &Value) -> Option<(&str, u64)> {
+    let member = body.as_object()?.get(ROUND)?.as_object()?;
+    if member.len() != 2 {
+        return None;
+    }
+    let agent = member.get("agent")?.as_str()?;
+    let number = member.get("round")?.as_u64().filter(|&n| n >= 1)?;
+    Some((agent, number))
+}
 
 /// The feature name.
 pub const FEATURE: &str = "ncp.rounds";
@@ -244,8 +258,11 @@ impl RoundRecord {
         if bytes.len() != agents.len() * 32 {
             return Err(bad("bad round record"));
         }
-        let requests: Vec<String> = (0..agents.len())
-            .map(|i| frame::hex(&bytes[i * 32..(i + 1) * 32]))
+        let requests: Vec<String> = bytes
+            .as_chunks::<32>()
+            .0
+            .iter()
+            .map(|chunk| frame::hex(chunk))
             .collect();
         let req_id = decoded
             .message
@@ -321,14 +338,14 @@ impl Slot {
     }
 
     fn finish_ok(&self, reply: Reply) {
-        let mut guard = self.outcome.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut guard = lock(&self.outcome);
         guard.done = true;
         guard.result = Some(reply);
         self.cond.notify_all();
     }
 
     fn finish_err(&self, err: String) {
-        let mut guard = self.outcome.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut guard = lock(&self.outcome);
         guard.done = true;
         guard.error = Some(err);
         self.cond.notify_all();
@@ -379,11 +396,7 @@ impl<S> Clone for Rounds<S> {
 
 impl<S> std::fmt::Debug for Rounds<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let guard = self
-            .inner
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let guard = lock(&self.inner.state);
         f.debug_struct("Rounds")
             .field("op", &self.inner.op)
             .field("members", &self.inner.members)
@@ -507,11 +520,7 @@ impl<S: RoundStep> Rounds<S> {
 
     /// The last round number that closed (`0` before round 1 closes).
     pub fn closed(&self) -> u64 {
-        self.inner
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .closed
+        lock(&self.inner.state).closed
     }
 
     /// The history identity of this coordinator instance.
@@ -526,34 +535,19 @@ impl<S: RoundStep> Rounds<S> {
 
     /// Map of excluded member names to the round number each missed.
     pub fn excluded(&self) -> HashMap<String, u64> {
-        self.inner
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .excluded
-            .clone()
+        lock(&self.inner.state).excluded.clone()
     }
 
     /// Whether a round step has failed (stopping all later rounds).
     pub fn failed(&self) -> bool {
-        self.inner
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .error
-            .is_some()
+        lock(&self.inner.state).error.is_some()
     }
 
     fn report_open(&self, info: &OpenInfo<'_>) -> Option<Value> {
         if !speaks(info.features.get(FEATURE)) {
             return None;
         }
-        let closed = self
-            .inner
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .closed;
+        let closed = lock(&self.inner.state).closed;
         Some(json!({
             "rev": REVISION,
             "closed": closed,
@@ -577,12 +571,7 @@ impl<S: RoundStep> Rounds<S> {
         let inputs: Vec<(String, Value)> = applied
             .iter()
             .map(|(agent, slot)| {
-                let body = slot
-                    .body
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clone()
-                    .unwrap_or(Value::Null);
+                let body = lock(&slot.body).take().unwrap_or(Value::Null);
                 (agent.clone(), body)
             })
             .collect();
@@ -603,8 +592,13 @@ impl<S: RoundStep> Rounds<S> {
                     .ok_or_else(|| "invalid request identity".to_owned())?;
                 req_bytes.extend_from_slice(&digest);
             }
-            let agents_json: Vec<Value> = applied.iter().map(|(a, _)| json!(a)).collect();
-            let missing_json: Vec<Value> = missing.iter().map(|m| json!(m)).collect();
+            let agents_val = Value::Array(
+                applied
+                    .iter()
+                    .map(|(a, _)| Value::String(a.clone()))
+                    .collect(),
+            );
+            let missing_val = Value::Array(missing.into_iter().map(Value::String).collect());
             let req_array = Array::new(Dtype::U8, vec![applied.len() as u64, 32], req_bytes)
                 .map_err(|e| e.to_string())?;
             let mut out = Vec::with_capacity(applied.len());
@@ -617,13 +611,12 @@ impl<S: RoundStep> Rounds<S> {
                     return Err(format!("the result for {agent} must not contain {RECORD}"));
                 }
                 let att_idx = reply.arrays.len();
-                let record = json!({
-                    "round": number,
-                    "agents": agents_json,
-                    "requests": req_array.reference(att_idx),
-                    "missing": missing_json,
-                });
-                obj.insert(RECORD.to_owned(), record);
+                let mut record = Map::with_capacity(4);
+                record.insert("round".into(), Value::from(number));
+                record.insert("agents".into(), agents_val.clone());
+                record.insert("requests".into(), req_array.reference(att_idx));
+                record.insert("missing".into(), missing_val.clone());
+                obj.insert(RECORD.to_owned(), Value::Object(record));
                 reply.arrays.push(req_array.clone());
                 out.push((slot.clone(), reply));
             }
@@ -668,7 +661,11 @@ impl<S: RoundStep> Rounds<S> {
         request: &Request<'_>,
     ) -> Result<(), Invalid> {
         if request.op != self.inner.op {
-            if request.op.starts_with(&format!("{FEATURE}.")) {
+            if request
+                .op
+                .strip_prefix(FEATURE)
+                .is_some_and(|rest| rest.starts_with('.'))
+            {
                 return Err(Invalid::Declined(Decline {
                     code: DeclineCode::UnknownOp,
                     reason: None,
@@ -690,27 +687,7 @@ impl<S: RoundStep> Rounds<S> {
                 &format!("feature: the session did not enable {FEATURE}"),
             ));
         }
-        let round_obj = request
-            .body
-            .as_object()
-            .and_then(|b| b.get(ROUND))
-            .and_then(Value::as_object);
-        let Some(member) = round_obj else {
-            return Err(declined(
-                "member: the body needs \"ncp.round\": {\"agent\": NAME, \"round\": K}, K an integer from 1",
-            ));
-        };
-        if member.len() != 2 || !member.contains_key("agent") || !member.contains_key("round") {
-            return Err(declined(
-                "member: the body needs \"ncp.round\": {\"agent\": NAME, \"round\": K}, K an integer from 1",
-            ));
-        }
-        let Some(agent) = member["agent"].as_str() else {
-            return Err(declined(
-                "member: the body needs \"ncp.round\": {\"agent\": NAME, \"round\": K}, K an integer from 1",
-            ));
-        };
-        let Some(number) = member["round"].as_u64().filter(|&n| n >= 1) else {
+        let Some((agent, number)) = parse_round_member(request.body) else {
             return Err(declined(
                 "member: the body needs \"ncp.round\": {\"agent\": NAME, \"round\": K}, K an integer from 1",
             ));
@@ -718,11 +695,7 @@ impl<S: RoundStep> Rounds<S> {
         if !self.inner.member_set.contains(agent) {
             return Err(body_invalid_reason(UNKNOWN_MEMBER, "member: unknown agent"));
         }
-        let mut guard = self
-            .inner
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut guard = lock(&self.inner.state);
         while !guard.slots.is_empty()
             && guard
                 .opened
@@ -803,18 +776,14 @@ impl<S: RoundStep> Rounds<S> {
 
     fn wait(&self, agent: &str, body: Value) -> Result<Reply, AppError> {
         let (number, slot, deadline) = {
-            let mut guard = self
-                .inner
-                .state
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+            let mut guard = lock(&self.inner.state);
             let number = guard.closed + 1;
             let slot = guard
                 .slots
                 .get(agent)
                 .expect("validated request has reserved slot")
                 .clone();
-            *slot.body.lock().unwrap_or_else(PoisonError::into_inner) = Some(body);
+            *lock(&slot.body) = Some(body);
             guard.pending -= 1;
             self.close_if_ready_locked(&mut guard, number);
             if guard.pending == 0 {
@@ -826,7 +795,7 @@ impl<S: RoundStep> Rounds<S> {
                 .unwrap_or_else(|| (self.inner.clock)());
             (number, slot, deadline)
         };
-        let mut outcome = slot.outcome.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut outcome = lock(&slot.outcome);
         while !outcome.done {
             let now = (self.inner.clock)();
             if let Some(remaining) = deadline.checked_sub(now) {
@@ -841,14 +810,10 @@ impl<S: RoundStep> Rounds<S> {
             }
             drop(outcome);
             {
-                let mut guard = self
-                    .inner
-                    .state
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner);
+                let mut guard = lock(&self.inner.state);
                 self.close_if_ready_locked(&mut guard, number);
             }
-            outcome = slot.outcome.lock().unwrap_or_else(PoisonError::into_inner);
+            outcome = lock(&slot.outcome);
             if !outcome.done {
                 outcome = slot
                     .cond
@@ -864,11 +829,7 @@ impl<S: RoundStep> Rounds<S> {
 
     fn release(&self, handler_id: u64, agent: Option<&str>) {
         if let Some(agent) = agent {
-            let mut guard = self
-                .inner
-                .state
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+            let mut guard = lock(&self.inner.state);
             if guard.sessions.get(agent) == Some(&handler_id) {
                 guard.sessions.remove(agent);
             }
@@ -878,11 +839,7 @@ impl<S: RoundStep> Rounds<S> {
     /// Force-evaluate deadline closure when using a manual clock in tests/model checking.
     #[doc(hidden)]
     pub fn poll_deadline(&self) {
-        let mut guard = self
-            .inner
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut guard = lock(&self.inner.state);
         let number = guard.closed + 1;
         self.close_if_ready_locked(&mut guard, number);
     }
