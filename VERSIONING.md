@@ -4,16 +4,16 @@ NCP 2 has one version for the protocol and its packages: `2.0.0`. The magic of e
 frame (`NCP\x02`) and the member `ncp` of every message carry protocol version `2`.
 
 - **Specification revisions.** Before the `v2.0.0` tag, the specification has
-  revisions. Revision 7 is current ([`spec/NCP-2.md`](spec/NCP-2.md)). The
+  revisions. Revision 8 is current ([`spec/NCP-2.md`](spec/NCP-2.md)). The
   [design record](docs/design/NCP-2-DESIGN.md) records what each revision changed.
   The `v2.0.0` tag freezes the selected text; afterwards, section 19 lists errata
   that change no behavior.
 - **Release-candidate packages.** Before the tag, all four packages carry the
-  release candidate of the current revision: `2.0.0rc7` in Python (`sepahead-ncp`,
-  `sepahead-ncp-zenoh`) and `2.0.0-rc.7` in Rust (`sepahead-ncp-core`,
+  release candidate of the current revision: `2.0.0rc8` in Python (`sepahead-ncp`,
+  `sepahead-ncp-zenoh`) and `2.0.0-rc.8` in Rust (`sepahead-ncp-core`,
   `sepahead-ncp-zenoh`). Implementation strings in `open` responses and transcript
-  headers carry the exact candidate version (`ncp-python/2.0.0rc7`,
-  `ncp-rust/2.0.0-rc.7`). The tagged commit changes them to `2.0.0`.
+  headers carry the exact candidate version (`ncp-python/2.0.0rc8`,
+  `ncp-rust/2.0.0-rc.8`). The tagged commit changes them to `2.0.0`.
 - **Profile revisions.** Each opt-in profile carries its own revision inside feature
   parameters (specification section 17, rule 1): lockstep revision 5
   ([`spec/NCP-2-LOCKSTEP.md`](spec/NCP-2-LOCKSTEP.md)) and rounds revision 3

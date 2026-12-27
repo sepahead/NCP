@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="1423" viewBox="0 0 1600 1423" role="img" aria-labelledby="ncp2-call-title ncp2-call-desc">
 <title id="ncp2-call-title">An NCP 2 session: one round trip for each step</title>
-<desc id="ncp2-call-desc">A client opens a session, sends two steps and a close, and gets one response for each. Each request carries the identity of the last response as its receipt, so the session forms one hash chain. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
+<desc id="ncp2-call-desc">A client opens a session, sends two steps and a close, and gets one response for each. Each request after open acknowledges the last response, so the session forms one hash chain. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
 <marker id="ncp2-call-arrow-lapis" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#5DA3FF"/></marker>
@@ -79,5 +79,5 @@
 <text x="456" y="1134" class="s" font-size="25" fill="#F2F1ED" font-weight="600" text-anchor="middle">ok, session closed</text>
 <text x="84" y="1291" class="s" font-size="24" fill="#ABA9A0" font-weight="600">AFTER A FAILURE</text>
 <text x="84" y="1329" class="r" font-size="25" fill="#F2F1ED">After owner_failure or a broken connection without a reply, the last step is possibly executed. End the session. A new request in</text>
-<text x="84" y="1362" class="r" font-size="25" fill="#F2F1ED">another opening can repeat the effect. Check the state first.</text>
+<text x="84" y="1362" class="r" font-size="25" fill="#F2F1ED">another opening can repeat the effect. Check the application record first. A start alone does not prove completion.</text>
 </svg>

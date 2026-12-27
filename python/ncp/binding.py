@@ -374,7 +374,6 @@ def serve(
     is set, or no request arrives for `idle_timeout` seconds, the owner sends the shutdown
     response and closes (rule 9.1.9). It answers every request that it read first.
     """
-    key = owner.config.key
     how = "lost"
     try:
         if not owner.check_digests and not channel.local:
@@ -382,39 +381,57 @@ def serve(
         while True:
             if stop is not None and stop.is_set():
                 how = "shutdown"
-                _try_send(channel, shutdown_response(key=key, **_chain(owner)))
+                _finish_nameless(owner, channel, how)
                 return how
             try:
                 frame = channel.receive(owner.bound, None, frame_timeout, idle_timeout)
             except IdleTimeout:
                 how = "shutdown"
-                _try_send(channel, shutdown_response(key=key, **_chain(owner)))
+                _finish_nameless(owner, channel, how)
                 return how
             except (FrameError, TimeoutError):
                 how = "bad_frame"
-                _try_send(channel, bad_frame_response(key=key, **_chain(owner)))
+                _finish_nameless(owner, channel, how)
                 return how
             except (ChannelClosed, OSError):
                 if stop is not None and stop.is_set():
                     how = "shutdown"
-                    _try_send(channel, shutdown_response(key=key, **_chain(owner)))
+                    _finish_nameless(owner, channel, how)
                 return how
             try:
                 response = owner.handle(frame)
             except FrameError:
                 how = "bad_frame"
-                _try_send(channel, bad_frame_response(key=key, **_chain(owner)))
+                _finish_nameless(owner, channel, how)
                 return how
+            how = _finish_terminal(owner, how)
             channel.send(response)
-            if owner.closed:
-                how = "closed"
-            elif owner.ended:
-                how = "ended"
     except (ChannelClosed, BrokenPipeError, ConnectionResetError):
         return how
     finally:
-        channel.close()
-        owner.finish(how)
+        try:
+            owner.finish(how)
+        finally:
+            channel.close()
+
+
+def _finish_terminal(owner: Owner, how: str) -> str:
+    # Release live resources before the peer can see the reply. Keep serving the retained
+    # response, including on a retry after the peer lost the first copy.
+    if owner.closed or owner.ended:
+        how = "closed" if owner.closed else "ended"
+    elif owner.state.stopping:
+        how = "shutdown"  # a named shutdown is not admitted or kept
+    else:
+        return how
+    owner.finish(how)
+    return how
+
+
+def _finish_nameless(owner: Owner, channel: Any, how: str) -> None:
+    owner.finish(how)
+    response = shutdown_response if how == "shutdown" else bad_frame_response
+    _try_send(channel, response(key=owner.config.key, **_chain(owner)))
 
 
 def _try_send(channel: StreamChannel, frame: bytes) -> None:
@@ -736,7 +753,7 @@ class TappedChannel:
         self.inner.send(frame)
 
     def receive(self, bound: int, timeout: float | None = None) -> bytes:
-        frame = self.inner.receive(bound, timeout)
+        frame: bytes = self.inner.receive(bound, timeout)
         _tap_record(self.tap, RECEIVED, frame)
         return frame
 
@@ -847,7 +864,6 @@ def serve_channel(
     """
     lossy = bool(getattr(channel, "lossy", False))
     local = bool(getattr(channel, "local", False))
-    key = owner.config.key
     how = "lost"
     try:
         if not owner.check_digests and not local:
@@ -859,7 +875,7 @@ def serve_channel(
                     how = "shutdown"
                 else:
                     how = "shutdown"
-                    _try_send(channel, shutdown_response(key=key, **_chain(owner)))
+                    _finish_nameless(owner, channel, how)
                     return how
             try:
                 frame = channel.receive(owner.bound, poll_timeout)
@@ -869,19 +885,19 @@ def serve_channel(
                         owner.stop()
                     else:
                         how = "shutdown"
-                        _try_send(channel, shutdown_response(key=key, **_chain(owner)))
+                        _finish_nameless(owner, channel, how)
                         return how
                 continue
             except FrameError:
                 if lossy:
                     continue
                 how = "bad_frame"
-                _try_send(channel, bad_frame_response(key=key, **_chain(owner)))
+                _finish_nameless(owner, channel, how)
                 return how
             except (ChannelClosed, EOFError, OSError):
                 if stop is not None and stop.is_set() and not lossy:
                     how = "shutdown"
-                    _try_send(channel, shutdown_response(key=key, **_chain(owner)))
+                    _finish_nameless(owner, channel, how)
                 return how
             try:
                 response = owner.handle(frame)
@@ -889,18 +905,15 @@ def serve_channel(
                 if lossy:
                     continue
                 how = "bad_frame"
-                _try_send(channel, bad_frame_response(key=key, **_chain(owner)))
+                _finish_nameless(owner, channel, how)
                 return how
-            if owner.closed:
-                how = "closed"
-                owner.finish(how)
-            elif owner.ended:
-                how = "ended"
-                owner.finish(how)
+            how = _finish_terminal(owner, how)
             channel.send(response)
     except (ChannelClosed, EOFError, BrokenPipeError, ConnectionResetError, OSError):
         return how
     finally:
-        if hasattr(channel, "close"):
-            channel.close()
-        owner.finish(how)
+        try:
+            owner.finish(how)
+        finally:
+            if hasattr(channel, "close"):
+                channel.close()

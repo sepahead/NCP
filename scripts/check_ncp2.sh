@@ -55,6 +55,22 @@ echo "== Reproduce the retained MUSIC discrepancy, including every channel"
 "$python" -I -S -B benchmarks/nest-campaign/music-threads/trains.py
 "$python" -O -I -S -B benchmarks/nest-campaign/music-threads/trains.py
 
+echo "== Paired Rust and Python NEST owners, MUSIC routes and candidate controls"
+for check in benchmarks/nest-campaign/rust-owner/retained.py benchmarks/nest-campaign/rust-owner/activity.py \
+             benchmarks/matched/test_matched.py; do
+    "$python" -IBS "$check"
+    "$python" -OIBS "$check"
+done
+
+# The scientific schedule reader uses NumPy. The CI numeric job requires it;
+# standard-library-only jobs explicitly report this separate check as not run.
+if "$python" -IB -c 'import importlib.util, sys; sys.exit(int(importlib.util.find_spec("numpy") is None))'; then
+    "$python" -IB benchmarks/qualification/test_routes.py
+    "$python" -OIB benchmarks/qualification/test_routes.py
+else
+    echo "NEST schedule controls NOT RUN: install NumPy for the scientific gate."
+fi
+
 echo "== Rust core"
 (
     cd rust
@@ -67,17 +83,17 @@ examples=$(cd rust && cargo metadata --format-version 1 --locked --no-deps | \
     "$python" -I -c 'import json, sys; print(json.load(sys.stdin)["target_directory"] + "/release/examples")')
 export NCP_RUST_EXAMPLES="$examples"
 echo "== Python SDK, Python $("$python" -c 'import sys; print(sys.version.split()[0])')"
-"$python" -I python/tests/test_ncp.py
-"$python" -I python/tests/test_rounds.py
-"$python" -I python/tests/test_topologies.py
-"$python" -I python/tests/test_conformance.py
-"$python" -O -I python/tests/test_conformance.py
+for suite in test_ncp test_rounds test_topologies test_topology test_conformance test_profile_safety test_round_receipts test_calls; do
+    "$python" -IB scripts/check_ncp2_python.py "$suite"
+    "$python" -OIB scripts/check_ncp2_python.py "$suite"
+done
 echo "== Require complete searches, positive case counts and valid comparison inputs"
 "$python" -I -S -B model/test_checks.py
 "$python" -O -I -S -B model/test_checks.py
 
 echo "== Modular composition: 40 closed-loop runs with optional modules and faults"
-"$python" -I python/tests/test_composition.py
+"$python" -IB scripts/check_ncp2_python.py test_composition
+"$python" -OIB scripts/check_ncp2_python.py test_composition
 
 echo "== The vectors against the Rust decoder and owner programs (python -m ncp conformance)"
 status=0
@@ -136,7 +152,7 @@ echo "== The Python and Rust owners against the verified Lean model, $traces tra
 echo "== The traces detect each known defect of an owner"
 "$python" -I model/conformance.py --traces "$traces" --self-test --oracle "$oracle"
 echo "== Lean client and transcript oracle against both Python and Rust SDKs"
-(cd formal && "$python" -I test_oracle.py)
+(cd formal && "$python" -IB test_oracle.py && "$python" -OIB test_oracle.py)
 echo "== Proof sensitivity to 51 isolated model changes"
 (cd formal && "$python" -I mutants.py --check README.md)
 

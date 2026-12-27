@@ -2,7 +2,7 @@
 
 Status: a profile of NCP 2.0, release candidate, revision 5 of 17 November 2026. Section 10 lists the changes of each revision.
 This document is normative. The key words MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in all capitals.
-It builds on revision 7 of the [NCP 2 specification](NCP-2.md) and changes nothing in it. The Python SDK implements it as `ncp.Lockstep` (owner) and `ncp.LockstepClient` (client), and the Rust SDK as `ncp::Lockstep` and `ncp::LockstepClient`.
+This text clarifies revision 5 for [NCP 2 specification](NCP-2.md) revision 8 and changes nothing in it. The Python SDK implements it as `ncp.Lockstep` (owner) and `ncp.LockstepClient` (client), and the Rust SDK as `ncp::Lockstep` and `ncp::LockstepClient`.
 
 ## 1. Purpose
 
@@ -17,7 +17,7 @@ An `open` only reports the tick. It takes nothing, so a copy of an `open` change
 | --- | --- |
 | Tick | The number of lockstep steps that the owner's state has applied: an integer from 0 to 9,007,199,254,740,991. The owner names the tick of its state when it starts, 0 by default. |
 | State digest | A string of 1 to 128 characters that the application derives from its state when the owner starts and after each step, or `null`. Equal states give equal digests. |
-| History identity | 32 lowercase hexadecimal characters that name one history of the owner's state: the steps that led to it. The owner draws a new one when a step can have started after the state that it restores (rule 5.7). |
+| History identity | 32 lowercase hexadecimal characters that name one history of the owner's state: the steps that led to it. The owner draws a new one if any start might be missing from the checkpoint (rule 5.7). |
 | Lockstep operation | An operation of the contract that the owner serves under this profile. |
 | Clock | The owner's tick T, its state digest S, the identity R of the request whose step produced T, or `null`, its term E, and its history identity H. The owner keeps one clock for its state, across all sessions. |
 | Term | A counter that each take raises by 1 (rule 5.3): an integer from 0 to 9,007,199,254,740,991. It starts at 0, or at the term that the owner restored (rule 5.7). |
@@ -42,6 +42,14 @@ An `open` only reports the tick. It takes nothing, so a copy of an `open` change
 ## 5. Owner rules
 
 The owner keeps one clock and one holder for its state, across all sessions.
+Every connection to the same application state uses that clock, including reader connections.
+Opening a session does not reserve the next tick.
+
+The core first checks the operation and, for a contract operation, its request schema.
+A schema mismatch gives `body_invalid` before the reader and tick checks. Only requests that pass the core checks reach the profile.
+A take is a feature operation, so it needs no contract schema. Without the feature, the core declines a take with `unknown_op`.
+For a reader, rule 3.5 precedes the checks in rules 5.2 and 5.4.
+For other openings, the application checks a step only after rule 5.4 passes. An application decline advances no tick.
 
 1. **One at a time.** From the check of a take (rule 5.2) or of a lockstep step (rule 5.4) to the end of its execution, the owner MUST NOT check or execute another take or lockstep step of any session. A take therefore waits for a step that is running. An `open` response reports the clock as it is before or after a step, never in the middle of one.
 2. **Take, check.** The owner declines a take with `body_invalid` (specification, section 7.3, rule 12) if its body is not as rule 4.1 says. It declines it with `conflict` and the reason `ncp.lockstep.term` if `term` is not the owner's term, and the body of the response MUST then have the member `ncp.lockstep` with the value `{"term": E}`, the owner's term. An owner whose term is 9,007,199,254,740,991 declines every take that names it with `conflict` and the reason `ncp.lockstep.limit`: no take can raise that term. Nothing changes.
@@ -49,7 +57,7 @@ The owner keeps one clock and one holder for its state, across all sessions.
 4. **Step, check.** The owner declines a request of a lockstep operation with `body_invalid` if the body has no `ncp.tick` member as rule 4.2 defines it. It declines it with `conflict` and a reason, in this order: `ncp.lockstep.holder` if the opening of the request's session is not the holder, and the body of the response MUST then have the member `ncp.lockstep` with the value `{"term": E}`; `ncp.lockstep.limit` if the owner's tick is 9,007,199,254,740,991; `ncp.lockstep.tick` if `tick` is not the owner's tick plus 1, and the body MUST then have the member `ncp.lockstep` with the value `{"next": N}`, where N is the owner's tick plus 1; and `ncp.lockstep.state` if `state` is not the owner's state digest. The request never executes.
 5. **Step, execution.** Otherwise the owner executes the step. The step counts as executed when the owner starts to execute it, also if the application then fails (specification, section 7.3, rule 12). The owner then sets its tick to `tick`, its state digest to the application's digest of the new state, or `null` if the application cannot give one, and R to the identity of the request. The term and the history identity do not change. The body of the `ok` response is an object: the application's result, with the member `ncp.tick` set to `{"tick": T, "state": S, "request": R}`.
 6. Other operations do not change the clock or the holder. An operation that is not a lockstep operation MUST NOT change the state that the state digest describes: an application whose other operations change that state serves them as lockstep operations. The owner declines every other operation of the feature `ncp.lockstep` with `unknown_op` (specification, section 7.3, rule 12).
-7. **Start and restart.** An owner that starts draws a history identity from at least 128 bits of a cryptographically secure random generator, as for a nonce (specification, rule 7.1.5). An owner that restarts holds no session (specification, rule 7.1.5), and no opening is the holder. It MAY restore its clock. It MUST then restore T, S, and R from one saved clock that belongs to the application state that it restored. It MAY restore E with them; otherwise its term is 0. It MUST draw a new history identity, unless no step started after that clock was saved; only then MAY it restore H with it. An owner that restores no clock starts at its initial tick, with S the application's digest of its initial state, R `null`, and a new history identity. An application can save the clock with the state that a step produces: T is `tick` of the step, S its digest of the new state, R the identity of the request, and H the history identity. To restore H, it must know that no later step started, for example because it records the start of each step before it executes it.
+7. **Start and restart.** An owner starts with a fresh history identity from at least 128 bits of a cryptographically secure random generator (specification, rule 7.1.5). A restart retains no session or holder. The owner MAY restore T, S and R from one checkpoint of the application state it restores. It MAY restore E from that checkpoint; otherwise E is 0. It MUST draw a new history identity unless the checkpoint accounts for every start through restart. This includes failed steps and steps already in flight when the state was copied. No later start can have occurred, even across intervening restarts. Only then MAY it restore H. Without a checkpoint, the owner starts at its initial tick with the digest of its initial state, R `null` and a fresh history identity.
 8. **Reasons and details.** Each decline of this profile has the code, the reason, and the facts of this table. [`ncp2-rules.json`](ncp2-rules.json) lists the reasons. The member `detail` SHOULD be the text of the table, with the number in place of N or E. In the two rows for a body, E, T, and S stay as they are.
 
    | Check | Code | `ncp.reason` | `ncp.lockstep` | `detail` |
@@ -83,18 +91,34 @@ The owner keeps one clock and one holder for its state, across all sessions.
 
 These properties hold under the assumptions A1 to A4 of the specification (section 7.7).
 
-- **One true verdict for each step.** If the owner keeps its clock and no other client takes the ticks while the client recovers, recovery turns every step that is possibly executed into a step that ran or a step that did not run and never will. The take of the recovery runs after every step that the owner checked before it (rule 5.1). After it, the old opening is not the holder, and it cannot become the holder again: only a take in the old opening could do that, and the client sent its last request there. Every verdict is true, also across restarts: a verdict "did not run" needs the history identity that the client knew, and an owner keeps it only if no step started after the clock that it restored.
+- **Recovery.** Suppose the owner keeps the clock, no competing client takes the ticks and the client knows its request identity. A successful recovery take decides whether the step started. The take follows all steps the owner checked before it (rule 5.1). The old opening cannot step after the take: it no longer holds the ticks, and the client sends nothing more there. After a restart, a negative verdict requires the same history and the checkpoint condition of rule 5.7.
 - **One stepping opening.** Only the holder can step.
 - **`open` takes nothing.** A copy of an `open`, also a delayed or a replayed one, opens a session and reads the clock. It changes nothing outside its session. A monitor reads the clock without an effect on the stepping client, and a reader cannot take the ticks at all.
 - **A take belongs to one opening.** A take acknowledges the `open` response of its opening, which holds a fresh nonce. An owner admits it at most once, and only in that opening (specification, section 7.7, property 1). A party that can only deliver copies of frames therefore cannot take the ticks, also when frames are authenticated (specification, section 13.2). A party that can make frames can: use a key, or a binding that admits only the two endpoints (specification, section 7.7, assumption A2), and serve monitors as readers.
-- **A stable holder.** After a take ran, every take that a client made before it names an earlier term, and rule 5.2 declines it. A take of an abandoned session can still run if it arrives before the next take; that next take is then declined once, and succeeds with the term of the response. The term keeps the holder stable; the verdicts of rule 6.5 do not depend on it.
+- **A stable holder.** Within one owner lifetime, a successful take makes every earlier term stale. A delayed take can succeed before that takeover, not after it. On restart the term may repeat, even in the same history. The owner has discarded the old openings. A term alone identifies neither an opening nor a history and does not decide recovery.
 - **Reasons.** A client branches on reasons without parsing text: it takes the ticks again after `ncp.lockstep.holder` and after `ncp.lockstep.term`, with the term of the facts, and learns the owner's next tick from the facts of `ncp.lockstep.tick`. No reason changes a verdict: a declined request did not run and never will.
 - **Cost.** One more round trip for each session that steps: `open`, take, then the steps. A recovery has its verdict after two round trips.
 - **Several clients.** Clients that step the same owner take the ticks from each other, and a recovery that finds another client's step gives no verdict. The term shows each takeover. Use one stepping client, or the [rounds profile](NCP-2-ROUNDS.md).
-- **Failures.** A step whose application fails counts as executed (rule 5.5), because the application can have changed its state before it failed. Recovery then says that the step ran; the state digest says what the state is.
-- **Restarts.** A restore of the latest saved clock with its history identity follows a clock after which no step started, so "did not run" stays true for the step that the client lost. Every other restore, to an earlier saved clock, to another state, or without the knowledge that no step started, draws a new history identity: a recovery then gives no verdict, never a false "did not run". A step whose effect is in the restored state still shows as "ran". If a step has effects outside the owner's state, such as the motion of an actuator, the verdict "ran" says only that the step started; it does not say that those effects completed.
+- **Failures.** The owner counts a step when it starts, even if execution or the state digest fails. If it cannot obtain a digest, it records `null`. A matching last request and tick establish a start, not completion of the step or any external effect.
+- **Restarts.** A clock report is not a checkpoint. A handler may have started step 1 while a monitor still reads tick 0. Restoring that clock with the same history could give a false negative. A fresh history prevents that inference. A matching request identity and tick can still give a positive verdict after a history change.
 - **What a copy still costs.** A copy of `open` uses one session of the owner until that session ends or expires. A party that can stop frames can stop the stepping.
-- **Evidence.** Both SDKs test this profile, including a copy of an `open`, a copy of a take, a delayed take of an abandoned session, a take that waits for a step, a recovery that reaches the old opening, a restart to another state, a restore to an earlier saved clock, a restart that keeps or draws the history identity, a reader, and the reason and the facts of each decline (`LockstepTests` in `python/tests/test_ncp.py`, and `rust/tests/sessions.rs`). An exhaustive bounded check, [`model/lockstep.py`](../model/README.md), drives the owner and the session client of the Python SDK, with the verdict function of `LockstepClient`, through every reachable state of one stepping client that acts on the reasons, with copies of every frame, loss, expiry, restarts that keep the latest clock with its history identity or with a new one, restore the same tick with another state, or restore an earlier saved clock with a new history identity, and a second client, with up to one fault in the gate and two in an advisory run. It checks that every verdict is true across all of these, and that every reason and its facts are true; its self-test detects seventeen known defects, at least one for each property. The profile is not proved.
+- **Evidence.** The [bounded search](../model/README.md) checks selected client and owner schedules. The [Lean model](../formal/README.md) checks the holder, term, step guard, fence and recovery verdict under its restart assumptions. In particular, `LockstepJudgeTruthful` assumes `SafeRestarts`. The model does not establish that an application saved a consistent state, recorded starts durably or fenced the old owner.
+
+### 7.1 Checkpoint procedure (informative)
+
+Use one `Lockstep` for one application state. In Python, give the same object to each owner. In Rust, use `Lockstep::share`.
+Both SDKs provide `try_checkpoint(snapshot)`. The callback copies the application state while the shared clock excludes takes and steps.
+If the clock is reserved or busy, the method returns no checkpoint and does not call `snapshot`.
+The callback returns an independent copy. It does not call the coordinator again.
+
+This cut is in memory. It does not prevent a later start.
+Before restoring the history, stop the old owner and establish that no start is missing from the saved prefix.
+For example, persist each start before execution and check that the saved state and clock include every such entry.
+If the evidence is missing or incomplete, omit `history` in Python or pass `None` to `Lockstep::restored` in Rust.
+A new history prevents a false negative. It does not restore lost results or undo effects.
+
+The [Python tests](../python/tests/test_profile_safety.py) and [Rust tests](../rust/tests/profile_safety.rs) pause a step after entry, lose its reply and distinguish the two restore cuts.
+The [session tests](../rust/tests/sessions.rs) also check the interval between validation and execution.
 
 ## 8. Verification
 

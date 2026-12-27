@@ -1,0 +1,6 @@
+# Python transport arms for new runs. No analysis, plotting or image libraries.
+# Use the recorded revision and its requirements.txt to reproduce older comparisons.
+eclipse-zenoh==1.10.2
+grpcio==1.86.1
+pyzmq==27.3.0
+typing_extensions==4.16.0

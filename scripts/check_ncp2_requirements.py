@@ -6,7 +6,7 @@ The specification promises that the file maps each requirement to the checks tha
 (section 14). This script enforces the promise:
 
 1. Every line of the specification with MUST, MUST NOT, SHOULD, SHOULD NOT, or REQUIRED, and every
-   numbered rule of sections 7.3, 7.6, 8, and 15, has exactly one entry with the same text and section.
+   numbered rule of sections 7.3, 7.6, 7.7, 8, 9.1, 9.2 and 15, has exactly one entry with the same text and section.
    So has every such line of a profile, and every numbered rule of the sections of a profile that
    state its rules; the section "Changes" of a profile records history and is not read.
    A changed requirement therefore needs a reviewed entry.
@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 KEYWORD = re.compile(r"\b(MUST|SHOULD|REQUIRED)\b")
 HEADING = re.compile(r"^(#{2,3}) (\d+(?:\.\d+)?)\.? ")
-NUMBERED_SECTIONS = ("7.3", "7.6", "8", "15")
+NUMBERED_SECTIONS = ("7.3", "7.6", "7.7", "8", "9.1", "9.2", "15")
 # Sections that describe the checks rather than state requirements.
 META_SECTIONS = ("14",)
 # The profiles, with the sections that state their rules.
@@ -66,7 +66,9 @@ def extract(
         numbered = re.match(r"^(\d+)\. ", text)
         if section in numbered_sections and numbered and not line.startswith(" "):
             found.append((f"{section}.{numbered.group(1)}", text))
-        elif KEYWORD.search(text) and "RFC 2119" not in text and section not in meta_sections:
+        elif (KEYWORD.search(text) or (section == "11.1" and text.startswith("| `"))) and (
+            "RFC 2119" not in text and section not in meta_sections
+        ):
             found.append((section, text))
     return found
 
@@ -101,10 +103,18 @@ def main() -> int:
         "rust": rust_tests,
         "zenoh-python": test_names(zenoh / "python" / "tests", r"def (test_[a-z0-9_]+)"),
         "zenoh-rust": test_names(zenoh / "rust" / "tests", r"#\[test\]\s*\n\s*fn ([a-z0-9_]+)"),
+        "zenoh-rust-unit": test_names(zenoh / "rust" / "src", r"#\[test\]\s*\n\s*fn ([a-z0-9_]+)"),
     }
     models = {name: (ROOT / "model" / f"{name}.py").read_text(encoding="utf-8") for name in ("simulate", "lockstep", "rounds")}
     claims = set(re.findall(r"^def ([A-Z][A-Za-z0-9]*) : Prop", (ROOT / "formal" / "Statements.lean").read_text(
         encoding="utf-8"), re.MULTILINE))
+    supplement = set(re.findall(r"^def ([A-Z][A-Za-z0-9]*) : Prop", (ROOT / "formal" / "Supplement.lean").read_text(
+        encoding="utf-8"), re.MULTILINE))
+    tests["oracle"] = set(re.findall(r"def (test_[a-z0-9_]+)", (ROOT / "formal" / "test_oracle.py").read_text(
+        encoding="utf-8")))
+    ipc = ROOT / "bindings" / "iceoryx2"
+    tests["ipc-rust"] = test_names(ipc / "tests", r"#\[test\]\s*\n\s*fn ([a-z0-9_]+)")
+    tests["ipc-python"] = test_names(ipc / "python", r"def (test_[a-z0-9_]+)")
     gate = (ROOT / "scripts" / "check_ncp2.sh").read_text(encoding="utf-8")
     keywords: set[str] = set()
     for case in vectors["schemas"]:
@@ -134,6 +144,8 @@ def main() -> int:
             return source is not None and re.search(rf"^\s+{re.escape(prop)} ", source, re.MULTILINE) is not None
         if kind == "lean":
             return rest in claims
+        if kind == "supplement":
+            return rest in supplement
         if kind == "fuzz":
             return (ROOT / "conformance" / "fuzz.py").is_file()
         if kind == "gate":
@@ -181,11 +193,29 @@ def main() -> int:
         review(path, extract(text, sections, (), history=True), listed)
     for failure in failures:
         print(failure, file=sys.stderr)
+    optional = document["optional"]
+    topics = {"checked calls", "lease", "queue", "selection", "topology", "round receipts"}
+    if len(optional) != len(topics) or {entry["section"] for entry in optional} != topics:
+        failures.append("the optional SDK evidence map is incomplete or contains duplicate topics")
+    for entry in optional:
+        refs = entry.get("covered_by", [])
+        if not entry.get("text") or not any(r.startswith("test:") for r in refs):
+            failures.append(f"{entry['section']}: missing optional behavior or executable check")
+        counts["references"] += len(refs)
+        for ref in refs:
+            if not exists(ref):
+                failures.append(f"{entry['section']}: unknown optional reference {ref!r}")
+    suites = [entries, *profiles.values(), optional]
+    cited = {r.partition(":")[2] for suite in suites for entry in suite
+             for r in entry.get("covered_by", []) if r.startswith("supplement:")}
+    if cited != supplement:
+        failures.append(f"operational claims without matching evidence entries: {sorted(cited ^ supplement)}")
     if failures:
         print(f"requirements: {len(failures)} problems", file=sys.stderr)
         return 1
-    print(f"requirements: {len(entries)} requirements of spec/NCP-2.md and {in_profiles} of its {len(PROFILES)} "
-          f"profiles, {counts['references']} references to checks, {counts['untested']} untested with a reason")
+    print(f"requirements: {len(entries)} in spec/NCP-2.md, {in_profiles} in {len(PROFILES)} profiles, "
+          f"{len(optional)} optional SDK topics, {counts['references']} references to checks, "
+          f"{counts['untested']} untested with a reason")
     return 0
 
 

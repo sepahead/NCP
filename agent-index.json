@@ -1,14 +1,14 @@
 {
   "schema": "sepahead.agent-index.v1",
   "repository": "sepahead/NCP",
-  "summary": "Neuro-Cybernetic Protocol (NCP 2, release candidate, revision 7 of spec/NCP-2.md): Python and Rust SDKs, optional Zenoh binding, Lean 4 models and proofs, bounded model checks, conformance vectors, and benchmarks. AGENTS.md is the operating contract; this index restates its operational facts for tools.",
+  "summary": "Neuro-Cybernetic Protocol (NCP 2, release candidate, revision 8 of spec/NCP-2.md): Python and Rust SDKs, optional Zenoh and iceoryx2 adapters, typed call and simulation helpers, Lean 4 models and proofs, bounded model checks, conformance vectors, and benchmarks. AGENTS.md is the operating contract; this index restates its operational facts for tools.",
   "entry_documents": [
     {"path": "AGENTS.md", "role": "operating contract for agents"},
     {"path": "README.md", "role": "overview"},
     {"path": "DOCUMENTATION_STYLE.md", "role": "writing rules for maintained documents"},
     {"path": "SECURITY.md", "role": "security boundaries and vulnerability reporting"},
     {"path": "KNOWN_LIMITATIONS.md", "role": "known limits and unexecuted external gates"},
-    {"path": "spec/NCP-2.md", "role": "NCP 2 specification, release candidate (revision 7)"},
+    {"path": "spec/NCP-2.md", "role": "NCP 2 specification, release candidate (revision 8)"},
     {"path": "spec/NCP-2-LOCKSTEP.md", "role": "lockstep profile specification (revision 5)"},
     {"path": "spec/NCP-2-ROUNDS.md", "role": "rounds profile specification (revision 3)"},
     {"path": "spec/ncp2-rules.json", "role": "NCP 2 codes, outcomes, and limits as data"},
@@ -17,7 +17,14 @@
     {"path": "docs/NCP-2-EVIDENCE.md", "role": "evidence review, corrections, and limits"},
     {"path": "docs/release/NCP-2.0.0.md", "role": "release record and tag gates"},
     {"path": "docs/design/NCP-2-DESIGN.md", "role": "NCP 2 design record"},
-    {"path": "docs/design/NCP-2-MIGRATION.md", "role": "consumer migration guide"}
+    {"path": "docs/design/NCP-2-MIGRATION.md", "role": "consumer migration guide"},
+    {"path": "formal/COVERAGE.md", "role": "operational claims and limits"},
+    {"path": "docs/NCP-2-ROUND-RECEIPTS.md", "role": "optional per-member round reconciliation"},
+    {"path": "docs/design/checked-calls.md", "role": "negotiated calls, lease and bounded queue"},
+    {"path": "bindings/iceoryx2/README.md", "role": "private local exchange and pre-opening route selection"},
+    {"path": "python/examples/topology.md", "role": "simulation owners and ordered routes"},
+    {"path": "benchmarks/qualification/README.md", "role": "candidate fault, soak and per-reply repeats"},
+    {"path": "benchmarks/matched/README.md", "role": "matched local workloads and controls"}
   ],
   "delivery": {
     "default_branch": "main",
@@ -33,16 +40,20 @@
     {"id": "ncp2", "when": "python/, rust/, model/, formal/, conformance/, spec/NCP-2*.md, spec/ncp2-rules.json, or the tests of bindings/zenoh change; scripts/check_ncp2.sh --quick while editing", "command": "scripts/check_ncp2.sh", "cost": "full"},
     {"id": "ncp2-measurements", "when": "the NCP 2 NEST content or fault analyses, harness, plans, records, or tests change", "command": "python3 -IBS benchmarks/check_measurements.py && python3 -OIBS benchmarks/check_measurements.py", "cost": "fast"},
     {"id": "ncp2-zenoh", "when": "bindings/zenoh/, python/, rust/, or spec/NCP-2*.md changes", "command": "scripts/check_ncp2_zenoh.sh", "cost": "medium"},
-    {"id": "ncp2-advisories", "when": "rust/Cargo.toml, rust/Cargo.lock, bindings/zenoh/rust/Cargo.toml or Cargo.lock, or scripts/ncp2-deny-*.toml changes; needs cargo-deny 0.19.9 and fetches the current RustSec database", "command": "scripts/check_ncp2_advisories.sh", "cost": "fast"}
+    {"id": "ncp2-advisories", "when": "a maintained Rust manifest, lock or policy changes; needs cargo-deny 0.20.2 and fetches the current RustSec database", "command": "scripts/check_ncp2_advisories.sh", "cost": "fast"},
+    {"id": "ncp2-go", "when": "exchange, corpus or Go peer changes; needs 64-bit Go 1.26+ with race support", "command": "python3 -IB scripts/check_ncp2_go.py", "cost": "medium"},
+    {"id": "ncp2-iceoryx2", "when": "IPC, selector or SDK changes; see the binding README for PYTHON and Rust 1.89.0 prerequisites", "command": "bindings/iceoryx2/check.sh", "cost": "medium"},
+    {"id": "ncp2-consumers", "when": "application pins, package layout or consumer checker changes; requires Git history", "command": "python3 -IB scripts/test_ncp2_consumers.py && python3 -OIB scripts/test_ncp2_consumers.py", "cost": "fast"}
   ],
   "generated": [
     {"path": "docs/diagrams/ncp2-*.svg", "regenerate": "python3 scripts/gen_diagrams.py"},
     {"path": "docs/figures/ncp2/ncp2-*.svg", "regenerate": "python3 scripts/gen_ncp2_figures.py"},
     {"path": "conformance/vectors.json", "regenerate": "python3 conformance/generate.py"},
     {"path": "python/ncp/vectors.json", "regenerate": "python3 conformance/generate.py"},
-    {"path": "evidence/release/ncp-2.0.0/SHA256SUMS", "regenerate": "python3 scripts/build_ncp2_release.py OUT_DIR --records evidence/release/ncp-2.0.0 --python PYTHON"}
+    {"path": "evidence/release/ncp-2.0.0-rc.8/SHA256SUMS", "regenerate": "python3 scripts/build_ncp2_release.py OUT_DIR --records evidence/release/ncp-2.0.0-rc.8 --python PYTHON --rust-sbom"}
   ],
   "frozen": [
+    {"path": "evidence/release/ncp-2.0.0/SHA256SUMS", "reason": "historical RC7 archives only"},
     {"path": "benchmarks/measurements.sha256", "reason": "pinned SHA-256 digests of retained NEST content and fault-campaign inputs checked by benchmarks/check_measurements.py"},
     {"path": "benchmarks/timing.sha256", "reason": "pinned SHA-256 digests of retained revision 7 timing schedules and results checked by benchmarks/check_timings.py"}
   ],
@@ -50,8 +61,8 @@
     {"repository": "sepahead/crebain", "relation": "consumer: native simulation, closed loop, and NEST controller use NCP 2"},
     {"repository": "sepahead/galadriel", "relation": "consumer: local adapter uses NCP 2 for CREBAIN loop runs"},
     {"repository": "sepahead/prisoma", "relation": "consumer: loop capture uses NCP 2"},
-    {"repository": "sepahead/haldir", "relation": "planned consumer of NCP 2 authority profile"},
-    {"repository": "sepahead/Paper2Brain", "relation": "planned consumer of NCP 2 (Engram/NEST coupling)"},
-    {"repository": "sepahead/pid-rs", "relation": "not an NCP peer"}
+    {"repository": "sepahead/haldir", "relation": "experimental reference differs from its active wire-1.0 Gate; no NCP 2 actuation claim"},
+    {"repository": "sepahead/Paper2Brain", "relation": "consumer: standalone Engram NEST application uses NCP 2, not the legacy mirror"},
+    {"repository": "sepahead/pid-rs", "relation": "secondary analysis of archived events, not a protocol peer"}
   ]
 }

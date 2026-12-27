@@ -118,6 +118,93 @@ fn memory(handler: Echo, lossy: bool, drop_responses: usize) -> Client<Memory<Ec
     memory_of(owner(handler, MAX_BOUND), lossy, drop_responses)
 }
 
+#[test]
+fn finishing_a_live_owner_prevents_later_admission() {
+    let app = Echo::default();
+    let mut client = memory(app.clone(), false, 0);
+    client.open().unwrap();
+    client.channel_mut().owner.finish("lost");
+    let error = client.call("echo", json!({}), &[]).unwrap_err();
+    assert_eq!(error.executed(), Executed::Unknown);
+    assert_eq!(app.executed.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn split_call_abandoned_after_send_is_not_a_usage_error() {
+    let app = Echo::default();
+    let mut client = memory(app.clone(), false, 0);
+    client.open().unwrap();
+    let pending = client.start("echo", json!({}), &[]).unwrap();
+    let mut wrong = pending.clone();
+    wrong.identity = "0".repeat(64);
+    assert!(matches!(client.finish(wrong), Err(Error::Usage(_))));
+    assert_eq!(app.executed.load(Ordering::SeqCst), 1);
+    let identity = pending.identity.clone();
+    for error in [
+        client.close().unwrap_err(),
+        client.finish(pending).unwrap_err(),
+    ] {
+        assert_eq!(error.executed(), Executed::Unknown);
+        assert_eq!(error.code(), Some("local.closed"));
+        assert!(matches!(error, Error::Ended { request: Some(id), .. } if id == identity));
+    }
+    assert!(client.ended());
+    client.close().unwrap();
+}
+
+#[test]
+fn foreign_nameless_response_does_not_certify_non_execution() {
+    for lossy in [false, true] {
+        for code in ["shutdown", "bad_frame"] {
+            let mut client = memory(Echo::default(), lossy, 0);
+            client.open().unwrap();
+            let pending = client.start("echo", json!({}), &[]).unwrap();
+            let foreign = frame::encode(
+                &json!({
+                    "ncp": 3, "session": null, "seq": null, "request": null,
+                    "outcome": "ended", "code": code,
+                    "body": {"session": client.session(), "kept": client.state().ack},
+                }),
+                &[],
+            )
+            .unwrap();
+            client.channel_mut().inbox.push_front(foreign);
+            let result = client.finish(pending);
+            if lossy {
+                result.expect("ignore the foreign version and receive the actual reply");
+            } else {
+                let error = result.unwrap_err();
+                assert_eq!(error.executed(), Executed::Unknown);
+                assert_eq!(error.code(), Some("local.protocol"));
+            }
+        }
+    }
+}
+
+#[cfg(panic = "unwind")]
+#[test]
+fn unwind_after_start_keeps_terminal_reply() {
+    struct Failing(Arc<AtomicUsize>);
+    impl Handler for Failing {
+        fn validate(&mut self, _: &Request<'_>) -> Result<(), Invalid> {
+            Ok(())
+        }
+        fn execute(&mut self, _: &Request<'_>) -> Result<Reply, AppError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            panic!("after start");
+        }
+    }
+    let starts = Arc::new(AtomicUsize::new(0));
+    let owner = Owner::new(contract(), Failing(starts.clone())).with_observer(quiet());
+    let mut client = memory_of(owner, true, 0);
+    client.open().unwrap();
+    client.channel_mut().drop_responses = 1;
+    let error = client.call("echo", json!({}), &[]).unwrap_err();
+    assert_eq!(error.code(), Some("owner_failure"));
+    assert_eq!(error.executed(), Executed::Unknown);
+    assert_eq!(starts.load(Ordering::SeqCst), 1);
+}
+
 fn all_dtypes() -> Vec<Array> {
     vec![
         Array::from_u8(&[0, 1, 255]),
@@ -2196,8 +2283,13 @@ fn an_owner_without_a_term_ends_the_session() {
     )
     .with_features(features);
     client.open().expect("open");
+    let report =
+        ncp::lockstep::report(&client).expect_err("the acknowledged open has an invalid report");
+    assert_eq!(report.code(), Some("local.protocol"));
+    assert_eq!(report.executed(), Executed::Yes);
     let taken = ncp::lockstep::take(&mut client, None);
     assert!(matches!(taken, Err(Error::Usage(_))), "{taken:?}");
+    assert_eq!(taken.unwrap_err().executed(), Executed::No);
     assert!(client.ended());
 }
 
@@ -2882,6 +2974,9 @@ fn a_take_waits_for_a_checked_step_and_an_open_does_not() {
         "echo", &step_body, "n1", "r1", &contract, &features, &decoded,
     );
     first.validate(&step).expect("the step is checked");
+    assert!(lockstep
+        .try_checkpoint(|_| panic!("reserved step"))
+        .is_none());
     // An open only reports: it does not wait for the checked step, and sees the clock before it.
     let mut reader = lockstep.share();
     let report = reader

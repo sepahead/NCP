@@ -25,6 +25,31 @@ class Evidence(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, cause):
                     proof.roster({**files, key: files[key].replace(old, new, 1)})
 
+    def test_supplement(self):
+        files = proof.inputs()
+        self.assertEqual(len(proof.supplement(files)), 20)
+        for key, old, new, cause in (
+            ("Supplement.lean", b"LeaseWindow", b"RouteSelection", "statement inventory"),
+            ("SafetyAudit.lean", b" : LeaseWindow :=", b" : WaveBarrier :=", "proof headers"),
+            ("expected/safety-axioms.txt", b"leaseWindow", b"another", "report inventory"),
+            ("expected/safety-axioms.txt", b"Quot.sound", b"extra", "axioms:"),
+            ("SafetyControls.lean", b"theorem expiry :", b"theorem other :", "control inventory"),
+            ("ReceiptControls.lean", b"theorem evicted :", b"theorem other :", "receipt control"),
+        ):
+            with self.subTest(key=key):
+                self.assertIn(old, files[key])
+                with self.assertRaisesRegex(ValueError, cause):
+                    proof.supplement({**files, key: files[key].replace(old, new, 1)})
+
+    def test_symbolic_target(self):
+        source = b"theorem target : True := by\n  trivial\n\ntheorem unrelated : True := by\n  trivial\n"
+        error = b"Example.lean:2:2: error: unsolved goals\n"
+        proof.target_failure(source, "Example", "target", error)
+        for message in (b"", error + b"maximum heartbeats exceeded", error.replace(b":2:", b":5:"),
+                        error.replace(b"Example", b"Elsewhere"), error.replace(b"unsolved goals", b"warning")):
+            with self.subTest(message=message), self.assertRaises(ValueError):
+                proof.target_failure(source, "Example", "target", message)
+
     def test_reports(self):
         name = "NCP2.Audit.atMostOnce"
         line = f"'{name}' depends on axioms: [propext]\n".encode()

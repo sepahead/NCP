@@ -1,17 +1,19 @@
 # NCP 2 specification
 
-Status: NCP 2.0, release candidate, revision 7 of 17 November 2026.
-The tag `v2.0.0` freezes this text. After the tag, section 19 lists errata. An erratum corrects the text and changes no behavior.
+Status: NCP 2.0, release candidate, revision 8 of 27 December 2026.
+The frame format and the `ncp` member still have version 2. The `implementation` field identifies the software. It does not negotiate wire rules.
+The intended freeze includes the exchange, streams, bindings, contracts, transcripts and profiles. The tag `v2.0.0` requires qualification of that scope.
+After the tag, section 19 lists errata. An erratum corrects the text and changes no behavior.
 This document is normative. The key words MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in all capitals.
-The [design record](../docs/design/NCP-2-DESIGN.md) gives the reasons for each decision. [`ncp2-rules.json`](ncp2-rules.json) states the codes and outcomes of this document as data, and a check keeps the SDKs, the Lean model, and this text equal to it.
+The [design record](../docs/design/NCP-2-DESIGN.md) gives the reasons for each decision. [`ncp2-rules.json`](ncp2-rules.json) states the codes and outcomes of this document as data, and the rule check compares their names and values with the SDKs, model and text. This check does not prove implementation correctness.
 
 ## 1. Scope
 
 NCP couples independently owned programs, each in its own process.
 It defines one frame format and two interaction patterns:
 
-- **Exchange.** A client sends one request at a time to an owner. Within an opening, the owner admits requests in sequence order, admits each positive-sequence request at most once across openings under section 7.7, keeps the latest admitted response, and returns that kept response to copies of the latest request while the opening holds it. After any failure, the client reports a truthful execution verdict: executed, not executed, or possibly executed. `open` is repeatable (rule 7.1.8), and a logical application retry in a new opening is a new request. Use exchanges for simulation steps and stateful operations where duplicate execution of one request or false failure verdicts matter.
-- **Stream.** A publisher sends a sequence of messages to zero or more subscribers. Subscribers detect loss, reordering, and changed messages. Use streams for live sensor data and for monitors and recorders.
+- **Exchange.** A client sends one request at a time to an owner. The owner admits requests in order and keeps the latest reply. A copy of that request gets the kept reply while the opening holds it. Under section 7.7, one positive-sequence wire request can start at most once, even across openings. A client that reaches a verdict reports a start, no start, or a possible start. A client that crashes may leave no report. `open` is repeatable (rule 7.1.8). A new request can repeat an application action. Use exchanges for simulation steps and other state changes.
+- **Stream.** A publisher sends numbered messages to zero or more subscribers. A subscriber that retains state can detect a gap when it sees a later message. A repeated or late message does not advance that state. Use streams for live sensor data, monitors and recorders. A stream does not acknowledge application work.
 
 NCP defines the bindings that carry frames (section 9), a transcript format (section 10), the identity and the checked shapes of application contracts (section 11), and authenticated frames (section 13.2).
 Applications define their operations, message bodies, units, clocks, and accepted values.
@@ -27,7 +29,10 @@ Profiles add rules for one kind of application (section 17).
 | Client | The program that sends the requests of an exchange session. |
 | Session | One exchange between one client and one owner, from `open` to its end. |
 | Opening | One acceptance of an `open` by an owner. Each opening has its own nonce (section 7.1). |
-| Admitted request | A request that the owner accepted into the session's hash chain. The owner keeps its response (section 7.3, rule 11). |
+| Admitted request | A request that reserved its place in an opening (rule 7.3.11). A decline consumes a place without starting the application. |
+| Start | For an application operation, entry into execution after validation. A failure or a missing reply after entry does not undo the start. |
+| Kept reply | The response bytes, response identity and request identity that the owner stores for the last completed transition. |
+| Lost opening | An opening whose state the owner discarded. The owner cannot continue that chain or admit another request in it. |
 | Bound | The largest frame, in bytes, that a receiver accepts. |
 | Contract | A document that defines an application's operations, streams, and shapes (section 11). |
 | Possibly executed | The client cannot know whether the owner executed the request. |
@@ -49,7 +54,7 @@ Rules:
 
 1. `12 + J` MUST be a multiple of 8.
 2. The frame length, `44 + J + A`, MUST NOT exceed the receiver's bound. `J` MUST NOT exceed 1,048,576.
-3. A receiver MUST check the magic, `J`, `A`, and the limits of rule 2 before it reads the rest of the frame.
+3. Before reading the frame body, a receiver MUST check the magic, `J`, `A` and the limits of rule 2. For a multiplexed message service, use the two checks in rule 9.2.10.
 4. The JSON region MUST start with the byte `{`. It MUST end with the byte `}` and then the fewest space bytes, zero to seven, that make `12 + J` a multiple of 8.
 5. A receiver MUST compute the digest and compare it with the digest field before it parses the JSON region. A frame with a different digest is a bad frame.
    Exception: on a pipe pair or a Unix domain socket where no other program can change frames between the two endpoints, an application MAY turn off this comparison for the frames that it receives. It MUST NOT turn it off in an authenticated session (section 13.2).
@@ -69,7 +74,7 @@ A receiver MUST reject the frame as a bad frame if any of these conditions is tr
 - A number without a fraction or exponent is `-0`, or has a magnitude larger than 2^53 − 1.
 - A number with a fraction or exponent is outside the finite range of IEEE 754 binary64, for example `1e400`.
 - A string contains an escaped unpaired surrogate (`\uD800` to `\uDFFF` that does not form a pair).
-- Objects and arrays nest deeper than 64 levels.
+- Objects and arrays nest deeper than 64 levels. Count the outer object as level 1. Count all containers on the wire. An array reference adds the outer object, the descriptor object and the `shape` array to the depth of its parent.
 
 A sender MUST check these conditions before it sends a frame.
 An owner whose result breaks them ends the session with `owner_failure` (section 7.5).
@@ -88,7 +93,9 @@ The envelope member `att` lists their lengths in order.
 3. `A` MUST equal the end of the last attachment. The region has no trailing padding.
 4. A frame MUST NOT have more than 1024 attachments.
 
-An **array** is a JSON value of this form:
+An **array** is a typed block of elements. In the JSON region of a frame, any object with `ncp.array` is a reference to such a block.
+The object has no other member. Its descriptor has exactly `dtype`, `shape` and `att`. A malformed reference makes the frame bad.
+The following example refers to attachment 0:
 
 ```json
 {"ncp.array": {"dtype": "u32", "shape": [1788], "att": 0}}
@@ -121,7 +128,7 @@ A request is an object with exactly these members (`att` is optional):
 | `body` | Any JSON value. |
 | `att` | The attachment lengths (section 5). |
 
-A request of another protocol version is a message whose `ncp` is a non-negative integer other than 2, whose `session` is a session identifier, and whose `seq` is a sequence number. It is not a bad frame, whatever its other members: the owner rejects it with `wrong_protocol` (section 7.3, rule 2), and the response names its `session`, its `seq`, and its identity.
+The frame and array rules in sections 3 to 5 apply before any version check. A request of another protocol version is a message whose `ncp` is a non-negative integer other than 2, whose `session` is a session identifier, and whose `seq` is a sequence number. It is not a bad frame, whatever its other members: the owner rejects it with `wrong_protocol` (section 7.3, rule 2), and the response names its `session`, its `seq`, and its identity.
 
 ### 6.2 Response
 
@@ -138,7 +145,7 @@ A response is an object with exactly these members (`att` is optional):
 | `body` | Any JSON value for `ok`. An object with optional detail members for the other outcomes. |
 | `att` | The attachment lengths (section 5). |
 
-`session`, `seq`, and `request` are all `null` only in a response with outcome `ended` that names no request: the bad-frame response and the shutdown response of the byte-stream binding (section 9.1). Its body binds it to the owner's chain: when the owner holds a session, the body is `{"session": S, "kept": K}`, where `S` is that session and `K` the identity of the owner's kept response; otherwise, the body is an empty object. Every other response names its request with all three.
+`session`, `seq`, and `request` are all `null` only in a response with outcome `ended` that names no request: the bad-frame response and the shutdown response of the byte-stream binding (section 9.1). Its body binds it to the owner's chain: when the owner holds a session, the body is `{"session": S, "kept": K}`, where `S` is that session and `K` the identity of the owner's kept response; otherwise, the body is an empty object. Every other response names its request with all three. An owner sends only the two specified nameless notices. A client that receives an unfamiliar notice cannot infer nonexecution (rule 7.6.2).
 A client MUST ignore members that it does not know in the body of a response whose outcome is not `ok`. Later versions of this specification and profiles can add members, such as `ncp.reason` (section 7.5).
 
 ### 6.3 Stream message
@@ -172,7 +179,7 @@ A stream message is an object with exactly these members (`att` is optional):
 
 3. Until the owner sends the `open` response, both sides use the bound 65,536.
 4. The owner checks the request in this order:
-   1. If `ack` is not `null`, or the body is not an object with the members above and their types (including optional `run` and `features`, which MUST have their declared types when present, and `bound`, which MUST be an integer), it rejects with `body_invalid`.
+   1. If `ack` is not `null`, reject with `body_invalid`. Also reject with that code if the body has a missing required member, an extra member or a member of the wrong type or format. The `bound` MUST be an integer. Check the types of `run` and `features` if present. A negative integer bound passes the type check. Rule 4.3 checks its range after the contract check.
    2. If the application and the contract do not name one contract of the owner, it rejects with `contract_mismatch`. An owner MAY accept several contracts of its application, for example two versions during an upgrade.
    3. If `bound` is outside the range, it rejects with `bound_unacceptable`.
    4. The owner MAY refuse the session for a reason of its own, such as a limit on open sessions, with the code `refused`.
@@ -200,7 +207,7 @@ A stream message is an object with exactly these members (`att` is optional):
 
 ### 7.2 Owner state
 
-An owner keeps, for each session:
+Between transitions, an owner keeps this state for each opening:
 
 - `high`: the sequence number of the last admitted request. It is 0 after `open`.
 - `kept`: the response to the last admitted request, with its frame bytes, its identity, and the identity of its request. After `open`, `kept` is the `open` response, so `kept` exists whenever the owner holds a session.
@@ -208,7 +215,11 @@ An owner keeps, for each session:
 
 ### 7.3 Owner rules
 
-The owner handles one frame of a session at a time, in arrival order, with these steps in this order:
+The owner handles one frame of an opening at a time, in arrival order. A transition includes validation, execution and retaining the response, not just checking the sequence number.
+A copy that arrives during a transition waits for the decision or is lost as the binding permits. A callback does not start another transition on the same opening.
+Separate openings can run concurrently. An application that shares a mutable simulator across them supplies one order for its state changes. An opening identifier alone does not serialize different owners.
+
+Apply these steps in order:
 
 1. If the frame is bad (sections 3 to 6), apply the binding's bad-frame rule (section 9). Stop.
 2. If `ncp` is not 2, reject with `wrong_protocol`. Stop.
@@ -227,7 +238,7 @@ The owner handles one frame of a session at a time, in arrival order, with these
 8. If `ended` is true, reject with `session_ended`. Stop.
 9. If `ack` is `null`, reject with `ack_missing`. If `ack` differs from the identity of `kept`, reject with `ack_mismatch`. Stop.
 10. If `op` is `open`, reject with `already_open`. If the owner stops (section 9.1, rule 9, and section 9.2, rule 9), respond `ended` with `shutdown`, and never admit the request later. Stop.
-11. Admit the request: release `kept`, and set `high` to `seq`.
+11. Admit the request before starting execution. Release `kept` and set `high` to `seq`. Until rule 13 completes, the owner MUST NOT admit or execute another request of this opening, including a copy of this request.
 12. Execute the request:
     - For `close`, end the session and respond `ok` with an empty object as body. The owner ignores the body of `close`.
     - For `ncp.ping`, respond `ok` with an empty object as body. The owner does not call the application.
@@ -237,16 +248,18 @@ The owner handles one frame of a session at a time, in arrival order, with these
     - If the application fails while it checks the body, respond `ended` with `owner_failure`.
     - Otherwise call the application. If it returns a result, respond `ok` with the result. If it raises an error, respond `ended` with `owner_failure`.
     - If the JSON region of the `ok` response would exceed 1,048,576 bytes, respond `ended` with `result_too_large` and the body `{"json": J, "limit": 1048576}`, where `J` is the size of the JSON region that the response would need. Otherwise, if the `ok` response would exceed the session bound, respond `ended` with `result_too_large` and the body `{"size": S, "bound": B}`, where `S` is the frame size that the response would need.
-13. Keep the response as `kept`. If the outcome is `ended`, or the operation is `close`, set `ended` to true.
+13. Keep the response as `kept` before sending it. If the outcome is `ended`, or the operation is `close`, set `ended` to true. Release the live application binding on a terminal transition before sending the reply. Do not discard the kept bytes while the opening is still held.
+
+After execution starts, the owner MUST NOT return to the state before admission. If reply construction fails for a reason other than the size limits of rule 12, keep `ended` with `owner_failure`. If the owner cannot keep a reply, it MUST discard the opening. It MUST NOT issue a decline, a bad-frame notice or a shutdown notice from the old state.
 
 A `rejected` response changes no state, and the owner does not keep it.
-The owner keeps every response to an admitted request, whatever its outcome. Every copy of an admitted request therefore gets the same response bytes while the request is the last admitted one, and `seq_stale` after that. The owner's answer to a request never changes, also when the application would now judge the body differently.
+A copy of the last admitted request gets the same response bytes while the opening holds the response. After a later admission, the owner rejects it with `seq_stale`. A change of application state does not change a retained reply. After loss of the opening, apply rule 3.
 
 ### 7.4 Outcomes
 
 | Outcome | Meaning | The session | The next request |
 | --- | --- | --- | --- |
-| `ok` | The owner executed the request once. The body is the result. | Continues, unless the operation was `close`. | `seq` + 1, `ack` the identity of this response. |
+| `ok` | The owner executed this request once in this opening. The body is the result. | Continues, unless the operation was `close`. | `seq` + 1, `ack` the identity of this response. |
 | `declined` | The owner admitted the request and did not execute it. It never will. The application state did not change. | Continues. | `seq` + 1, `ack` the identity of this response. |
 | `rejected` | The owner did not admit this frame, and nothing changed. | A rejected `open` leaves no session. For any other request, the client ends the session (rule 7.6.4). | After `open`: a corrected `open`. Otherwise none. |
 | `ended` | The session cannot continue. The code tells whether the request executed. | Ends. | None. Open a new session if needed. |
@@ -277,14 +290,14 @@ Later versions of this specification can add codes. A receiver MUST accept a cod
 ### 7.6 Client rules
 
 1. The client sends one request at a time. It keeps the frame bytes of the request until it accepts a response.
-2. A response belongs to the request if `ncp` is 2 and `session`, `seq`, and `request` match the request.
+2. For any response, first check that `ncp` is 2. A different version ends a byte-stream exchange with a protocol error and possible execution. On Zenoh, ignore it. This check includes responses that name no request. A named response belongs to the request only if `session`, `seq` and `request` also match.
    - On the byte-stream binding, any other frame is a protocol error. The session ends, and the request is possibly executed. A response that names no request (section 6.2) also ends the session. The request did not execute only if the response has the code `bad_frame` or `shutdown` and its body names the client's session and, as `kept`, the identity of the response that the request acknowledges. Otherwise the request is possibly executed: such a frame can be replayed from another connection, also when frames are authenticated.
    - On the Zenoh binding, the client ignores any other frame, also a response that names no request.
 3. After an `ok` or a `declined` response, the client sets `seq` of its next request to the `seq` of this response plus 1, and `ack` to the identity of this response.
 4. After a `rejected` response to `open`, no session is open. The client MAY send the same `open` again, or a corrected `open`; it SHOULD give a corrected `open` a new session identifier, so that a delayed copy of the first `open` cannot open the session with other parameters. A client that follows these rules receives `rejected` for another request only when the owner's state of the session differs from the client's. For example, the owner lost the session and a delayed copy of the `open` request opened it again, or another program sent requests with the client's session identifier. An earlier copy of the request may have executed in a lost opening. After a `rejected` response to a request other than `open`, the client MUST therefore end the session and treat the request as possibly executed.
 5. After an `ended` response, the session is over. After `owner_failure`, `session_expired`, or a code that the client does not know, the client MUST treat the request as possibly executed.
 6. On a binding that can lose frames (section 9.2), the client MAY send the same request frame again after a time limit. The owner sends the kept response again (rule 7.3.5).
-7. If the client cannot get a response, it MUST treat the request as possibly executed and end the session. This applies when the time limit passes after the last copy of the request, and when the binding closes.
+7. If the client cannot get a response, it MUST treat the request as possibly executed and end the session. This includes the last timeout, a closed binding and abandoning a sent request before reading its reply. A local cancellation after sending cannot prove that the owner did not start.
 8. A client acts on the outcome, then on the code, then on `ncp.reason` (section 7.5). It treats a reason that it does not know as the code alone. It MUST NOT act on `detail`, which is for people.
 
 ### 7.7 Properties
@@ -296,15 +309,15 @@ These properties hold under four assumptions:
 - **A3.** No two different frames of the runs share a digest.
 - **A4.** No two openings share a nonce: owners draw nonces from a cryptographically secure random generator, and never restore the state of an opening (rule 7.1.5).
 
-Under these assumptions, for every network that loses, repeats, delays, or reorders frames, and with crashes and restarts of the owner and the client and with the expiry of sessions:
+These properties assume that both endpoints follow the rules above. They permit loss, copies, delay, reordering, crashes and restarts, and expiry of sessions. A verdict describes the named wire request, not all requests for the same application action.
 
 1. **At most once.** Within one opening, an owner admits each request at most once. No request with `seq` greater than 0 is admitted by two openings. So no positive-sequence wire request is executed twice, also across restarts of the owner and the expiry of sessions. Here "executed" means the owner began executing the admitted request; durable completion and logical deduplication of a fresh request sent in a new opening remain application responsibilities.
 2. **In order.** An owner admits the requests of a session in sequence order, without gaps.
 3. **Acknowledged.** An owner admits request `n + 1` only after the client acknowledged response `n` by its identity.
-4. **ok is true.** A response that the client accepts as `ok` is the response to its own request, from one execution.
+4. **ok is true.** An `ok` that the client accepts answers its own request from one execution in the identified opening. Another opening can accept the same `open` (rule 7.1.8).
 5. **declined is final.** A request that the owner declined never executes. A request that got `shutdown` is never admitted. A stopped owner admits no request.
 6. **rejected changes nothing.** A `rejected` response changes no state. Except after `seq_stale`, the opening that rejects a request has not admitted it. A client that follows section 7.6 receives `rejected` for a request other than `open` only after the owner lost the session and a delayed copy of `open` opened it again, or after another program used its session identifier.
-7. **The client is told the truth.** Each verdict of a client that follows section 7.6 is true when the client reaches it, and it stays true. The verdict is "executed" after `ok` and `result_too_large`, "not executed" after `declined`, `shutdown`, and `bad_frame`, and "possibly executed" after all other `ended` codes, after `rejected` in reply to a request other than `open`, and after local failures. A response that names no request gives "not executed" only with the code `bad_frame` or `shutdown` and a body that binds it to the client's chain (rule 7.6.2), and "possibly executed" otherwise. At most one request of a session is possibly executed, and it is the last request of the session.
+7. **The client is told the truth.** Each verdict of a client that follows section 7.6 is true when the client reaches it, and it stays true. The verdict is "executed" after `ok` and `result_too_large`, "not executed" after `declined`, `shutdown`, and `bad_frame`, and "possibly executed" after all other `ended` codes, after `rejected` in reply to a request other than `open`, and after local failures. A response that names no request gives "not executed" only for `ncp` 2 with the code `bad_frame` or `shutdown` and a body that binds it to the client's chain (rule 7.6.2), and "possibly executed" otherwise. At most one request of a session is possibly executed, and it is the last request of the session.
 8. **One hash chain.** Each admitted request names the identity of the response before it, and each response names the identity of its request. The identity of the last response commits to every admitted request and response of the session.
 
 [`formal/`](../formal/README.md) states which of these properties the Lean proofs establish, for which part of the system, and under which assumptions. [`model/`](../model/README.md) checks all eight properties against the Python SDK in every reachable state of bounded runs, and compares the Python and Rust owners with the Lean model on random traces. Both include restarts of the owner and the expiry of sessions. Neither models a crash of the client: a client that crashes keeps no verdict, and properties 1 to 3, 5, 6, and 8 do not depend on the client.
@@ -326,7 +339,7 @@ Under these assumptions, for every network that loses, repeats, delays, or reord
 
 Streams give no delivery guarantee. Freshness and rate limits belong to the stream's contract.
 A subscriber sees the loss of the last messages of a stream only at a later message or at the end message. A publisher whose subscribers must detect such a loss sends messages at least as often as its contract states.
-A key (section 13.2) shows that a holder of the key made a message, not that the message is new: anyone can send the messages of an old stream again. A subscriber without state for that stream accepts the first of them as `joined`. An application that must refuse old streams uses a new key for each run, or accepts only the stream identifiers that the publishers of the run announce, for example in an exchange.
+A key (section 13.2) shows that a holder of the key made a message, not that the message is new: anyone can send the messages of an old stream again. Without state, a subscriber reports `accepted` for sequence 1 or `joined` for a later message. An application that must refuse old streams uses a new key for each run, or accepts only the stream identifiers that the publishers of the run announce, for example in an exchange.
 
 ## 9. Bindings
 
@@ -334,9 +347,9 @@ A key (section 13.2) shows that a holder of the key made a message, not that the
 
 The byte-stream binding sends frames back to back over one reliable, ordered byte stream: a pair of pipes, a Unix domain socket, or a TCP connection.
 
-1. One connection carries at most one session. A session belongs to its connection: on another connection, a request of the session meets an owner that does not hold it, and gets the response of rule 7.3.3.
+1. One connection carries at most one session. A session belongs to its connection. On another connection, an owner without a session uses the handshake bound. For a valid frame within that bound, apply rule 7.3.3 after the version check. An oversized frame is a bad frame, not a request for which the owner can report expiry.
 2. A receiver reads the 12-byte header, checks it (section 3), and then reads the rest of the frame.
-3. **Bad-frame rule:** if a receiver gets a bad frame, it sends, where it can, a response that names no request (section 6.2), with outcome `ended`, code `bad_frame`, and the body that binds it to its chain, and then closes the connection.
+3. **Bad-frame rule:** if an owner gets a bad frame, it sends, where it can, a response that names no request (section 6.2). The outcome is `ended` with code `bad_frame` and the body binds it to the owner's chain. The owner then closes the connection. A client that receives a bad frame ends its session with the outstanding request possibly executed. It does not send an owner notice.
 4. On a pipe pair, the owner reads frames from its standard input and writes frames to its standard output. It MUST NOT write anything else to its standard output.
 5. An owner that listens on a Unix domain socket SHOULD create it in a directory that only the users of the session can access. On one machine, a Unix domain socket is the preferred connection between programs that the owner does not start.
 6. A TCP endpoint MUST set `TCP_NODELAY`. By default, a TCP endpoint MUST listen on and connect to loopback addresses only. Other addresses require an explicit option. On networks that are not trusted, use TLS (section 13.3), a secure tunnel, or the Zenoh binding with TLS.
@@ -352,13 +365,13 @@ The Zenoh binding carries the same frame bytes as Zenoh payloads. It is optional
 1. An owner declares a queryable on `ncp/x/<service>`. A client sends each request frame as the payload of a query to that key. The owner replies with the response frame.
 2. A publisher puts stream frames on `ncp/s/<stream-key>`. Subscribers subscribe to that key.
 3. **Bad-frame rule:** a receiver drops a bad frame.
-4. The client accepts only the reply that matches its request (rule 7.6.2). If no reply arrives in time, it sends the same request frame again.
+4. The client accepts only a reply that matches its request (rule 7.6.2). Each send has one response budget. An ignored reply does not restart it. On timeout the client can repeat the exact request frame within its retry limit. After the final timeout, apply rule 7.6.7. A receive timeout does not cancel work at the owner.
 5. Each owner MUST use its own service key. Service keys and stream keys contain no wildcards.
 6. Deployments on networks that are not trusted MUST use TLS with client certificates and Zenoh access control on both sides. The owner's side admits only the clients of the service. The client's side admits only the owner as the one that may declare the queryable and reply on the service key.
 7. An owner serves one session for each session identifier. It MAY forget a session that has no request in progress and has sent no request for a time, counted from the owner's last response to it, that the owner documents. The reference servers never forget a session with a request in progress. That time MUST exceed the longest time that a client of the service waits for a response, all copies included. A request of a forgotten session gets the response of rule 7.3.3.
 8. An owner SHOULD execute the requests of different sessions independently, so that a long step of one session does not delay the other sessions.
 9. **Shutdown:** an owner that stops handles each further frame with rules 7.3.1 to 7.3.9 as usual, so a copy of a kept request gets the kept response, and the other checks reject or respond as they say. It answers an `open` with `rejected` and `refused`. It responds `ended` with `shutdown` only to a request that rule 7.3.10 would otherwise let it admit, and it never admits that request later. It then undeclares the queryable.
-10. An owner checks each frame as section 3 says, with its key in an authenticated session (section 13.2), before it reads the message, also to find the session of the frame. A frame of a session that the owner does not hold has the handshake bound of 65,536 bytes: a larger one is a bad frame. The responses that the owner makes without a session, under rule 7.3.2 and rule 7.3.3, carry the key of the owner.
+10. The header has no session identifier. Before reading the message body, check section 3 against a service ceiling that covers the handshake and every live session bound, at most 67,108,864 bytes. Check the digest with the configured mode before parsing the message, even to identify its session. Before dispatch, the owner MUST also check the exact session bound, or 65,536 bytes if it holds no such session. Drop a frame above either bound (rule 3). Thus a large request after expiry can time out instead of getting `session_expired`. Responses under rules 7.3.2 and 7.3.3 use the service key in authenticated mode.
 11. A later revision of this binding that a peer of this revision cannot use MUST take a key prefix other than `ncp/x/` and `ncp/s/`, so that peers of the two revisions never exchange frames.
 
 ## 10. Transcripts
@@ -402,11 +415,15 @@ A transcript therefore holds every request that a peer may have executed, also w
 A verifier MUST check, and report each failure:
 
 - the digest of every frame, and the chain value of every record;
-- for each exchange session, the direction of every frame: a client sends requests and receives responses, and an owner receives requests and sends responses;
-- in a client's transcript, that the client sends its requests in order: each `seq` one more than that of the last request that the owner admitted, with `ack` naming the response to it (property 7.7.8), and that the client sends no new positive-sequence request after receiving `ok` to `close`, an `ended` response, or `rejected` to a request with `seq` greater than 0 (section 7.4 and rule 7.6.4);
-- in an owner's transcript, that the owner admits no request out of that order or after the opening ended: its response to such a request is `rejected`, or `ended` with `session_expired` or `shutdown`. A received request out of order is not a failure by itself, because the client sent it;
-- that two responses to one request are the same bytes, unless one of them is `rejected`, or `ended` with `session_expired` or `shutdown`, or both are `ok` responses to an `open` request (`seq` 0) with distinct valid nonces representing separate openings (rule 7.1.8): within an opening, an owner sends a kept response again byte for byte (section 7.3, rule 5);
-- that every recorded request receives a response (no unanswered request is masked by a later request);
+- one recorder role for each session identifier. A client sends requests and receives replies. An owner receives requests and sends replies;
+- the version exception in section 6.1 before checking the other members of a request. The owner answers a foreign request with `rejected` and `wrong_protocol`;
+- `ncp` equal to 2 on responses. Each named response matches a preceding request by `session`, `seq` and `request` (rule 7.6.2);
+- for an owner, one reply per recorded request arrival, including copies. A named reply accounts for one unanswered arrival. A notice that names no request cannot answer an owner arrival;
+- for a client, one outstanding request at a time. Identical retries while it waits need one answer. The first matching reply decides the request. A late reply cannot change that decision. After a rejected `open`, another attempt needs another answer, even with identical bytes. No further request follows `ok` to `close`, `ended`, or `rejected` to a positive sequence number in that client session;
+- one chain for each distinct successful `open` response. A valid nonce identifies one opening (rule 7.1.5), except for the version 1 recording case below. Identical response bytes do not start a second chain. A client follows only the opening it accepted;
+- the order of client requests and owner admissions on each chain. The first is `open` at sequence 0 without an acknowledgement. Each new positive-sequence request uses the next number, an operation other than `open` and the identity of the preceding admitted reply as `ack`. That reply precedes the request in the record and remains current at admission. No chain advances after it ends. Receipt of an out-of-order request alone is not an owner error;
+- identical bytes for repeated replies to an admitted request within an opening. An owner can repeat only a response it still keeps. A repeated reply never advances a chain. A rejection, `session_expired` or `shutdown` is not an admission. A rejection or expiry does not identify an owner opening to end. A named `shutdown` stops admissions on the chain the request acknowledges;
+- the binding in section 6.2 for a `bad_frame` or `shutdown` notice without a request name. Only a notice bound to the client's current chain can answer its outstanding request. An unbound notice cannot answer a recorded request. Report an unbound notice while an opening is active as unresolved;
 - that the times do not decrease;
 - the streams of section 8, with any contract;
 - frames that are not NCP messages.
@@ -414,10 +431,16 @@ A verifier MUST check, and report each failure:
 A verifier that is given a key MUST report a failure for a transcript that is not authenticated with that key: a transcript of version 1, or one whose `chain` is not `hmac-sha256`.
 
 A verifier reports a record that ends before its length as a truncated transcript and verifies every record before it.
-A session is **complete** if the transcript has its `open` request, a response to every recorded request, the `ok` response to `close`, and no session protocol problems.
+The format has no connection identifier. Use frame identities and record order, not elapsed time. When identical copies overlap, check for a matching assignment. Do not assume a reply order across connections. Use separate transcripts if the recorder changes roles for the same identifier.
+
+A session is **complete** if it has at least one applicable opening, an `ok` response to `close` on every applicable opening, all required answers and no session protocol problems. For an owner, every recorded opening applies. For a client, only the accepted opening applies. A different late `ok` to `open` is evidence of another opening, not a client obligation to close it.
+
+A transcript does not establish a physical connection assignment, receipt by the peer, entry into an application or durable completion.
 A complete, verified transcript is internally consistent. It shows which frames the recorder sent and received, and in which order, as far as the file can be trusted. Without a key, anyone can write a transcript that verifies. A transcript with `hmac-sha256` verifies only with the key (section 13.2).
 
 A verifier SHOULD accept transcripts of version 1, whose files start with `4E 43 50 54 00 00 00 01`, have no header, and have records without chain values.
+
+Only in a version 1 transcript, an `ok` response to `open` can have a body object without a `nonce` member. This exception applies only if that session identifier has a single distinct successful `open` response in the file. Identical copies do not count again. Report the absence of a nonce. A present `nonce` must always be valid, including in version 1. These historical records lack evidence of distinct openings across restarts. This exception does not change live exchanges or version 2 verification.
 
 ## 11. Contracts
 
@@ -447,22 +470,23 @@ A schema is an object with only the members of this table. A contract with anoth
 
 | Member | Meaning |
 | --- | --- |
-| `type` | One of `null`, `boolean`, `integer`, `number`, `string`, `array`, `object`, or an array of them. `integer` matches a number without a fraction or exponent (section 4). `number` matches every number. |
+| `type` | One of `null`, `boolean`, `integer`, `number`, `string`, `array`, `object`, or a nonempty array of distinct names from this list. `integer` matches a number without a fraction or exponent (section 4). `number` matches every number. |
 | `enum` | An array of values. The value MUST equal one of them. |
 | `const` | A value. The value MUST equal it. |
 | `minimum`, `maximum` | Numbers. A number MUST be at least, or at most, this value. |
 | `exclusiveMinimum`, `exclusiveMaximum` | Numbers. A number MUST be greater, or less, than this value. |
-| `minLength`, `maxLength` | Integers. A string MUST have at least, or at most, this number of Unicode code points. |
+| `minLength`, `maxLength` | Non-negative integers. A string MUST have at least, or at most, this number of Unicode code points. |
 | `items` | A schema. Every element of an array MUST match it. |
-| `minItems`, `maxItems` | Integers. An array MUST have at least, or at most, this number of elements. |
+| `minItems`, `maxItems` | Non-negative integers. A JSON array MUST have at least, or at most, this number of elements. |
 | `properties` | An object of schemas. Each member of the value with one of these names MUST match its schema. |
-| `required` | An array of member names. The value MUST have each of these members. |
+| `required` | An array of distinct member names. The value MUST have each of these members. |
 | `additionalProperties` | `false`, or a schema. With `false`, the value MUST NOT have members outside `properties`. With a schema, each such member MUST match it. Neither applies to a member whose name starts with `ncp.` (section 15): NCP or the profile that defines the member checks it. `properties` and `required` apply to such members as to others. |
-| `ncp.array` | An object with the members `dtype`, a dtype or an array of dtypes, and `shape`, an array of integers or `null`. The value MUST be an array (section 5) with one of these dtypes and a shape of the same length, equal at each integer. |
+| `ncp.array` | An object with exactly `dtype` and `shape`. `dtype` is a dtype or a nonempty array of dtypes. `shape` is an array of non-negative integers or `null` entries. The value MUST be an array of section 5 with a listed dtype and equal rank. Each integer fixes one dimension. A `null` entry allows any size in that dimension. |
 | `description`, `title` | Strings. NCP ignores them. |
 
 Two values are equal if they have the same JSON type and the same value. An integer and a number that is not an integer are never equal. The members of an object have no order.
-`type`, `enum`, `const`, and `ncp.array` apply to every value. Every other keyword applies only to values of its kind. For example, `minimum` does not constrain a string, and `required` does not constrain an array of section 5.
+`type`, `enum`, `const`, and `ncp.array` apply to every value. Other keywords apply only to values of their kind. For example, `minimum` does not constrain a string.
+For `type`, an array reference of section 5 is an `object`, not a JSON `array`. Its descriptor does not expose application properties. Object and JSON list keywords do not constrain that reference. Use `ncp.array` to check the element type and shape. A reference with attached data never equals a JSON literal in `const` or `enum`, even if the descriptor text is identical.
 
 ## 12. Limits
 
@@ -520,9 +544,9 @@ A TCP endpoint MAY use TLS 1.3 with certificates on both sides. The server MUST 
 
 ## 14. Conformance
 
-An implementation conforms if it passes the vectors in [`conformance/`](../conformance/README.md) for the parts that it implements: frames, arrays, owner rules, client rules, streams, transcripts, contracts and schemas, and authenticated frames. The bindings and the profiles have no vectors yet; the tests of the SDKs check them, and the lockstep check of [`model/`](../model/README.md) checks the lockstep profile in every reachable state of bounded runs.
+An implementation MUST obey the normative rules for each part that it claims and pass the applicable [conformance cases](../conformance/README.md). Passing a finite set of examples alone does not establish compliance. State the supported parts and revisions, including bindings and profiles. A partial check is not a pass for the missing parts.
 The vectors give exact inputs and the expected outcome, code, verdict, and state. [`conformance/requirements.json`](../conformance/requirements.json) maps each requirement of this document and of its two profiles to the checks that test it: vectors, tests of the SDKs and the bindings, model properties, and Lean claims.
-The command `python -m ncp conformance` runs the vectors against another implementation's decoder and owner programs.
+The command `python -m ncp conformance` checks the decoder and the owner scenarios that standard input and output can drive. Its exit status 3 means that a separate stop interface is required. Test stop in the native implementation. Use the SDK and binding checks for behavior outside that interface, including queued copies, cleanup and failures after a start.
 
 ## 15. Reserved names
 
@@ -537,7 +561,7 @@ These names are reserved for this specification, its later versions, and NCP pro
 NCP needs no change for parallel programs. These patterns use it as specified:
 
 - **Threads.** One session handles one request at a time. A program can run many sessions in parallel threads, one thread for each session at a time. A simulator can use any number of threads inside one request.
-- **Many sessions.** A host that couples many programs, for example one controller for each agent, sends one request to each session and waits for all responses before the next step. The reference SDKs provide this as one call, which sends every request before it reads the first response, so that the programs work at the same time. Sessions are independent, so a slow or ended session does not change the others.
+- **Many sessions.** Send independent requests on independent sessions. The reference `call_all` sends first and then collects responses in order. A slow send or receive can delay that collection. It does not change the execution verdict of another session. For parallel progress, use bounded workers and one driver per session. Do not retry an uncertain action on a different owner.
 - **Rank-0 owner.** An MPI-parallel simulator, such as NEST with MPI, runs the owner in rank 0. Rank 0 passes each request to all ranks with an MPI broadcast, all ranks execute it, and rank 0 collects the result with an MPI gather before it responds. The client sees one session.
 - **One session for each rank.** Each rank runs its own owner, usually over TCP. The client sends the requests and combines the results. This spreads the data over several connections.
 - **Two parallel simulators.** To exchange data between the ranks of two MPI-parallel simulators inside one cluster job, MUSIC or a direct MPI coupling is the better tool. NCP then connects that job to programs outside it, such as a body, a monitor, or a recorder.

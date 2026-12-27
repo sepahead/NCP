@@ -1,10 +1,9 @@
-#!/usr/bin/env python3
 """Build the release artifacts of NCP 2 and the records of their contents.
 
-Usage: build_ncp2_release.py OUT_DIR [--records DIR] [--python PYTHON]
+Usage: build_ncp2_release.py OUT_DIR [--records DIR] [--python PYTHON] [--rust-sbom]
 
-First it checks that all four packages have one version, that each binding requires exactly that
-core version, that the Python SDK names it, that each package holds exact copies of the two license
+First it checks that all four packages have one version, that each binding accepts that core
+version and compatible updates, that the Python SDK names it, that each package holds the two license
 texts, and that the package READMEs, which become the PyPI and crates.io pages, link with absolute
 URLs to files and headings that exist.
 
@@ -16,15 +15,16 @@ Then it builds, from the files of this checkout:
   `sepahead-ncp-core` from the registry, so it can be packaged only after that crate is published;
   the records list it as pending.
 
-Every artifact is built twice, into two directories, with SOURCE_DATE_EPOCH set to the release
-date, and the script fails if a pair differs: wheels and crates byte for byte, source
-distributions file by file, because setuptools writes the build time into their file times. It
-also fails if an artifact lacks either license text. OUT_DIR then holds the artifacts of the first
-build.
+Every artifact is built twice, into two directories, with a fixed SOURCE_DATE_EPOCH. The script
+normalizes source distributions before comparing all archives byte for byte. It fails if a
+build omits an artifact, if a pair differs, or if an artifact lacks either license text.
+OUT_DIR then holds the artifacts of the first build.
 The records go to `--records` (default OUT_DIR): `SHA256SUMS` and `dependencies.json`, the
-resolved Rust packages of both crates with their versions, checksums, and licenses, and the
-Python requirements. The wheels and the crate depend only on the package files and the release
-date, so a later commit that changes neither the packages nor the lockfiles keeps their checksums.
+resolved Rust packages of both crates and the two source-only adapters with their versions,
+checksums and licenses, and the Python requirements. Compare checksums using the same build toolchain. These local records
+are neither signatures nor provenance of any published archive. With --rust-sbom, the records
+also include unsigned CycloneDX 1.6 JSON inventories of the locked Rust source graphs across
+all targets. These do not describe installed Python dependencies or published binaries.
 """
 
 from __future__ import annotations
@@ -43,17 +43,23 @@ import tarfile
 import tomllib
 import zipfile
 from pathlib import Path
+from typing import Any
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_PACKAGES = {"sepahead-ncp": ROOT / "python", "sepahead-ncp-zenoh": ROOT / "bindings" / "zenoh" / "python"}
 CRATES = {"sepahead-ncp-core": ROOT / "rust", "sepahead-ncp-zenoh": ROOT / "bindings" / "zenoh" / "rust"}
-# The release date of 2.0.0, 2026-11-11T00:00:00Z: the time of every file in the archives. A fixed
-# time, not the commit's, keeps the records valid for every commit with the same package files.
+# These are source-integrated tools, not extra packages to publish to a registry.
+SOURCE_CRATES = {
+    "sepahead-ncp-iceoryx2": ROOT / "bindings" / "iceoryx2",
+    "nest-owner-check": ROOT / "benchmarks" / "nest-campaign" / "rust-owner",
+}
+# The archive timestamp, 2026-11-11T00:00:00Z, is fixed, not a publication date.
 SOURCE_DATE_EPOCH = 1794355200
 
 
 def run(command: list[str], cwd: Path, env: dict[str, str]) -> None:
-    result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
+    result = subprocess.run(command, check=False, cwd=cwd, env=env, capture_output=True, text=True)
     if result.returncode:
         raise SystemExit(f"{' '.join(command)} failed in {cwd}:\n{result.stdout[-2000:]}{result.stderr[-2000:]}")
 
@@ -85,25 +91,35 @@ def export(directory: Path, to: Path) -> None:
         os.chmod(target, 0o755 if source.stat().st_mode & 0o100 else 0o644)
 
 
+def tar_bytes(archive: tarfile.TarFile, member: tarfile.TarInfo) -> bytes:
+    stream = archive.extractfile(member) if member.isfile() else None
+    if stream is None:
+        raise SystemExit(f"expected a regular file in {archive.name!r}: {member.name}")
+    with stream:
+        return stream.read()
+
+
 def normalize_sdist(path: Path) -> None:
     """Rewrite a source distribution with the same files and bytes, in the order of their names,
     with the release date as every time, no owners, and the modes 644 or 755. setuptools writes the
     build time into a source distribution; after this, a rebuild gives the same bytes."""
     with tarfile.open(path) as source:
         members = sorted(source.getmembers(), key=lambda m: m.name)
-        data = {m.name: source.extractfile(m).read() for m in members if m.isfile()}
+        data = {m.name: tar_bytes(source, m) for m in members if m.isfile()}
     buffer = io.BytesIO()
-    with gzip.GzipFile(filename="", mode="wb", fileobj=buffer, mtime=SOURCE_DATE_EPOCH) as compressed:
-        with tarfile.open(fileobj=compressed, mode="w", format=tarfile.PAX_FORMAT) as archive:
-            for member in members:
-                if not (member.isfile() or member.isdir()):
-                    raise SystemExit(f"{path.name}: {member.name} is neither a file nor a directory")
-                member.mtime = SOURCE_DATE_EPOCH
-                member.uid = member.gid = 0
-                member.uname = member.gname = ""
-                member.mode = 0o755 if member.isdir() or member.mode & 0o100 else 0o644
-                member.pax_headers = {}
-                archive.addfile(member, io.BytesIO(data[member.name]) if member.isfile() else None)
+    with (
+        gzip.GzipFile(filename="", mode="wb", fileobj=buffer, mtime=SOURCE_DATE_EPOCH) as compressed,
+        tarfile.open(fileobj=compressed, mode="w", format=tarfile.PAX_FORMAT) as archive,
+    ):
+        for member in members:
+            if not (member.isfile() or member.isdir()):
+                raise SystemExit(f"{path.name}: {member.name} is neither a file nor a directory")
+            member.mtime = SOURCE_DATE_EPOCH
+            member.uid = member.gid = 0
+            member.uname = member.gname = ""
+            member.mode = 0o755 if member.isdir() or member.mode & 0o100 else 0o644
+            member.pax_headers = {}
+            archive.addfile(member, io.BytesIO(data[member.name]) if member.isfile() else None)
     path.write_bytes(buffer.getvalue())
 
 
@@ -129,7 +145,57 @@ def build_once(out: Path, python: str, env: dict[str, str]) -> list[Path]:
     return sorted(p for p in out.iterdir() if p.is_file())
 
 
-def rust_dependencies(crate: Path) -> list[dict]:
+def rust_sbom(packages: list[dict[str, Any]], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Describe the source graph, not a particular build or an installed application.
+
+    Cargo IDs can contain absolute checkout paths. Use them only for lookups, never as
+    exported references. Refuse an unknown source or ambiguous package identity.
+    """
+    index = {(p["name"], p["version"]): p for p in packages}
+    components = {}
+    for package in metadata["packages"]:
+        name, version = package["name"], package["version"]
+        locked = index[name, version]
+        source = locked["source"]
+        if source != (package["source"] or "path") or source not in {
+            "path", "registry+https://github.com/rust-lang/crates.io-index"
+        }:
+            raise SystemExit(f"unrecognized Cargo source for {name} {version}")
+        purl = f"pkg:cargo/{quote(name, safe='')}@{quote(version, safe='')}"
+        component = {
+            "type": "library", "name": name, "version": version, "bom-ref": purl, "purl": purl,
+            "properties": [{"name": "ncp:cargo:source", "value": "local" if source == "path" else "crates.io"}],
+        }
+        if source != "path":
+            if not re.fullmatch(r"[a-f0-9]{64}", locked["checksum"] or ""):
+                raise SystemExit(f"missing Cargo checksum for {name} {version}")
+            component["hashes"] = [{"alg": "SHA-256", "content": locked["checksum"]}]
+        if license_id := locked["license"]:
+            # Cargo's historical slash syntax is a choice between two licenses.
+            component["licenses"] = [{"expression": license_id.strip().replace("/", " OR ")}]
+        components[package["id"]] = component
+    refs = {key: component["bom-ref"] for key, component in components.items()}
+    nodes = metadata["resolve"]["nodes"]
+    if len(set(refs.values())) != len(packages) or set(refs) != {node["id"] for node in nodes}:
+        raise SystemExit("Cargo graph and lockfile do not identify the same unique packages")
+    dependencies = []
+    for node in nodes:
+        component = components[node["id"]]
+        component["properties"].append({"name": "ncp:cargo:features", "value": ",".join(sorted(node["features"]))})
+        edges = sorted({refs[dep["pkg"]] for dep in node["deps"]})
+        dependencies.append({"ref": refs[node["id"]], "dependsOn": edges})
+    return {
+        "bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+        "metadata": {
+            "component": components.pop(metadata["resolve"]["root"]),
+            "properties": [{"name": "ncp:scope", "value": "locked Cargo source graph, all targets"}],
+        },
+        "components": sorted(components.values(), key=lambda item: item["bom-ref"]),
+        "dependencies": sorted(dependencies, key=lambda item: item["ref"]),
+    }
+
+
+def rust_dependencies(crate: Path, sbom: Path | None = None) -> list[dict[str, Any]]:
     """The resolved packages of a crate's lockfile, with the license that `cargo metadata` gives."""
     metadata = json.loads(
         subprocess.run(
@@ -142,7 +208,7 @@ def rust_dependencies(crate: Path) -> list[dict]:
     )
     licenses = {(p["name"], p["version"]): p.get("license") for p in metadata["packages"]}
     lock = tomllib.loads((crate / "Cargo.lock").read_text())
-    return [
+    packages = [
         {
             "name": package["name"],
             "version": package["version"],
@@ -152,6 +218,9 @@ def rust_dependencies(crate: Path) -> list[dict]:
         }
         for package in lock["package"]
     ]
+    if sbom is not None:
+        sbom.write_text(json.dumps(rust_sbom(packages, metadata), indent=1, sort_keys=True) + "\n")
+    return packages
 
 
 def python_spelling(version: str) -> str:
@@ -167,7 +236,7 @@ def check_versions() -> str:
     """Every package has the same version, each binding requires that core version or a later
     compatible one, and the Python SDK names the version in its `implementation`. Returns the
     version, in the Python spelling. Before the tag, the version is the release candidate of the
-    revision of the specification, 2.0.0rc7 in Python and 2.0.0-rc.7 in Rust; the tagged commit
+    revision of the specification, for example 2.0.0rc8 in Python and 2.0.0-rc.8 in Rust; the tagged commit
     says 2.0.0. The requirements are ranges, not exact versions: an exact requirement in a library
     forces every consumer onto that one version of the dependency."""
     python = {n: tomllib.loads((d / "pyproject.toml").read_text())["project"] for n, d in PYTHON_PACKAGES.items()}
@@ -176,7 +245,22 @@ def check_versions() -> str:
     versions |= {f"{n} (Rust)": python_spelling(c["package"]["version"]) for n, c in rust.items()}
     if len(set(versions.values())) != 1:
         raise SystemExit(f"the package versions differ: {versions}")
-    version = python["sepahead-ncp"]["version"]
+    version: str = python["sepahead-ncp"]["version"]
+    # An internally consistent collection of old packages is not this candidate.
+    spec = json.loads((ROOT / "spec" / "ncp2-rules.json").read_text())
+    revision = spec["revision"]
+    if type(revision) is not int or revision <= 0 or version not in ("2.0.0", f"2.0.0rc{revision}"):
+        raise SystemExit(f"package {version} does not match the NCP 2 revision {revision}")
+    rust_version = rust["sepahead-ncp-core"]["package"]["version"]
+    for name, directory in SOURCE_CRATES.items():
+        source = tomllib.loads((directory / "Cargo.toml").read_text())
+        if source["package"]["name"] != name or source["package"]["publish"] is not False:
+            raise SystemExit(f"{name}: expected a source-only package")
+        if name == "sepahead-ncp-iceoryx2":
+            if source["package"]["version"] != rust_version or source["dependencies"]["sepahead-ncp-core"]["version"] != rust_version:
+                raise SystemExit("the IPC adapter does not match the Python and Rust SDK version")
+        elif source["dependencies"]["ncp"].get("version") != f"={rust_version}":
+            raise SystemExit(f"{name}: the experimental host uses a different core version")
     major = int(version.split(".")[0])
     if f"sepahead-ncp>={version},<{major + 1}" not in python["sepahead-ncp-zenoh"]["dependencies"]:
         raise SystemExit(f"the Python binding does not require sepahead-ncp>={version},<{major + 1}")
@@ -228,7 +312,7 @@ def check_artifact_licenses(artifacts: list[Path]) -> None:
                     data = archive.read(members[0])
             else:
                 with tarfile.open(artifact) as archive:
-                    data = archive.extractfile(members[0]).read()
+                    data = tar_bytes(archive, archive.getmember(members[0]))
             if data != (ROOT / name).read_bytes():
                 raise SystemExit(f"{artifact.name}: {members[0]} differs from {name}")
 
@@ -266,20 +350,33 @@ def main() -> None:
     parser.add_argument("out", type=Path)
     parser.add_argument("--records", type=Path)
     parser.add_argument("--python", default=sys.executable)
+    parser.add_argument("--rust-sbom", action="store_true", help="write unsigned Rust source inventories (CycloneDX 1.6)")
     args = parser.parse_args()
+    # Each subprocess changes directory. Anchor both paths at the caller's working
+    # directory without following the interpreter symlink out of a virtualenv.
+    args.out = args.out.absolute()
+    python = shutil.which(args.python)
+    if python is None:
+        raise SystemExit(f"cannot find Python interpreter: {args.python}")
     if args.out.exists():
         raise SystemExit(f"{args.out} exists; give a new directory")
-    check_versions()
+    version = check_versions()
     check_license_copies()
     check_readme_links()
     os.umask(0o022)
     epoch = str(SOURCE_DATE_EPOCH)
     env = dict(os.environ, SOURCE_DATE_EPOCH=epoch, PYTHONDONTWRITEBYTECODE="1")
-    first = build_once(args.out / "first", args.python, env)
-    second = build_once(args.out / "second", args.python, env)
-    names = [p.name for p in first]
-    if names != [p.name for p in second]:
-        raise SystemExit(f"the builds made different files: {names} and {[p.name for p in second]}")
+    first = build_once(args.out / "first", os.path.abspath(python), env)
+    second = build_once(args.out / "second", os.path.abspath(python), env)
+    # Agreement between two incomplete builds must not count as a reproduction.
+    expected = {f"sepahead-ncp-core-{version.replace('rc', '-rc.')}.crate"}
+    for package in PYTHON_PACKAGES:
+        stem = f"{package.replace('-', '_')}-{version}"
+        expected.update({f"{stem}.tar.gz", f"{stem}-py3-none-any.whl"})
+    for build in (first, second):
+        names = [p.name for p in build]
+        if names != sorted(expected):
+            raise SystemExit(f"expected {sorted(expected)}, built {names}")
     differing = [a.name for a, b in zip(first, second, strict=True) if sha256(a) != sha256(b)]
     if differing:
         raise SystemExit(f"two builds differ: {differing}")
@@ -302,7 +399,14 @@ def main() -> None:
         "artifacts": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in artifacts},
         "pending": {"sepahead-ncp-zenoh (crate)": "packaged after sepahead-ncp-core is published"},
         "python": python_requirements,
-        "rust": {name: rust_dependencies(directory) for name, directory in CRATES.items()},
+        "rust": {
+            name: rust_dependencies(directory, records / f"{name}.cdx.json" if args.rust_sbom else None)
+            for name, directory in CRATES.items()
+        },
+        "source_only": {
+            name: rust_dependencies(directory, records / f"{name}.cdx.json" if args.rust_sbom else None)
+            for name, directory in SOURCE_CRATES.items()
+        },
         "sdist_files": sdists,
     }
     (records / "dependencies.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")

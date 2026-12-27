@@ -1,0 +1,276 @@
+{
+  "plan_sha256": {
+    "3.10.0": "21cdce19aced0ec8c1346706fd5e313cf1b38578be0b512c4cb531766afc210f",
+    "3.11.0": "b6203d8789dcadc5aaa159449524be8ccd8d49e370a2528855ff55dd93fb9ad3",
+    "music": "4bb40ecf529e6cee7b1809b7894e5fbdc473732fdc5d423b4894acec9a2f58b4"
+  },
+  "plans": {
+    "3.10.0": {
+      "extension_sha256": "d7c9e73630d3806683e4085c9477dac94eacb4fbdc2495614b4178541835ce3d",
+      "nest": "3.10.0",
+      "numpy": "1.26.4",
+      "pilot": false,
+      "python": "3.11.15",
+      "revision": "51de40f4ba00d39da3d9f55898903bb7bde256dd",
+      "schedule": [
+        [
+          20261271,
+          1
+        ],
+        [
+          20261271,
+          2
+        ],
+        [
+          20261272,
+          1
+        ],
+        [
+          20261272,
+          2
+        ],
+        [
+          20261273,
+          1
+        ],
+        [
+          20261273,
+          2
+        ],
+        [
+          20261274,
+          1
+        ],
+        [
+          20261274,
+          2
+        ],
+        [
+          20261275,
+          1
+        ],
+        [
+          20261275,
+          2
+        ]
+      ],
+      "sources": {
+        "benchmarks/nest-campaign/harness/networks.py": "fab8f5c03311cc9ff4e8c11b9ddaa38a4fb27e9c16ea5385eab50854542c27ef",
+        "benchmarks/nest-campaign/harness/networks7.py": "4903384801a95006c0024c1b8b359cd18c77e6d95e5614da10dea518ed2368d0",
+        "benchmarks/nest-campaign/rust-owner/Cargo.lock": "6307577e42a3cec0b8df2d1d51fd9a6080cf97d1d8afb075385aa7bcd78008aa",
+        "benchmarks/nest-campaign/rust-owner/Cargo.toml": "e485b0d2ec677d4208872804ddacce4ec7e6c3e7759469b8a36949deac2c771b",
+        "benchmarks/nest-campaign/rust-owner/PROTOCOL.md": "8cbef5d60d3fbad5cd2507d5f0f29b9a80f1232c6e571b716f9bbac03b4bdfda",
+        "benchmarks/nest-campaign/rust-owner/build.rs": "861521e017689a746f21d0185d9f2d95d97b2af3f02a7e4a9538e121bbf47df7",
+        "benchmarks/nest-campaign/rust-owner/checks.py": "2c713f56d953ce42d97fb0fa8bbc45e23da5b3e819789169e18abfafeebb86c1",
+        "benchmarks/nest-campaign/rust-owner/contract.json": "76c917339f627b31b0a84ba2173901dbc88efde6027c3cae59d42f473fc06fa2",
+        "benchmarks/nest-campaign/rust-owner/run.py": "3f032fb095c412a220688f69e50674e2ef2a5f38b4bdc2b243e9000956976f45",
+        "benchmarks/nest-campaign/rust-owner/src/lib.rs": "eac41f43a623950a0aaedfd2420a8f898c986a4274e6edaf7110c4ff0345f0b9",
+        "benchmarks/nest-campaign/rust-owner/worker.py": "8348cda23a07430ea27c8e55e3a0025424790665ce61ebd9ac7d46b65765afbe",
+        "benchmarks/nest-campaign/step-replay/compare.py": "334212f4498196f25fa7ea0242c4cdb0b60c40ab85f3800033aaa5818fccf9b0",
+        "python/ncp/__init__.py": "a651b6c39d423691e1239ed286c2e72646fbec6329aa63cc886954f82422de84",
+        "python/ncp/__main__.py": "0409d20b848e72b4bad0f2eb72ce9e0634edf6e4332477e4a810d5465e387370",
+        "python/ncp/binding.py": "242751bc18b2b9a460254286af40e3c25e1a0796cee45f6010525b28d12f93ba",
+        "python/ncp/client.py": "5e7fee7d02cecd6384e9ecac55eebf5bb5266d042b0ec51a9a2479ad9f095a6a",
+        "python/ncp/conformance.py": "1bfc34ad1a4295680e6cbe87f1f3017d9ad75bb831cda418434ce67cc9b1e94f",
+        "python/ncp/contract.py": "17ef7b1f0a67f47d41472ea5aa7e338d9885d2967a06da9384a44c99eee45e2f",
+        "python/ncp/events.py": "f1596b8d40ea60d16c057c6f36b8efc08583de4be8c4b25077f70c983602d656",
+        "python/ncp/frame.py": "1d38c6e7b1aa96562c8bb72fdec5e424a9761051810360841f119912efc060bd",
+        "python/ncp/lockstep.py": "486abe91dd69e4c33f0008050d7b180bd907f54070ff78aee2c2a8f08c3a3356",
+        "python/ncp/messages.py": "ff52160ed4797eb638a9dadaaa522df0266a3412edd2f00c3129aa0b8d54b1f2",
+        "python/ncp/owner.py": "d79376f38c2d344e15ef6822bd72c9ccc0eee3b8c1cb7c21db02b0645bdeab40",
+        "python/ncp/rounds.py": "6c0d2ac443ce801eb274aeca556f1bae22ccaf62b58028d33cef6d25114d0b5e",
+        "python/ncp/stream.py": "919db8888b606730ad0af23f98b3e3943c1bb554a6eb0b0124c2517ea0805bfd",
+        "python/ncp/transcript.py": "793d1e40fd9e03f14bf24933dbd23b9805cf3a8c85dc3855df031d0f57670758",
+        "rust/Cargo.toml": "5aca724d7fc58f20eb780b8e620598ff0e5088ae801951456fdf5d333ece1ece",
+        "rust/src/binding.rs": "afe9802759a52ed1564c9ccdfbbc9f6a31a4bb5bd9bce1a818a46322a275fd2f",
+        "rust/src/client.rs": "01785b298a55833647c5fc4d5bfff4e08557d7416b528858c56e15726a9b7f38",
+        "rust/src/contract.rs": "a59933e4ef6d6fce9441f42b09aa2f8f4edf01a7834c88b6c1157fd6963a1ea3",
+        "rust/src/events.rs": "d3f0e82436b4f4669f6176e506a5c079d8731f1579b2c7edadc706f887aa39f5",
+        "rust/src/frame.rs": "36bd9836c2dea7779424968e194d33f40266c4ca39d770d324d57c64dbbc019f",
+        "rust/src/lib.rs": "2b2fa62d3dce5a04b7e0594dba2fa2b48a3e9cab1024ab9cc67f7ed7f505afb0",
+        "rust/src/lockstep.rs": "891911e00f9bd6cfe05b44e4ad9468555b0532d27ea8344f4cf7df3920828553",
+        "rust/src/messages.rs": "365f5190e3e1440b2a7e810409e308d5badbb7dc3e4b007e17ee85fb5fc1b8de",
+        "rust/src/owner.rs": "3c2f758d476d83d537e39b595f3aa7af8173c717e53edb4d9db83a37e98c1f4d",
+        "rust/src/rounds.rs": "e850558d07da27ca21c9e04c05b629f6177d607ba07c7779a7001eacc0a4c070",
+        "rust/src/stream.rs": "233c46cb5c9ba1d72094980137f717edbede924f577906eb8ac7286915d38be1",
+        "rust/src/transcript.rs": "dcb8a5051b896fabfd2205f0108a42dd11593224c75a4923403551c3fb073331"
+      }
+    },
+    "3.11.0": {
+      "extension_sha256": "9a52dd29c96532e33772237dcf0df9c40ba8d8c727d78db107ab4401f8432779",
+      "nest": "3.11.0",
+      "numpy": "2.4.6",
+      "pilot": false,
+      "python": "3.11.13",
+      "revision": "51de40f4ba00d39da3d9f55898903bb7bde256dd",
+      "schedule": [
+        [
+          20261271,
+          1
+        ],
+        [
+          20261271,
+          2
+        ],
+        [
+          20261272,
+          1
+        ],
+        [
+          20261272,
+          2
+        ],
+        [
+          20261273,
+          1
+        ],
+        [
+          20261273,
+          2
+        ],
+        [
+          20261274,
+          1
+        ],
+        [
+          20261274,
+          2
+        ],
+        [
+          20261275,
+          1
+        ],
+        [
+          20261275,
+          2
+        ]
+      ],
+      "sources": {
+        "benchmarks/nest-campaign/harness/networks.py": "fab8f5c03311cc9ff4e8c11b9ddaa38a4fb27e9c16ea5385eab50854542c27ef",
+        "benchmarks/nest-campaign/harness/networks7.py": "4903384801a95006c0024c1b8b359cd18c77e6d95e5614da10dea518ed2368d0",
+        "benchmarks/nest-campaign/rust-owner/Cargo.lock": "6307577e42a3cec0b8df2d1d51fd9a6080cf97d1d8afb075385aa7bcd78008aa",
+        "benchmarks/nest-campaign/rust-owner/Cargo.toml": "e485b0d2ec677d4208872804ddacce4ec7e6c3e7759469b8a36949deac2c771b",
+        "benchmarks/nest-campaign/rust-owner/PROTOCOL.md": "8cbef5d60d3fbad5cd2507d5f0f29b9a80f1232c6e571b716f9bbac03b4bdfda",
+        "benchmarks/nest-campaign/rust-owner/build.rs": "861521e017689a746f21d0185d9f2d95d97b2af3f02a7e4a9538e121bbf47df7",
+        "benchmarks/nest-campaign/rust-owner/checks.py": "2c713f56d953ce42d97fb0fa8bbc45e23da5b3e819789169e18abfafeebb86c1",
+        "benchmarks/nest-campaign/rust-owner/contract.json": "76c917339f627b31b0a84ba2173901dbc88efde6027c3cae59d42f473fc06fa2",
+        "benchmarks/nest-campaign/rust-owner/run.py": "3f032fb095c412a220688f69e50674e2ef2a5f38b4bdc2b243e9000956976f45",
+        "benchmarks/nest-campaign/rust-owner/src/lib.rs": "eac41f43a623950a0aaedfd2420a8f898c986a4274e6edaf7110c4ff0345f0b9",
+        "benchmarks/nest-campaign/rust-owner/worker.py": "8348cda23a07430ea27c8e55e3a0025424790665ce61ebd9ac7d46b65765afbe",
+        "benchmarks/nest-campaign/step-replay/compare.py": "334212f4498196f25fa7ea0242c4cdb0b60c40ab85f3800033aaa5818fccf9b0",
+        "python/ncp/__init__.py": "a651b6c39d423691e1239ed286c2e72646fbec6329aa63cc886954f82422de84",
+        "python/ncp/__main__.py": "0409d20b848e72b4bad0f2eb72ce9e0634edf6e4332477e4a810d5465e387370",
+        "python/ncp/binding.py": "242751bc18b2b9a460254286af40e3c25e1a0796cee45f6010525b28d12f93ba",
+        "python/ncp/client.py": "5e7fee7d02cecd6384e9ecac55eebf5bb5266d042b0ec51a9a2479ad9f095a6a",
+        "python/ncp/conformance.py": "1bfc34ad1a4295680e6cbe87f1f3017d9ad75bb831cda418434ce67cc9b1e94f",
+        "python/ncp/contract.py": "17ef7b1f0a67f47d41472ea5aa7e338d9885d2967a06da9384a44c99eee45e2f",
+        "python/ncp/events.py": "f1596b8d40ea60d16c057c6f36b8efc08583de4be8c4b25077f70c983602d656",
+        "python/ncp/frame.py": "1d38c6e7b1aa96562c8bb72fdec5e424a9761051810360841f119912efc060bd",
+        "python/ncp/lockstep.py": "486abe91dd69e4c33f0008050d7b180bd907f54070ff78aee2c2a8f08c3a3356",
+        "python/ncp/messages.py": "ff52160ed4797eb638a9dadaaa522df0266a3412edd2f00c3129aa0b8d54b1f2",
+        "python/ncp/owner.py": "d79376f38c2d344e15ef6822bd72c9ccc0eee3b8c1cb7c21db02b0645bdeab40",
+        "python/ncp/rounds.py": "6c0d2ac443ce801eb274aeca556f1bae22ccaf62b58028d33cef6d25114d0b5e",
+        "python/ncp/stream.py": "919db8888b606730ad0af23f98b3e3943c1bb554a6eb0b0124c2517ea0805bfd",
+        "python/ncp/transcript.py": "793d1e40fd9e03f14bf24933dbd23b9805cf3a8c85dc3855df031d0f57670758",
+        "rust/Cargo.toml": "5aca724d7fc58f20eb780b8e620598ff0e5088ae801951456fdf5d333ece1ece",
+        "rust/src/binding.rs": "afe9802759a52ed1564c9ccdfbbc9f6a31a4bb5bd9bce1a818a46322a275fd2f",
+        "rust/src/client.rs": "01785b298a55833647c5fc4d5bfff4e08557d7416b528858c56e15726a9b7f38",
+        "rust/src/contract.rs": "a59933e4ef6d6fce9441f42b09aa2f8f4edf01a7834c88b6c1157fd6963a1ea3",
+        "rust/src/events.rs": "d3f0e82436b4f4669f6176e506a5c079d8731f1579b2c7edadc706f887aa39f5",
+        "rust/src/frame.rs": "36bd9836c2dea7779424968e194d33f40266c4ca39d770d324d57c64dbbc019f",
+        "rust/src/lib.rs": "2b2fa62d3dce5a04b7e0594dba2fa2b48a3e9cab1024ab9cc67f7ed7f505afb0",
+        "rust/src/lockstep.rs": "891911e00f9bd6cfe05b44e4ad9468555b0532d27ea8344f4cf7df3920828553",
+        "rust/src/messages.rs": "365f5190e3e1440b2a7e810409e308d5badbb7dc3e4b007e17ee85fb5fc1b8de",
+        "rust/src/owner.rs": "3c2f758d476d83d537e39b595f3aa7af8173c717e53edb4d9db83a37e98c1f4d",
+        "rust/src/rounds.rs": "e850558d07da27ca21c9e04c05b629f6177d607ba07c7779a7001eacc0a4c070",
+        "rust/src/stream.rs": "233c46cb5c9ba1d72094980137f717edbede924f577906eb8ac7286915d38be1",
+        "rust/src/transcript.rs": "dcb8a5051b896fabfd2205f0108a42dd11593224c75a4923403551c3fb073331"
+      }
+    },
+    "music": {
+      "mpi": "mpiexec (Open MPI) 5.0.10",
+      "music": "1.2.1",
+      "python": "3.11.15",
+      "revision": "51de40f4ba00d39da3d9f55898903bb7bde256dd",
+      "schedule": [
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261281,
+          "threads": 1
+        },
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261281,
+          "threads": 2
+        },
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261282,
+          "threads": 1
+        },
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261282,
+          "threads": 2
+        },
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261283,
+          "threads": 1
+        },
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261283,
+          "threads": 2
+        },
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261284,
+          "threads": 1
+        },
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261284,
+          "threads": 2
+        },
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261285,
+          "threads": 1
+        },
+        {
+          "cells": 128,
+          "duration_ms": 100,
+          "seed": 20261285,
+          "threads": 2
+        }
+      ],
+      "sources": {
+        "harness/music_config.template": "e5fd63174f88b1c994dbbb014262a07d47fb1773e04671f345a7baed2f9f86d1",
+        "harness/networks.py": "fab8f5c03311cc9ff4e8c11b9ddaa38a4fb27e9c16ea5385eab50854542c27ef",
+        "music-threads/music_peer.py": "70446b418324fbeaa5d6f0c2581f3194030052710c6a94ad43d7f82bb9c27be4",
+        "rust-owner/MUSIC-PROTOCOL.md": "faa77b2df8c7128f19e1f9f1cfde794959deb7c8835d6c08d37a54b6ed9b4054",
+        "rust-owner/PROTOCOL.md": "8cbef5d60d3fbad5cd2507d5f0f29b9a80f1232c6e571b716f9bbac03b4bdfda",
+        "rust-owner/music_link.py": "6f6073312bc81ab146653b4d2516be55f05a679cd6c086ae004fe65ab8fdf298",
+        "rust-owner/music_source.py": "22ad12fd6b6f658c696a966ecc9f1d0ce5124d7b65503773248a60906a2e5bfe"
+      }
+    }
+  },
+  "records": {
+    "music.jsonl.xz": "21abd914f700726fed0633a87c3ea68f0b2b5fdca02b3c68c691cca3f8a2dc7b",
+    "owners.jsonl.xz": "ead46dd1c1b918127bd173fc48f7d8e72b0346d4e2ada8651222cb87f943b80d"
+  },
+  "tools": {
+    "controls.py": "5f19bdbcefb24bd3f18ff880f1281ae5c2ae5b95fec1c04b346497eedf47f013",
+    "retained.py": "93bdd4ff48622fef1fa82e7a951485f1da76b35b4193f287b9a6be72f5d5b1ab"
+  }
+}

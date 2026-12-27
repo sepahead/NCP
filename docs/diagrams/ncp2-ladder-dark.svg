@@ -79,7 +79,7 @@
 <path d="M362 1114 L362 1148" fill="none" stroke="#34CEB7" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-ladder-arrow-turquoise)"/>
 <path d="M362 1210 L362 1244" fill="none" stroke="#34CEB7" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-ladder-arrow-turquoise)"/>
 <path d="M362 1314 L362 1348" fill="none" stroke="#34CEB7" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-ladder-arrow-turquoise)"/>
-<text x="1458.6" y="43.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">REVISION 7</text>
+<text x="1458.6" y="43.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">REVISION 8</text>
 <text x="52" y="46" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">NCP 2 OWNER RULES</text>
 <text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">At the first yes, take the arrow to the right</text>
 <text x="122" y="180" class="s" font-size="25" fill="#F2F1ED" font-weight="600">reject the frame</text>
@@ -93,7 +93,7 @@
 <text x="750" y="352" class="s" font-size="25" fill="#F2F1ED" font-weight="600">rejected: wrong_protocol</text>
 <text x="92" y="464.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">3</text>
 <text x="130" y="465" class="s" font-size="26" fill="#F2F1ED" font-weight="700">Does the owner hold no session?</text>
-<text x="750" y="446" class="s" font-size="25" fill="#F2F1ED" font-weight="600">open with seq 0: start a session (section 7.1)</text>
+<text x="750" y="446" class="s" font-size="25" fill="#F2F1ED" font-weight="600">open with seq 0: check section 7.1</text>
 <text x="750" y="480" class="s" font-size="25" fill="#F2F1ED" font-weight="600">otherwise rejected: not_open; ended: session_expired</text>
 <text x="92" y="577.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">4</text>
 <text x="130" y="578" class="s" font-size="26" fill="#F2F1ED" font-weight="700">Is it another session?</text>
@@ -120,8 +120,8 @@
 <text x="84" y="1288" class="s" font-size="25" fill="#F2F1ED" font-weight="600">11   Admit the request. Release the previous reply. Set high to the new sequence number.</text>
 <text x="90" y="1407.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">12</text>
 <text x="122" y="1408" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Decide whether to execute</text>
-<text x="78" y="1466" class="r" font-size="25" fill="#F2F1ED">The owner calls the application at most once. close and ncp.ping need no application, and a feature operation of an enabled feature</text>
-<text x="78" y="1499" class="r" font-size="25" fill="#F2F1ED">goes to its profile.</text>
+<text x="78" y="1466" class="r" font-size="25" fill="#F2F1ED">Check the body without changing application state. An operation can start at most once for this wire request. A failure after a</text>
+<text x="78" y="1499" class="r" font-size="25" fill="#F2F1ED">start cannot become a decline. close and ncp.ping do not call the application.</text>
 <text x="94" y="1555" class="s" font-size="25" fill="#F2F1ED" font-weight="600">ok: the result</text>
 <text x="822" y="1555" class="s" font-size="25" fill="#F2F1ED" font-weight="600">declined: unknown_op, body_invalid, conflict</text>
 <text x="94" y="1609" class="s" font-size="25" fill="#F2F1ED" font-weight="600">ended: result_too_large</text>

@@ -16,9 +16,14 @@ import csv
 from hashlib import sha256
 import json
 import lzma
-from statistics import mean
+from statistics import mean, median
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from xml.sax.saxutils import escape
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gen_diagrams import NOT_CERTIFICATION, accessibility_problems
 
 import matplotlib
 
@@ -38,20 +43,20 @@ THEMES = {
         "border": "#d6d4ca",
         "ink": "#111110",
         "ink2": "#454440",
-        "muted": "#6e6c66",
+        "muted": "#62615b",
         "grid": "#e5e3db",
         "axis": "#bdbbb0",
         "blue": "#1f64bf",
         "blue_soft": "#dce9fb",
-        "orange": "#d95724",
+        "orange": "#ae3d10",
         "orange_soft": "#fde4d8",
-        "teal": "#0d8574",
+        "teal": "#066e60",
         "teal_soft": "#d7f2ed",
         "purple": "#6d48c4",
         "purple_soft": "#ebe3fc",
-        "gold": "#a8740e",
+        "gold": "#855a04",
         "gold_soft": "#f9edd0",
-        "green": "#1b7c4a",
+        "green": "#15683f",
         "green_soft": "#daf3e5",
         "slate": "#5f646d",
         "red": "#c43838",
@@ -66,13 +71,13 @@ THEMES = {
         "muted": "#95938b",
         "grid": "#2d2d2a",
         "axis": "#4a4a44",
-        "blue": "#549dff",
+        "blue": "#78b4ff",
         "blue_soft": "#1b2e47",
         "orange": "#f47e4e",
         "orange_soft": "#3d2217",
         "teal": "#2ec7b0",
         "teal_soft": "#153631",
-        "purple": "#ae8eff",
+        "purple": "#bda4ff",
         "purple_soft": "#2c2247",
         "gold": "#eab848",
         "gold_soft": "#3b2f14",
@@ -169,23 +174,69 @@ def add_header_footer(
     )
 
 
+DESCRIPTIONS = {
+    "ncp2-architecture": (
+        "NCP 2 exchanges and evidence boundaries",
+        "One live owner retains its last admitted reply. A new request can repeat an action. Model proofs, bounded tests, fault logs and simulation records answer different questions.",
+    ),
+    "ncp2-latency-comparison": (
+        "Small and large calls on one computer",
+        "Three studies show median round trips by payload and carrier. The services differ. The Python pipe failed the every-block comparison against HTTP at 1,788 spikes.",
+    ),
+    "ncp2-speed-evolution": (
+        "Pipe latency across ten builds",
+        "The historical curve excludes seven Python runs. With all runs, the last Python median is 0.909 times the first. Stacked differences between programs are estimates, not timed components.",
+    ),
+    "ncp2-reliability-faults": (
+        "Session outcomes and uncertain starts",
+        "Fault campaigns 10 through 12 recorded starts for 3,611 of 4,296 uncertain steps. A recorded start does not show that the application completed the step.",
+    ),
+    "ncp2-nest-coupling": (
+        "NEST records and step costs on one computer",
+        "Both clients matched all 216 whole-run references. A separate timing study subtracts owner work. Its result cannot reverse the failed wall-time target.",
+    ),
+    "ncp2-music-trains": (
+        "Spike trains recorded by NEST and received through MUSIC",
+        "One build repeated entire spike trains with multiple threads. At four threads only 250 of 1,000 channels matched the recorder. This link did not use NCP.",
+    ),
+    "ncp2-reply-boundaries": (
+        "Why a spike must arrive in the correct reply",
+        "Both clients matched the observed device reads. Moving one spike from reply 12 to 13 in a constructed example changes the decision but not the total.",
+    ),
+}
+
+
 def save_figure(
     fig: plt.Figure,
     out_dir: Path,
     name: str,
     theme_name: str,
     preview_dir: Path | None,
+    labels: tuple[str, str] | None = None,
 ) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     svg_path = out_dir / f"{name}-{theme_name}.svg"
-    fig.savefig(
-        svg_path,
-        format="svg",
-        metadata={"Date": None, "Creator": None},
+    from io import StringIO
+
+    output = StringIO()
+    fig.savefig(output, format="svg", metadata={"Date": None, "Creator": None})
+    # Keep paths and their separators intact. Drop the external DTD and add
+    # direct-view labels, independent of the Markdown image alternative.
+    _, root, document = output.getvalue().partition("<svg ")
+    if not root:
+        raise ValueError("missing SVG root")
+    attrs, _, body = document.partition(">")
+    title, description = labels or DESCRIPTIONS[name]
+    svg = (
+        f'<svg xml:lang="en" role="img" aria-labelledby="title desc" {attrs}>\n'
+        f' <title id="title">{escape(title)}</title>\n'
+        f' <desc id="desc">{escape(description)} NCP 2 is UNRELEASED. {NOT_CERTIFICATION}</desc>{body}'
     )
-    # Strip line-end padding from path commands. Preserve all separators.
-    lines = svg_path.read_text(encoding="utf-8").splitlines()
-    svg_path.write_text("".join(line.rstrip() + "\n" for line in lines), encoding="utf-8")
+    svg = "".join(line.rstrip() + "\n" for line in svg.splitlines())
+    problems = accessibility_problems(svg_path.name, svg)
+    if problems:
+        raise ValueError(problems)
+    svg_path.write_text(svg, encoding="utf-8")
     if preview_dir is not None:
         preview_dir.mkdir(parents=True, exist_ok=True)
         png_path = preview_dir / f"{name}-{theme_name}.png"
@@ -201,10 +252,10 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
     add_header_footer(
         fig,
         theme,
-        "NCP 2.0 Release Candidate (Rev 7) · System Design & Evidence",
+        "NCP 2   /   Revision 7   /   Evidence snapshot, December 2026",
         "What the protocol does and how to check it",
         "A client can stop waiting before a reply arrives. Separate the execution record from the answer that the client can give.",
-        "Dec 2026 SDKs (c07127c / 93fa84a) · Lean axioms: {propext, Classical.choice, Quot.sound} only · Explicit SafeRestarts + counterexamples (formal/AUDIT.md) · Single-host benchmarks.",
+        "Sources: docs/NCP-2-EVIDENCE.md and formal/README.md · Timings and fault trials: c07127c and 93fa84a · A model proof does not verify deployed code.",
     )
 
     # Left panel: Modular Architecture (coordinates 0..100 x 0..100)
@@ -258,7 +309,7 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
             theme["blue"],
             "HOW A STEP RUNS",
             "The owner keeps the last admitted reply. An exact copy can get it again.",
-            "After a fault the client can report ran, did not run, or possibly ran.",
+            "A start does not prove completion. A new request can repeat the action.",
         ),
     ]
 
@@ -301,7 +352,7 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_l.text(
         1.2,
         1.8,
-        "Core deps: Python = stdlib only (0) · Rust = 5 crates (serde, serde_json, sha2, socket2, getrandom)",
+        "One authority for each mutable world. A new opening requires a fresh nonce.",
         fontsize=7.0,
         color=theme["muted"],
         va="center",
@@ -333,14 +384,14 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
             theme["blue"],
             theme["blue_soft"],
             "LEAN 4 MODELS",
-            "48 protocol claims and 6 checks on observable state",
-            "Each of 51 selected changes to a model disrupts its target proof.",
+            "A restart with the same history needs evidence.",
+            "SafeRestarts excludes unaccounted starts after the saved state.",
         ),
         (
             60.5,
             theme["purple"],
             theme["purple_soft"],
-            "BOUNDED SEARCHES OF SDK BEHAVIOUR",
+            "BOUNDED STATE SEARCHES",
             "Core states   /   5.15 million in Python and 35,947 in Rust",
             "Python also covers 13.6 million Lockstep states and 1,862 Rounds states.",
         ),
@@ -350,7 +401,7 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
             theme["teal_soft"],
             "COMPARISON WITH THE MODEL AND BETWEEN DECODERS",
             "20,000 owner traces and 24 client or transcript cases",
-            "Both owners match the model. The decoders agree on 200,000 test frames.",
+            "Agreement in these cases does not establish general equivalence.",
         ),
         (
             23.5,
@@ -358,15 +409,15 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
             theme["orange_soft"],
             "FAULTS IN RUNNING PROCESSES",
             f"{fault_total:,} fault trials (Pipes, Unix, TCP, Zenoh) + {soak_calls/1e6:.1f}M soak calls",
-            "9,330 step schedules. Of these, 841 have no step report or start.",
+            f"{data['coverage']['combined']['empty']:,} step schedules lack both a step report and a logged start.",
         ),
         (
             5.0,
             theme["green"],
             theme["green_soft"],
             "NETWORK SIMULATION WITH NEST",
-            f"Two hosts match {nest_tot['reference_spikes']/1e6:.2f} million reference spikes each",
-            f"216 whole runs with 1 to 8 threads. A separate wall time test fails (G3).",
+            f"Two clients match {nest_tot['reference_spikes']/1e6:.2f} million reference spikes each",
+            "216 whole-run references. The separate wall time target failed (G3).",
         ),
     ]
 
@@ -392,12 +443,12 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
         ax_r.add_patch(pill)
         ax_r.text(5.2, y + 13.6, heading, fontsize=7.6, fontweight="bold", color=color, va="top")
         ax_r.text(5.2, y + 8.7, metric, fontsize=7.8, fontweight="bold", color=theme["ink"], va="top")
-        ax_r.text(5.2, y + 4.1, detail, fontsize=6.7, color=theme["ink2"], va="top")
+        ax_r.text(5.2, y + 4.1, detail, fontsize=7.7, color=theme["ink2"], va="top")
 
     ax_r.text(
         1.2,
         1.8,
-        "Scope: single-host tests; multi-host WAN, external 2nd impl & security audit remain NOT RUN.",
+        "Not tested here: multiple hosts, independent implementation or external review.",
         fontsize=6.7,
         color=theme["muted"],
         va="center",
@@ -415,8 +466,8 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
         theme,
         "Latency on one computer   /   c07127c",
         "What does one request cost with different links and checks?",
-        "Apple M4 Max · Medians of three blocks · 12 bytes per spike. The programs use different links and provide different services. See protocol 6 for the failed H5 and R1 tests.",
-        "Sources: benchmarks/comparison/results-6 (Protocol 6), benchmarks/equivalent-baseline/results, benchmarks/zenoh-benchmark/results. Lower is faster.",
+        "Apple M4 Max · Median of three run medians · Different services. H5 and R1 failed: plain HTTP beat the Python pipe in two of three blocks at 1,788 spikes.",
+        "Sources: comparison 6, layered baseline 1 and Zenoh 1 · A and C: spike array sizes, 12 bytes per spike, excluding envelopes. B: DIY line counts in parentheses.",
     )
 
     # Explicit non-overlapping panel boxes with generous gutter for Panel B's y-tick labels
@@ -428,7 +479,7 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
     c6 = data["comp6"]["configurations"]
     sizes = [0, 127, 1788, 87381]
     x = np.arange(len(sizes))
-    size_labels = ["~16 B\n(0/call)", "1.5 KiB\n(127/call)", "21 KiB\n(1,788/call)", "1 MiB\n(87,381/call)"]
+    size_labels = ["0 spikes\n(no array)", "1.5 KiB\n(127/call)", "21 KiB\n(1,788/call)", "1 MiB\n(87,381/call)"]
 
     def series6(arm: str) -> list[float]:
         return [c6[f"{arm}-n{n}"]["statistic_us"] for n in sizes]
@@ -492,10 +543,10 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
     style_axes(ax_b, theme, grid_axis="x")
 
     rows_b = [
-        ("Rust DIY L0 raw (16 SLOC)", eq["diy-rs-pipe-l0-n0"]["median_us"], eq["diy-rs-pipe-l0-n1788"]["median_us"], theme["muted"]),
-        ("Rust DIY L1 +SHA (39 SLOC)", eq["diy-rs-pipe-l1-n0"]["median_us"], eq["diy-rs-pipe-l1-n1788"]["median_us"], theme["slate"]),
+        ("Rust DIY L0 raw (16)", eq["diy-rs-pipe-l0-n0"]["median_us"], eq["diy-rs-pipe-l0-n1788"]["median_us"], theme["muted"]),
+        ("Rust DIY L1 +SHA (39)", eq["diy-rs-pipe-l1-n0"]["median_us"], eq["diy-rs-pipe-l1-n1788"]["median_us"], theme["slate"]),
         (f"Rust DIY L2 +verdicts ({sloc['rust_diy']['cumulative']['L2']})", eq["diy-rs-pipe-l2-n0"]["median_us"], eq["diy-rs-pipe-l2-n1788"]["median_us"], theme["teal"]),
-        (f"Rust DIY L3 +tx ({sloc['rust_diy']['cumulative']['L3']})", eq["diy-rs-pipe-l3-n0"]["median_us"], eq["diy-rs-pipe-l3-n1788"]["median_us"], theme["purple"]),
+        (f"Rust DIY L3 +log ({sloc['rust_diy']['cumulative']['L3']})", eq["diy-rs-pipe-l3-n0"]["median_us"], eq["diy-rs-pipe-l3-n1788"]["median_us"], theme["purple"]),
         ("NCP 2 Rust (core)", eq["ncp2-rs-pipe-n0"]["median_us"], eq["ncp2-rs-pipe-n1788"]["median_us"], theme["blue"]),
         ("NCP 2 Rust + Tap", eq["ncp2-rs-pipe-transcript-n0"]["median_us"], eq["ncp2-rs-pipe-transcript-n1788"]["median_us"], theme["blue"]),
         (f"Py DIY L2 ZMQ ({sloc['python_diy']['cumulative']['L2']})", eq["diy-py-zmq-l2-n0"]["median_us"], eq["diy-py-zmq-l2-n1788"]["median_us"], theme["red"]),
@@ -510,7 +561,7 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
     v17 = [r[2] for r in rows_b]
     cols_b = [r[3] for r in rows_b]
 
-    ax_b.barh(yb + h / 2, v0, height=h, color=cols_b, alpha=0.92, label="0 spikes/call (~16 B)", zorder=3)
+    ax_b.barh(yb + h / 2, v0, height=h, color=cols_b, alpha=0.92, label="0 spikes/call", zorder=3)
     ax_b.barh(yb - h / 2, v17, height=h, color=cols_b, alpha=0.42, edgecolor=cols_b, linewidth=0.9, label="1,788 spikes/call (21 KiB)", zorder=3)
 
     for yi, a, b, col in zip(yb, v0, v17, cols_b):
@@ -564,7 +615,7 @@ def fig_latency_comparison(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_c.text(
         0.97,
         0.04,
-        f"Rs Zenoh vs Raw+SHA:\n0/call: +{ov0['delta_us']:.1f} µs ({ov0['ratio']:.2f}x)\n1 MiB: +{ov1m['delta_us']:.1f} µs ({ov1m['ratio']:.2f}x)",
+        f"Rs Zenoh vs raw + SHA:\n0/call: +{ov0['delta_us']:.1f} µs ({ov0['ratio']:.2f}x)\n1 MiB: +{ov1m['delta_us']:.1f} µs ({ov1m['ratio']:.2f}x)",
         transform=ax_c.transAxes,
         ha="right",
         va="bottom",
@@ -593,9 +644,9 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
     add_header_footer(
         fig,
         theme,
-        "Performance Engineering & Cost Attribution · Results-3 & Protocol 6",
+        "Pipe calls on one computer   /   Revision study 3 and comparison 6",
         "How did latency change across ten revisions?",
-        "A uses 200 Rust and 193 of 200 Python runs. Seven Python runs parsed twice. B subtracts medians of separate programs, so its values are estimates.",
+        "A: 20 runs per build and language. The original curve excludes seven Python runs with a second parse. B: differences of three-block medians, not timed components.",
         "Sources: benchmarks/comparison/speed-by-revision/results-3/summary.json and benchmarks/comparison/results-6/analysis.json (commit c07127c).",
     )
 
@@ -639,7 +690,7 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
 
     # Annotate key inflection points (cleanly separated from top-left legend)
     ax_top.annotate(
-        f"Rev 3 pure FSM\n+{py_med[3]-py_med[2]:.1f} µs",
+        f"Rev 3 vs Rev 2\n+{py_med[3]-py_med[2]:.1f} µs",
         xy=(3, py_med[3]),
         xytext=(3.45, 41.0),
         fontsize=7.4,
@@ -648,9 +699,9 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
         arrowprops=dict(arrowstyle="->", color=theme["red"], lw=1.05),
     )
     ax_top.annotate(
-        f"Dec 2026: {py_med[-1]:.1f} µs\n({py_med[-1] / py_med[0]:.3f}x of Proto 2)",
+        f"Final / first Python median\n{py_med[-1] / py_med[0]:.3f}× selected · {data['controls']['full_python_ratio']:.3f}× all runs",
         xy=(9, py_med[-1]),
-        xytext=(6.25, 22.5),
+        xytext=(5.9, 22.5),
         fontsize=7.5,
         fontweight="bold",
         color=theme["green"],
@@ -668,7 +719,7 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
 
     ax_top.set_ylim(0, 77)
     ax_top.set_ylabel("Small-call median (µs)", fontsize=8.6)
-    ax_top.set_title("A.  10-Commit Speed Bisection (Pipe, 0 spikes/call)", fontsize=9.4, fontweight="bold", loc="left", pad=9, color=theme["ink"])
+    ax_top.set_title("A   Median round trip with no spikes in the reply", fontsize=9.4, fontweight="bold", loc="left", pad=9, color=theme["ink"])
     ax_top.tick_params(labelbottom=False)
     ax_top.legend(loc="upper left", fontsize=7.4, frameon=True, facecolor=theme["card"], edgecolor=theme["border"], borderpad=0.4)
 
@@ -679,7 +730,7 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
     for xi, val in zip(xs, py_calls):
         ax_bot.text(xi, val + 8, f"{int(round(val))}", ha="center", va="bottom", fontsize=7.2, fontweight="bold", color=theme["ink"])
     ax_bot.set_ylim(0, 355)
-    ax_bot.set_ylabel("Py calls/exch", fontsize=8.2)
+    ax_bot.set_ylabel("Python calls\nper exchange", fontsize=8.2)
     ax_bot.set_xticks(xs)
     ax_bot.set_xticklabels(short_labels, fontsize=7.2)
 
@@ -689,19 +740,19 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
 
     # Group rows cleanly: Rust (4 sizes) then Python (4 sizes)
     order = [
-        ("rust", 0, "Rust  0/call (~16 B)"),
+        ("rust", 0, "Rust  0 spikes"),
         ("rust", 127, "Rust  127/call (1.5 KiB)"),
         ("rust", 1788, "Rust  1,788/call (21 KiB)"),
-        ("rust", 87381, "Rust  87k/call (1 MiB)"),
-        ("python", 0, "Py  0/call (~16 B)"),
-        ("python", 127, "Py  127/call (1.5 KiB)"),
-        ("python", 1788, "Py  1,788/call (21 KiB)"),
-        ("python", 87381, "Py  87k/call (1 MiB)"),
+        ("rust", 87381, "Rust  87,381/call (1 MiB)"),
+        ("python", 0, "Python  0 spikes"),
+        ("python", 127, "Python  127/call (1.5 KiB)"),
+        ("python", 1788, "Python  1,788/call (21 KiB)"),
+        ("python", 87381, "Python  87,381/call (1 MiB)"),
     ]
     lookup = {(r["language"], r["spikes"]): r for r in integ}
     yr = np.arange(len(order))[::-1]
 
-    # Plot as % of total call time so 9.7 µs and 912.5 µs are BOTH crystal-clear side by side!
+    # Rescale separately at each payload size.
     floor_pct, check_pct, proto_pct, totals = [], [], [], []
     raw_parts = []
     for lang, sp, _ in order:
@@ -730,7 +781,7 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
     for yi, tot, (f_u, c_u, p_u), pp in zip(yr, totals, raw_parts, proto_arr):
         ax_r.text(101.8, yi, f"{tot:.1f} µs  (rest {p_u:.1f})", va="center", ha="left", fontsize=7.1, color=theme["ink2"])
         if pp >= 22:
-            ax_r.text(100 - pp / 2, yi, f"{pp:.0f}%", va="center", ha="center", fontsize=6.9, fontweight="bold", color="#ffffff")
+            ax_r.text(100 - pp / 2, yi, f"{pp:.0f}%", va="center", ha="center", fontsize=6.9, fontweight="bold", color=theme["surface"])
 
     ax_r.axhline(3.5, color=theme["border"], linestyle="--", linewidth=0.9, zorder=2)
     ax_r.set_yticks(yr)
@@ -820,9 +871,12 @@ def fig_reliability(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_r.set_xlabel("Steps reported as possibly executed")
     ax_r.set_title("B   What the owner recorded", loc="left", fontweight="bold", pad=10)
     ax_r.legend(loc="lower center", bbox_to_anchor=(0.5, -0.34), ncol=2, frameon=False, fontsize=8.5)
-    fig.text(.588, .136, f"{counts['logged']:,} of {counts['possible']:,} uncertain steps appear in the owner log.",
+    fig.text(.588, .136, f"{counts['logged']:,} of {counts['possible']:,} uncertain steps have logged starts.",
              fontsize=10, color=theme["purple"], weight="bold")
-    fig.text(.588, .095, "A start can precede a failure. The log cannot prove completion.",
+    starts = data["controls"]["starts"]
+    fig.text(.588, .096, f"Last uncertain step, closure or timeout only (10, 12): {starts[True]:,} of {sum(starts.values()):,}.",
+             fontsize=9, color=theme["ink"])
+    fig.text(.588, .058, "A start can precede a failure. The log cannot prove completion.",
              fontsize=9, color=theme["ink"])
     return fig
 
@@ -834,8 +888,8 @@ def fig_nest(theme: dict[str, str], data: dict) -> plt.Figure:
         theme,
         "Network simulations   /   NEST 3.10.0   /   Content study 5 and timing study 6",
         "Do the records agree, and how long does a step take?",
-        "Each host matched the complete event counts and values in all 216 trials. Order within a run can differ. The timing study measured a separate set of 774 runs.",
-        "A   c07127c · One reference per trial.    B   93fa84a · Direct 1 ms measurements. The separate 10,000-neuron, 5 ms wall time comparison missed its 150 µs target (G3).",
+        "Both clients matched 216 whole-run references. This test could miss a spike in the wrong reply. The timing study used 774 separate runs.",
+        "A   c07127c · One reference per trial.    B   93fa84a · Separately, 10,000 cells at 5 ms cost 264 µs extra per step by wall time. The 150 µs target failed (G3).",
     )
 
     gs = fig.add_gridspec(1, 2, left=0.145, right=0.980, top=0.825, bottom=0.208, wspace=0.38, width_ratios=[1.35, 1.0])
@@ -892,8 +946,8 @@ def fig_nest(theme: dict[str, str], data: dict) -> plt.Figure:
     y = np.arange(len(items))[::-1]
     for dy, arm, title, marker, color in [
         (0.25, "chunked-pipe", "Raw pipe", "o", "muted"),
-        (0, "ncp2-rs", "Rust", "s", "blue"),
-        (-0.25, "ncp2-py", "Python", "^", "orange"),
+        (0, "ncp2-rs", "NCP Rust", "s", "blue"),
+        (-0.25, "ncp2-py", "NCP Python", "^", "orange"),
     ]:
         for i, (pos, v) in enumerate(zip(y, items, strict=True)):
             values = list(v["overhead_median_us"][arm]["by_block"].values())
@@ -946,16 +1000,21 @@ def music_data() -> dict:
         if len(pairs) != 16 or pairs[::2] != pairs[1::2]:
             raise ValueError("forms differ")
         summary.append((threads, *(mean(int(v) for v in group) for group in zip(*pairs[::2], strict=True))))
-    return dict(local=recorded, peer=delivered, matches=matches, count=count, summary=summary, seed=seed)
+    missing = sum(sum((collections.Counter(a) - collections.Counter(b)).values())
+                  for a, b in zip(recorded, delivered, strict=True))
+    difference = sum(map(len, delivered)) - sum(map(len, recorded))
+    return dict(local=recorded, peer=delivered, matches=matches, count=count, summary=summary, seed=seed,
+                missing=missing, difference=difference)
 
 
 def fig_music(theme: dict[str, str], data: dict) -> plt.Figure:
     sample = data["music"]
     fig = plt.figure(figsize=(14.8, 6.7))
     add_header_footer(
-        fig, theme, "NEST 3.10.0 and MUSIC 1.2.1    /    spike trains    /    64 paired comparisons",
+        fig, theme, "NEST 3.10.0 and MUSIC 1.2.1    /    spike trains    /    64 runs, 32 pairs of connection forms",
         "A similar spike count can hide the loss of entire channels",
-        "The recorder and the receiver observed the same run. Each mark is one spike. The four-thread example shows the first eight of 1,000 channels.",
+        "Four NEST threads, channels 0 to 7 of 1,000. Each mark is one spike. "
+        f"Over 2 s, totals differed by {abs(sample['difference'])} spikes, yet {sample['missing']:,} channel-time pairs were missing.",
         "Source    benchmarks/nest-campaign/music-threads   ·   Brunel network, 2 s per run, 0.1 ms grid. The pattern was found after inspection. No NCP code runs on this link.",
     )
     gs = fig.add_gridspec(2, 2, top=.818, bottom=.185, left=.075, right=.95, wspace=.34, hspace=.55,
@@ -1002,7 +1061,7 @@ def fig_replies(theme: dict[str, str], data: dict) -> plt.Figure:
     counts = np.asarray([[len(r["spikes"]) for r in row["replies"]] for row in sample])
     fig = plt.figure(figsize=(14.8, 6.1))
     add_header_footer(
-        fig, theme, "NEST 3.10.0    /    content protocol 6    /    device reads and decisions",
+        fig, theme, "NEST 3.10.0    /    content protocol 6    /    NCP 4dc4746",
         "A spike in the next reply can change a decision without changing the total",
         "Brunel network, 1,000 cells, four threads, 1 ms steps. Both clients matched the recorder. Panel B introduces one deliberate error.",
         "Source    benchmarks/nest-campaign/step-replay   ·   A and C use eight seeds. B uses the first seed, 20261220. The example rule is illustrative.",
@@ -1014,7 +1073,7 @@ def fig_replies(theme: dict[str, str], data: dict) -> plt.Figure:
         style_axes(ax, theme, "y")
     for ax, title in zip((a, b, c), ("A   When did the recorder report spikes?",
                                     "B   Move one spike to the next reply",
-                                    "C   A different clock for voltage"), strict=True):
+                                    "C   Sample time and read time"), strict=True):
         ax.set_title(title, fontsize=10, fontweight="bold", loc="left", pad=12)
     x = np.arange(1, counts.shape[1] + 1)
     a.fill_between(x, counts.min(axis=0), counts.max(axis=0), color=theme["blue"], alpha=.19,
@@ -1048,7 +1107,7 @@ def fig_replies(theme: dict[str, str], data: dict) -> plt.Figure:
     c.text(.12, 1, "No voltage yet", color=theme["ink2"], fontsize=8.5, va="center")
     for ax, note in zip((a, b, c), (
         f"Reply 12 had {counts[:, 11].mean():.1f} spikes on average.\nThe spread is between seeds.",
-        f"Both totals are {observed.sum()}. The decision\nchanges only at reply 12.",
+        f"Both pairs total {observed.sum()}. The decision\nchanges only at reply 12.",
         "The meter first reports in reply 2.\nIt gives 200 samples from 0.1 to 1 ms.",
     ), strict=True):
         ax.text(0, -.26, note, ha="left", va="top", fontsize=9, transform=ax.transAxes,
@@ -1056,10 +1115,55 @@ def fig_replies(theme: dict[str, str], data: dict) -> plt.Figure:
     return fig
 
 
+def historical_controls() -> dict:
+    """Rebuild the plotted medians and adverse comparisons from the pinned rows."""
+    import check_timings as times
+    from evidence_rows import decode, require
+
+    times.inventory()
+    for folder in times.PLANS:
+        times.check(folder, *times.load(folder))
+    times.revisions()
+    _, runs, _ = times.load(times.SPEED)
+    python = [r for r in runs if r["language"] == "python"]
+    all_medians = {
+        commit: median(r["median_us"] for r in python if r["commit"] == commit)
+        for commit in ("c701f56", "3d9e213")
+    }
+    require(sum(bool(r.get("second_parse")) for r in python) == 7, "revision selection")
+    ratio = all_medians["3d9e213"] / all_medians["c701f56"]
+    require(round(ratio, 3) == .909, "all-run comparison")
+
+    # H5 is about the plain Python controls, not the SHA arms in panel A.
+    _, _, comparison = times.load("comparison/results-6")
+    tested = {(c["faster"], c["slower"]) for c in comparison["hypotheses"]["H5"]["comparisons"]}
+    require(tested == {
+        (f"ncp2-python-python-pipe-n{n}", f"{control}-n{n}")
+        for control in ("grpc-python-unix", "grpc-python-tcp", "http-python-tcp")
+        for n in (0, 127, 1788)
+    }, "H5 scope")
+
+    # A retrospective subset of uncertain steps, not an extra experiment.
+    # Use the final uncertain step only. Never include open, close or Zenoh.
+    starts = collections.Counter()
+    for number in (10, 12):
+        for line in (ROOT / f"benchmarks/fault-campaign/results-{number}/trials.jsonl").read_bytes().splitlines():
+            result = decode(line)["result"]
+            steps = [(int(k), v) for k, v in result.get("views", {}).items()
+                     if 1 <= int(k) <= 6 and v.endswith(":unknown")]
+            if steps:
+                k, verdict = max(steps)
+                if verdict in ("ended:local.closed:unknown", "ended:local.timeout:unknown"):
+                    starts[k in result["executed"]] += 1
+    require(starts == {True: 982, False: 593}, "closure and timeout subset")
+    return dict(full_python_ratio=ratio, starts=starts)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "docs" / "figures" / "ncp2")
     parser.add_argument("--preview-png", type=Path, default=None)
+    parser.add_argument("--check", action="store_true", help="regenerate in a temporary directory and compare")
     args = parser.parse_args()
 
     sys.path.insert(0, str(ROOT / "benchmarks"))
@@ -1069,6 +1173,7 @@ def main() -> None:
     data = {
         "reply_sample": example(),
         "coverage": totals(),
+        "controls": historical_controls(),
         "music": music_data(),
         "comp6": load_json("benchmarks/comparison/results-6/analysis.json"),
         "speed3": load_json("benchmarks/comparison/speed-by-revision/results-3/summary.json"),
@@ -1091,12 +1196,21 @@ def main() -> None:
         ("ncp2-reply-boundaries", fig_replies),
     ]
 
-    for theme_name, theme in THEMES.items():
-        apply_theme(theme)
-        for name, fn in generators:
-            fig = fn(theme, data)
-            save_figure(fig, args.out, name, theme_name, args.preview_png)
-            print(f"wrote {args.out / f'{name}-{theme_name}.svg'}")
+    if set(DESCRIPTIONS) != {name for name, _ in generators}:
+        raise ValueError("figure description inventory")
+    with TemporaryDirectory() as tmp:
+        target = Path(tmp) if args.check else args.out
+        for theme_name, theme in THEMES.items():
+            apply_theme(theme)
+            for name, fn in generators:
+                save_figure(fn(theme, data), target, name, theme_name, args.preview_png)
+        if args.check:
+            def images(directory):
+                return {f.name: f.read_bytes() for f in directory.glob("ncp2-*.svg")}
+
+            if images(target) != images(args.out):
+                raise SystemExit("figure inventory or SVG bytes differ; check inputs and plotting packages")
+        print(f"{'verified' if args.check else 'wrote'} {len(generators) * len(THEMES)} figures in {args.out}")
 
 
 if __name__ == "__main__":

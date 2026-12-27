@@ -35,7 +35,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Any, Protocol
 
 import ncp
 import zenoh
@@ -94,8 +94,10 @@ class ZenohChannel:
     """A client channel to one service, for `ncp.Client`.
 
     Zenoh can lose a query or a reply, so the channel is lossy: after the time limit, the client
-    sends the same request frame again. `timeout` is that limit when the client sets none. Every
-    sent frame and every received reply go to `tap`, if given.
+    sends the same request frame again. Each successful send starts one response budget shared
+    by all reads, including ignored replies. A client timeout overrides the channel timeout but
+    cannot extend the underlying query, which gets max(10 seconds, channel timeout). For longer
+    waits, set the channel timeout too. Every sent frame and received reply goes to `tap`, if given.
     """
 
     lossy = True
@@ -110,8 +112,12 @@ class ZenohChannel:
         tap: Tap | None = None,
     ) -> None:
         self.session, self.key = session, exchange_key(service)
+        if not 0 <= timeout <= threading.TIMEOUT_MAX:
+            raise ValueError("timeout must be a finite, non-negative queue timeout")
         self.timeout, self.tap = timeout, tap
         self._replies: queue.Queue[bytes] = queue.Queue(maxsize=MAX_REPLIES)
+        self._first_wait_start: float | None = None
+        self._deadline = math.inf
 
     def _on_reply(self, reply: zenoh.Reply) -> None:
         sample = reply.ok
@@ -127,15 +133,28 @@ class ZenohChannel:
                 self.tap.record(SENT, frame)
             except ValueError as error:
                 raise OSError(str(error)) from error
+        query_timeout = max(QUERY_TIMEOUT_S, self.timeout)
         try:
-            self.session.get(self.key, self._on_reply, payload=frame, timeout=max(QUERY_TIMEOUT_S, self.timeout))
+            self.session.get(self.key, self._on_reply, payload=frame, timeout=query_timeout)
         except zenoh.ZError as error:
             raise ChannelClosed(f"zenoh: {error}") from error
+        self._first_wait_start = time.monotonic()
+        self._deadline = self._first_wait_start + query_timeout
 
     def receive(self, bound: int, timeout: float | None) -> bytes:
-        """The next reply. Raises TimeoutError after `timeout`, or the channel's own limit."""
+        """Read the next reply within the remaining budget of the current send."""
+        now = time.monotonic()
+        # Client supplies its limit only on receive. Charge the first wait from send,
+        # even if call_all read other channels first. Later limits are remaining times.
+        start = self._first_wait_start if self._first_wait_start is not None else now
+        self._first_wait_start = None
+        self._deadline = min(self._deadline, start + (self.timeout if timeout is None else timeout))
+        remaining = self._deadline - now
         try:
-            frame = self._replies.get(timeout=self.timeout if timeout is None else timeout)
+            # Queue.get(timeout=0) could keep draining ignored replies indefinitely.
+            if remaining <= 0:
+                raise queue.Empty
+            frame = self._replies.get(timeout=remaining)
         except queue.Empty:
             if self.session.is_closed():
                 raise ChannelClosed("zenoh session closed") from None
@@ -200,8 +219,24 @@ class _Worker:
                     bound = self.owner.bound
             except F.FrameError:
                 response, bound = None, F.HANDSHAKE_BOUND  # rule 9.2.3: a bad frame gets no reply
-            except Exception as error:  # noqa: BLE001 - one query must not stop the session
-                bound = F.HANDSHAKE_BOUND
+            except BaseException as error:  # also release a worker interrupted by SystemExit
+                if self.owner.retired or not isinstance(error, Exception):
+                    # No response could be kept. Lose the opening rather than answering
+                    # from its old chain. A later retry gets session_expired (unknown).
+                    with server.lock:
+                        server._forget(self)
+                    server._finish(self, "lost")
+                    server._reply(query, None)
+                    while self._queue:  # closed and unregistered: no more producers
+                        queued, _ = self._queue.popleft()
+                        server._reply(queued, None)
+                    if not isinstance(error, Exception):
+                        raise
+                    server.observer.event(
+                        E.Event("server_error", "server", self.session, detail="opening lost", error=error)
+                    )
+                    return
+                bound = self.owner.bound
                 server.observer.event(
                     E.Event("server_error", "server", self.session, detail="query dropped", error=error)
                 )
@@ -217,15 +252,23 @@ class _Worker:
                     server._forget(self)  # the open was not accepted: there is no session to keep
 
 
+class _ReplyQuery(Protocol):
+    """The two operations needed to finish a query; eclipse-zenoh leaves drop unannotated."""
+
+    def reply(self, key: str, payload: bytes, /) -> None: ...
+    def drop(self) -> object: ...
+
+
 class Server:
     """An owner service on `ncp/x/<service>`: one `ncp.Owner` for each session.
 
     `make_owner` returns a new owner for each new session. Each session runs in its own thread, so
     a long step of one session does not delay the others (rule 9.2.8). A session without a request
     for `expire_after_s` seconds, counted from the last response, is forgotten; a session with a
-    request in progress is never forgotten. A request with `seq` greater than 0 of a session that
-    the server does not hold, because it forgot the session or restarted, gets `ended` with
-    `session_expired`: possibly executed (rule 9.2.7). Above `max_sessions` sessions, an `open`
+    request in progress is never forgotten. A valid positive-sequence request for a session the
+    server does not hold gets `ended` with `session_expired`: possibly executed (rule 9.2.7).
+    Above the handshake bound the server drops it instead (rule 9.2.10); a timeout also leaves
+    execution unknown. Above `max_sessions` sessions, an `open`
     gets `rejected` with `refused`.
 
     `key` authenticates every frame (section 13.2): the server checks the authentication code of
@@ -290,7 +333,7 @@ class Server:
     def __exit__(self, *_: object) -> None:
         self.stop()
 
-    def _reply(self, query: zenoh.Query, response: bytes | None) -> None:
+    def _reply(self, query: _ReplyQuery, response: bytes | None) -> None:
         try:
             if response is not None:
                 query.reply(self.key, response)
@@ -469,7 +512,7 @@ def stream_sender(session: zenoh.Session, name: str, **options: Any) -> Callable
     return send
 
 
-def subscribe(session: zenoh.Session, name: str, on_frame: Callable[[bytes], None]) -> zenoh.Subscriber:
+def subscribe(session: zenoh.Session, name: str, on_frame: Callable[[bytes], None]) -> zenoh.Subscriber[None]:
     """Call `on_frame` with every frame put on `ncp/s/<name>`. Check the frames with an
     `ncp.Subscriber`: it drops bad frames and reports lost, repeated, and changed messages."""
     return session.declare_subscriber(stream_key(name), lambda sample: on_frame(sample.payload.to_bytes()))
@@ -487,8 +530,8 @@ def secure_config(
 ) -> zenoh.Config:
     """A Zenoh configuration for networks that are not trusted (rule 9.2.6): TLS links only,
     with a certificate on both sides (mutual TLS), signed by `root_ca_certificate`, and no
-    multicast scouting. Endpoints have the form `tls/HOST:PORT`. Add access control on both sides
-    before you open the session; the README shows an example."""
+    multicast scouting or transport compression. Endpoints have the form `tls/HOST:PORT`.
+    Add access control on both sides before you open the session; the README shows an example."""
     listen, connect = list(listen), list(connect)
     endpoints = [*listen, *connect]
     if not endpoints or any(not e.startswith("tls/") for e in endpoints):
@@ -496,6 +539,10 @@ def secure_config(
     config = zenoh.Config()
     config.insert_json5("mode", json.dumps(mode))
     config.insert_json5("scouting/multicast/enabled", "false")
+    config.insert_json5("scouting/gossip/enabled", "false")
+    # The Python wheel does not inherit the Rust binding's compile-time feature bans.
+    config.insert_json5("transport/unicast/compression/enabled", "false")
+    config.insert_json5("transport/multicast/compression/enabled", "false")
     config.insert_json5("listen/endpoints", json.dumps(listen))
     config.insert_json5("connect/endpoints", json.dumps(connect))
     tls = {

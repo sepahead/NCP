@@ -16,6 +16,7 @@ use crate::owner::{
     Request,
 };
 use serde_json::{json, Map, Value};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 /// The feature name.
@@ -228,9 +229,10 @@ impl<S: Stepper> Lockstep<S> {
 
     /// A lockstep handler whose application restored a saved clock (profile, rule 5.7): the
     /// tick, the state digest, the identity of the request whose step produced the tick, the
-    /// term, 0 if the application saved none, and the history identity. Pass `history` only if
-    /// no step started after that clock was saved: then a client that lost a step learns that it
-    /// did not run. Otherwise, with `None`, the owner draws a new history identity, and such a
+    /// term, 0 if the application saved none, and the history identity. Pass `history` only
+    /// with evidence that this state and clock include **every** start in that history,
+    /// including failures, and no later start was possible. A monitor report cannot establish
+    /// this. Otherwise, with `None`, the owner draws a new history identity, and such a
     /// client gets no verdict instead of a false one. No opening holds the ticks. Fails if the
     /// state digest does not have 1 to 128 characters, the request is not the identity of a
     /// request, the tick or the term is larger than [`MAX_INTEGER`], or the history identity is
@@ -291,13 +293,32 @@ impl<S: Stepper> Lockstep<S> {
         }
     }
 
-    /// The tick, the state, the term, and the holder now.
-    /// A copy of the clock. After a panic of the application, the clock is the one that the
-    /// panic left, and every later request fails.
+    /// Copy the clock for observation only. This does not capture application state or
+    /// authorize a restore with the same history. See [`Self::try_checkpoint`].
     pub fn clock(&self) -> Clock {
         let guard = self.shared.0.lock().unwrap_or_else(PoisonError::into_inner);
         guard.1.clone()
     }
+
+    /// Copy the clock and the corresponding state between steps. Returns `None` without
+    /// calling `snapshot` when the clock is busy, reserved or poisoned. The callback must
+    /// return an independent snapshot and must not re-enter this coordinator.
+    ///
+    /// This is an in-memory cut, not a durable checkpoint or a fence against later starts.
+    /// Without evidence covering **all** starts through restart, restore with `history: None`.
+    pub fn try_checkpoint<T>(&self, snapshot: impl FnOnce(&S) -> T) -> Option<(Clock, T)> {
+        let guard = self.shared.0.try_lock().ok()?;
+        if guard.1.running.is_some() {
+            return None;
+        }
+        Some((guard.1.clone(), snapshot(&guard.0)))
+    }
+}
+
+fn validate_application<S: Stepper>(app: &mut S, request: &Request<'_>) -> Result<(), Invalid> {
+    // Validation is read-only. Its failure must not poison the shared clock or count as a start.
+    catch_unwind(AssertUnwindSafe(|| app.validate(request)))
+        .unwrap_or_else(|_| Err(Invalid::Failed("lockstep validation panicked".into())))
 }
 
 impl<S: Stepper> Handler for Lockstep<S> {
@@ -375,7 +396,7 @@ impl<S: Stepper> Handler for Lockstep<S> {
             }));
         }
         if !self.ops.iter().any(|op| op == request.op) {
-            return guard.0.validate(request);
+            return validate_application(&mut guard.0, request);
         }
         let member = &request.body[TICK];
         let valid_shape = member.as_object().is_some_and(|m| {
@@ -427,7 +448,7 @@ impl<S: Stepper> Handler for Lockstep<S> {
                 None,
             ));
         }
-        guard.0.validate(request)?;
+        validate_application(&mut guard.0, request)?;
         // The owner executes a validated request at once; reserve the tick until then.
         guard.1.running = Some(request.identity.to_owned());
         Ok(())
@@ -435,7 +456,12 @@ impl<S: Stepper> Handler for Lockstep<S> {
 
     fn execute(&mut self, request: &Request<'_>) -> Result<Reply, AppError> {
         let (mutex, idle) = &*self.shared;
-        let mut guard = mutex.lock().map_err(|_| -> AppError { "lock".into() })?;
+        let mut guard = mutex.lock().map_err(|_| -> AppError {
+            // A different callback can poison this lock between validate and execute.
+            // Waiters must see the failure instead of sleeping on a stranded reservation.
+            idle.notify_all();
+            "lock".into()
+        })?;
         if request.op == TAKE {
             guard.1.running = None;
             idle.notify_all();
@@ -453,12 +479,17 @@ impl<S: Stepper> Handler for Lockstep<S> {
         idle.notify_all();
         // The step counts as executed from here, also if the application fails (profile, rule
         // 5.5): the tick advances, so that a recovery says that the step ran.
-        let outcome = guard.0.execute(request);
-        let state = guard.0.state();
-        let valid = state.as_deref().is_none_or(state_str_ok);
         guard.1.tick += 1;
-        guard.1.state = if valid { state.clone() } else { None };
         guard.1.request = Some(request.identity.to_owned());
+        guard.1.state = None;
+        // Do not unwind through the shared mutex: even a failed step must be visible
+        // to a recovery. A panicking application cannot supply a trustworthy digest.
+        let (outcome, state) = catch_unwind(AssertUnwindSafe(|| {
+            (guard.0.execute(request), guard.0.state())
+        }))
+        .map_err(|_| -> AppError { "lockstep execution or state digest panicked".into() })?;
+        let valid = state.as_deref().is_none_or(state_str_ok);
+        guard.1.state = if valid { state.clone() } else { None };
         let mut reply = outcome?;
         if !valid {
             return Err("state() must return 1 to 128 characters or None".into());
@@ -526,22 +557,29 @@ fn broken<C: Channel>(
 
 /// The report of the `open` response (profile, rule 3.2): the revision, the clock, and whether
 /// the opening may take the ticks. It can be older than the owner's clock by the time it arrives;
-/// only a take gives final values. Fails if the owner did not enable this revision of the profile.
+/// only a take gives final values. A malformed grant is a protocol error about the
+/// acknowledged `open`, not about a take. End that session before making another call.
 pub fn report<C: Channel>(client: &Client<C>) -> Result<Map<String, Value>, Error> {
-    client
-        .enabled()
-        .get(FEATURE)
-        .and_then(Value::as_object)
+    let grant = client
+        .owner()
+        .and_then(|body| body["features"].get(FEATURE))
+        .ok_or_else(|| Error::Usage(format!("{FEATURE} was not negotiated; do not send a take")))?;
+    grant
+        .as_object()
         .filter(|g| {
             g.get("rev").and_then(Value::as_u64) == Some(REVISION)
                 && clock_of_map(g).is_some()
                 && g.get("take").is_some_and(Value::is_boolean)
         })
         .cloned()
-        .ok_or_else(|| {
-            Error::Usage(format!(
-                "the owner did not enable ncp.lockstep (revision {REVISION} of the profile)"
-            ))
+        .ok_or_else(|| Error::Ended {
+            code: "local.protocol".into(),
+            executed: Executed::Yes,
+            detail: format!(
+                "open succeeded with an invalid {FEATURE} report (expected revision {REVISION})"
+            ),
+            body: grant.clone(),
+            request: None,
         })
 }
 
@@ -560,8 +598,13 @@ pub fn take<C: Channel>(client: &mut Client<C>, term: Option<u64>) -> Result<(Kn
     let reported = match report(client) {
         Ok(reported) => reported,
         Err(error) => {
-            let _ = client.close(); // the session ends either way
-            return Err(error);
+            let _ = client.close();
+            // `report` describes the open. No take was sent, so never pass through
+            // the verdict of that earlier operation as the verdict of the take.
+            return Err(match error {
+                Error::Ended { detail, .. } => Error::Usage(format!("no take sent: {detail}")),
+                other => other,
+            });
         }
     };
     if reported["take"] != Value::Bool(true) {

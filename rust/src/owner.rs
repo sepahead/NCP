@@ -17,6 +17,7 @@ use crate::messages::{
 };
 use serde_json::{json, Map, Value};
 use std::fmt;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
 /// The name and version of this implementation, sent in the `open` response.
@@ -609,7 +610,11 @@ fn call<H: Handler + ?Sized>(
         nonce: state.nonce.as_deref().unwrap_or_default(),
         decoded,
     };
-    let refusal = match handler.validate(&request) {
+    // An unwinding handler must not leave this opening able to admit a copy. After
+    // failure the handler is never called for another operation on this opening.
+    let checked = catch_unwind(AssertUnwindSafe(|| handler.validate(&request)))
+        .unwrap_or_else(|_| Err(Invalid::Failed("validation panicked".into())));
+    let refusal = match checked {
         Ok(()) => None,
         Err(Invalid::Declined(decline)) => Some(decline),
         Err(Invalid::Failed(error)) => {
@@ -663,13 +668,18 @@ fn call<H: Handler + ?Sized>(
         n.detail = (!text.is_empty()).then_some(text);
         return Ok((response, n));
     }
-    let result = match handler.execute(&request) {
+    // Include formatting an application-defined error in the same boundary.
+    let execution = catch_unwind(AssertUnwindSafe(|| {
+        handler.execute(&request).map_err(|error| error.to_string())
+    }))
+    .unwrap_or_else(|_| Err("execution panicked".to_owned()));
+    let result = match execution {
         Ok(result) => result,
         Err(error) => {
             let response = small("ended", "owner_failure", json!({}))?;
             let mut n = note("application_error", "ended", Some("owner_failure"));
             n.detail = Some("the application failed".into());
-            n.error = Some(error.to_string());
+            n.error = Some(error);
             n.executed = true;
             return Ok((response, n));
         }
@@ -1075,6 +1085,11 @@ impl<H: Handler> Owner<H> {
         } else {
             reason
         };
+        // A lost connection releases live application state. A stopped owner still
+        // replays its kept response and answers named shutdown without admitting work.
+        if !(self.state.stopping && reason == "shutdown") {
+            self.state.ended = true;
+        }
         self.handler.close(reason);
     }
 }

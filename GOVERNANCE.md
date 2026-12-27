@@ -2,7 +2,7 @@
 
 NCP aims to be a reusable, project-agnostic protocol with independently
 interoperable implementations. Repository HEAD is the NCP 2 release candidate
-(revision 7); it is not yet tagged, published, or adopted as a neutral standard.
+(revision 8); it is not yet tagged, published, or adopted as a neutral standard.
 
 ## Current stewardship
 

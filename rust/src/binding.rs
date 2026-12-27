@@ -275,6 +275,32 @@ fn chain<H: Handler>(owner: &Owner<H>) -> Option<(&str, &str)> {
     }
 }
 
+// Release live resources before a peer can observe a terminal reply, without dropping
+// the retained reply. A later copy must not release a replacement opening's resources.
+fn finish_terminal<H: Handler>(owner: &mut Owner<H>, how: &'static str) -> &'static str {
+    let reason = if owner.closed() {
+        "closed"
+    } else if owner.ended() {
+        "ended"
+    } else if owner.state().stopping {
+        "shutdown" // a named shutdown is not admitted or kept
+    } else {
+        return how;
+    };
+    owner.finish(reason);
+    reason
+}
+
+fn finish_shutdown<H: Handler, C: Channel>(owner: &mut Owner<H>, channel: &mut C) {
+    owner.finish("shutdown");
+    let _ = channel.send(&shutdown_response(owner.key(), chain(owner)));
+}
+
+fn finish_bad_frame<H: Handler, C: Channel>(owner: &mut Owner<H>, channel: &mut C) {
+    owner.finish("bad_frame");
+    let _ = channel.send(&bad_frame_response(owner.key(), chain(owner)));
+}
+
 fn is_peer_closed(error: &io::Error) -> bool {
     matches!(
         error.kind(),
@@ -308,7 +334,6 @@ pub fn serve_with<H: Handler, R: Read, W: Write>(
     channel: &mut StreamChannel<R, W>,
     options: &ServeOptions,
 ) -> io::Result<&'static str> {
-    let key = owner.key().cloned();
     let stopped = || {
         options
             .stop
@@ -324,7 +349,7 @@ pub fn serve_with<H: Handler, R: Read, W: Write>(
         let mut how = "lost";
         loop {
             if stopped() {
-                let _ = channel.send_frame(&shutdown_response(key.as_ref(), chain(owner)));
+                finish_shutdown(owner, channel);
                 return Ok("shutdown");
             }
             let frame_bytes = match channel.receive_with(
@@ -335,16 +360,16 @@ pub fn serve_with<H: Handler, R: Read, W: Write>(
             ) {
                 Ok(bytes) => bytes,
                 Err(ReceiveError::Idle) => {
-                    let _ = channel.send_frame(&shutdown_response(key.as_ref(), chain(owner)));
+                    finish_shutdown(owner, channel);
                     return Ok("shutdown");
                 }
                 Err(ReceiveError::BadFrame(_) | ReceiveError::Timeout) => {
-                    let _ = channel.send_frame(&bad_frame_response(key.as_ref(), chain(owner)));
+                    finish_bad_frame(owner, channel);
                     return Ok("bad_frame");
                 }
                 Err(ReceiveError::Closed(error)) => {
                     if stopped() {
-                        let _ = channel.send_frame(&shutdown_response(key.as_ref(), chain(owner)));
+                        finish_shutdown(owner, channel);
                         return Ok("shutdown");
                     }
                     return if is_peer_closed(&error) {
@@ -356,6 +381,7 @@ pub fn serve_with<H: Handler, R: Read, W: Write>(
             };
             match owner.handle(frame_bytes) {
                 Ok(response) => {
+                    how = finish_terminal(owner, how);
                     if let Err(error) = channel.send_frame(&response) {
                         return if is_write_closed(&error) {
                             Ok(how)
@@ -363,14 +389,9 @@ pub fn serve_with<H: Handler, R: Read, W: Write>(
                             Err(error)
                         };
                     }
-                    if owner.closed() {
-                        how = "closed";
-                    } else if owner.ended() {
-                        how = "ended";
-                    }
                 }
                 Err(FrameError(_)) => {
-                    let _ = channel.send_frame(&bad_frame_response(key.as_ref(), chain(owner)));
+                    finish_bad_frame(owner, channel);
                     return Ok("bad_frame");
                 }
             }
@@ -1257,7 +1278,6 @@ pub fn serve_channel<H: Handler, C: Channel>(
     channel: &mut C,
     stop: Option<&AtomicBool>,
 ) -> io::Result<&'static str> {
-    let key = owner.key().cloned();
     let lossy = channel.lossy();
     let stopped = || stop.is_some_and(|s| s.load(Ordering::Acquire));
     let result = (|| {
@@ -1273,7 +1293,7 @@ pub fn serve_channel<H: Handler, C: Channel>(
                     owner.stop();
                     how = "shutdown";
                 } else {
-                    let _ = channel.send(&shutdown_response(key.as_ref(), chain(owner)));
+                    finish_shutdown(owner, channel);
                     return Ok("shutdown");
                 }
             }
@@ -1281,7 +1301,7 @@ pub fn serve_channel<H: Handler, C: Channel>(
                 Ok(bytes) => bytes,
                 Err(ChannelError::Timeout) => {
                     if stopped() && !lossy {
-                        let _ = channel.send(&shutdown_response(key.as_ref(), chain(owner)));
+                        finish_shutdown(owner, channel);
                         return Ok("shutdown");
                     }
                     continue;
@@ -1290,12 +1310,12 @@ pub fn serve_channel<H: Handler, C: Channel>(
                     if lossy {
                         continue;
                     }
-                    let _ = channel.send(&bad_frame_response(key.as_ref(), chain(owner)));
+                    finish_bad_frame(owner, channel);
                     return Ok("bad_frame");
                 }
                 Err(ChannelError::Closed(error)) => {
                     if stopped() && !lossy {
-                        let _ = channel.send(&shutdown_response(key.as_ref(), chain(owner)));
+                        finish_shutdown(owner, channel);
                         return Ok("shutdown");
                     }
                     return if is_peer_closed(&error) {
@@ -1307,13 +1327,7 @@ pub fn serve_channel<H: Handler, C: Channel>(
             };
             match owner.handle(frame_bytes) {
                 Ok(response) => {
-                    if owner.closed() {
-                        how = "closed";
-                        owner.finish(how);
-                    } else if owner.ended() {
-                        how = "ended";
-                        owner.finish(how);
-                    }
+                    how = finish_terminal(owner, how);
                     if let Err(error) = channel.send(&response) {
                         return if is_write_closed(&error) {
                             Ok(how)
@@ -1326,7 +1340,7 @@ pub fn serve_channel<H: Handler, C: Channel>(
                     if lossy {
                         continue;
                     }
-                    let _ = channel.send(&bad_frame_response(key.as_ref(), chain(owner)));
+                    finish_bad_frame(owner, channel);
                     return Ok("bad_frame");
                 }
             }

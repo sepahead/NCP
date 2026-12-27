@@ -3,8 +3,9 @@
 
 Usage: run.py RESULTS_DIR --python PYTHON --ncp1 NCP1_CHECKOUT [--protocol 1|2] [--smoke]
 
-PYTHON is the interpreter of the benchmark environment (requirements.txt). NCP1_CHECKOUT is a
-checkout of tag sdk-v1.0.1. The first call checks validity (validity.json) and writes the
+For new runs, install requirements-run.txt into the environment of PYTHON. The historical
+requirements.txt also includes the plotting tools; use the recorded revision and environment
+for a reproduction. NCP1_CHECKOUT is a checkout of tag sdk-v1.0.1. The first call checks validity (validity.json) and writes the
 schedule (schedule.json): three blocks, each with every configuration once, in an order shuffled
 with a fixed seed. Each finished run is appended to runs.jsonl and synced to disk, so a lost
 session loses at most the run in progress; a later call skips recorded runs. Needs cargo.
@@ -78,8 +79,8 @@ def cargo_build(manifest: Path, target: Path, examples: bool = False) -> None:
 
 def build(work: Path, ncp1: Path, probe: bool = False, protocol: str = "1") -> dict[str, Path]:
     """Build the NCP 2 examples, the Rust comparison arms, the NCP 1.0.1 harness, and, for
-    protocols 2 and 3, the clock probe of the NEST campaign: protocol 3 builds it from the crate of
-    revision 7, ncp2-rust7, because the crate of ncp2-rust no longer builds against the SDK."""
+    protocols 2 to 6, the clock probe of the NEST campaign. For protocols 3 to 6 use the
+    current SDK manifest for that original source, not the frozen per-reply lockfile."""
     cargo_build(ROOT / "rust" / "Cargo.toml", work / "ncp2-target", examples=True)
     cargo_build(HERE / "harness" / "rust" / "Cargo.toml", work / "harness-target")
     v1 = work / "ncp1-harness"
@@ -101,8 +102,9 @@ def build(work: Path, ncp1: Path, probe: bool = False, protocol: str = "1") -> d
         cargo_build(HERE / "harness" / "rust-shm" / "Cargo.toml", work / "shm-target")
         binaries["shm"] = work / "shm-target" / "release" / "ncp-comparison-shm"
     if probe:
-        crate = "ncp2-rust7" if protocol in ("3", "4", "5", "6") else "ncp2-rust"
-        cargo_build(ROOT / "benchmarks" / "nest-campaign" / "harness" / crate / "Cargo.toml", work / "probe-target")
+        probe_crate = (ROOT / "benchmarks" / "qualification" / "nest-host" if protocol in ("3", "4", "5", "6")
+                       else ROOT / "benchmarks" / "nest-campaign" / "harness" / "ncp2-rust")
+        cargo_build(probe_crate / "Cargo.toml", work / "probe-target")
         binaries["clock_probe"] = work / "probe-target" / "release" / "clock-probe"
     return binaries
 

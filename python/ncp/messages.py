@@ -287,8 +287,8 @@ def detail(text: Any) -> str:
     """A detail member for a response body: at most 256 characters, always encodable as UTF-8.
     A text that a frame cannot carry, such as one with an unpaired surrogate, never stops the
     response."""
-    text = str(text)
-    return text.encode("utf-8", "replace").decode("utf-8")[:MAX_DETAIL]
+    rendered = str(text)
+    return rendered.encode("utf-8", "replace").decode("utf-8")[:MAX_DETAIL]
 
 
 def nameless_response(

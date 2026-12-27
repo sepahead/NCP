@@ -64,6 +64,53 @@ REQUEST accepts a decimal token or `=` for the request of this pair. The other f
 The output is `fresh` for zero pairs, `invalid` for a failed scan, or `last BOUND RESPONSE_ID` for an accepted nonempty prefix.
 An invalid prefix cannot recover in the same scan.
 
+## Operational commands
+
+[SafetyOracle.lean](SafetyOracle.lean) adapts the [operational models](COVERAGE.md) to bounded test inputs.
+Each `x` command starts its own example. None changes the core owner or client.
+The commands use natural numbers. Boolean inputs are `0` or `1`.
+
+| Command example | Interpretation |
+| --- | --- |
+| `cnotice 3 1 42` | Version, session and kept identity of a nameless shutdown. This command uses the current client. A version other than 2 gives an invalid event. |
+| `x worker offer pass offer stop invalid offer` | Offer the same decoded call at different phases. Validation accepts `pass`, `decline` or `fault`. Finish with `ok`, `large`, `error` or `invalid`. Use `abandon` for a lost opening. The output shows entry, busy, other, silence (`-`) or verdict and code. |
+| `x recovery 0 1 0` | Select the checkpoint after the call instead of before it, fail the callback, retain history. Output: checkpoint availability during validation and execution, monitor tick, final tick and recovery verdict. A stale checkpoint with retention is a deliberate counterexample. |
+| `x rounds 2:7 3:11 1:29` | Submit member and byte pairs for roster 1, 2, 3. Each packet also has an empty attachment. Output: member, bytes and attachment count in callback order, or `waiting`. |
+| `x receipts` | Project one bounded receipt journal with a one-batch window. The output fields are listed below. |
+| `x book open:1 open:2 close:1` | Decode an owner schedule for one session identifier. Each number selects an opening. Use `pending:N` for an unanswered copy of the opening request. Output: consistency and completeness. |
+| `x lease 300 1 301 1000300` | Issue time in ns, duration in ms, validation and invocation times in ns. Output: `decline`, `unknown` or `callback`. |
+| `x queue 2 10 submit:6 dispatch submit:5 cancel:1 terminal` | Ticket and byte limits, then actions. `submit:N` charges N bytes. `cancel:N` targets ticket N. Also accepts `seal` and `release`. Output after each action: outstanding count and bytes. |
+| `x route 0 65536 - 0:1:1:65536:0:- 5:1:1:65536:2:-` | Same host, bound, credential label (`-` for absent), then offers. Each offer gives transport, offered, available, capacity, protection and label. Output: zero-based index or `-`. |
+| `x waves 2 1,2 3 4,5` | Failed registration number, then waves in order. Use 0 for no failure with positive registration numbers. Output: next tick (0 if fenced) and dispatched registrations. |
+
+Transport numbers 0 through 5 mean iceoryx2, pipe, Unix socket, loopback TCP, TLS TCP and Zenoh.
+Protection numbers 0 through 2 mean private local, mutual TLS and mutual TLS with access control.
+Selection does not contact a peer. The transport comparison uses the Python selector without loading a transport library.
+
+The [Rust ledger adapter](ledger_probe.rs) and Python verifier read the same ten generated owner recordings.
+The test locates the locked SDK library in Cargo's JSON build output and compiles the adapter with `rustc` in the same directory.
+Run Cargo and `rustc` with the same toolchain. These fixtures are separate from the conformance vector roster.
+They cover nonce-bearing opens, kept copies, interleaved closes and unanswered arrivals. They omit version 1 compatibility and nonadmission responses.
+
+### Application receipt trace
+
+`x receipts` prints nine values in order:
+
+```text
+before during after wrong_id after_next after_failure held_after_failure restarted retained
+```
+
+The test uses one member and three rounds under the [separate application contract](COVERAGE.md#optional-application-receipts).
+It queries an absent key, then the original frame identity while the first callback waits.
+The original session loses the reply. A new opening looks up the first result and checks the returned array.
+A wrong identity does not match. A second success evicts the first batch.
+The third callback fails. The test looks up both the failed third request and the retained second request.
+After restart the old ticket cannot identify a receipt. The last field reports retention of the first result before eviction.
+
+The driver builds `round_receipts` with Cargo and runs `python/tests/test_round_receipts.py --projection` with that binary.
+Both directions use loopback with a server-assigned port. The peer mapping is a fixture, not an authentication test.
+Lean projects a fitting result to one byte. The SDKs check the actual larger typed result, not that projection.
+
 ## Differential testing
 
 ```text

@@ -83,10 +83,11 @@
 <text x="587.3" y="767" class="r" font-size="25" fill="#F2F1ED">the drones it named.</text>
 <text x="1108.7" y="609.5" class="s" font-size="24" fill="#111110" font-weight="700" letter-spacing="1" text-anchor="middle">3</text>
 <text x="1140.7" y="610" class="s" font-size="28" fill="#F2F1ED" font-weight="700">The same again</text>
-<text x="1096.7" y="668" class="r" font-size="25" fill="#F2F1ED">A second run gave the same results,</text>
-<text x="1096.7" y="701" class="r" font-size="25" fill="#F2F1ED">final states included. NEST ran on</text>
-<text x="1096.7" y="734" class="r" font-size="25" fill="#F2F1ED">one thread with a fixed seed.</text>
+<text x="1096.7" y="668" class="r" font-size="25" fill="#F2F1ED">Repeating the one-drone run gave the</text>
+<text x="1096.7" y="701" class="r" font-size="25" fill="#F2F1ED">same results, including its final state</text>
+<text x="1096.7" y="734" class="r" font-size="25" fill="#F2F1ED">digest. NEST ran on one thread with</text>
+<text x="1096.7" y="767" class="r" font-size="25" fill="#F2F1ED">a fixed seed.</text>
 <text x="84" y="927" class="s" font-size="24" fill="#ABA9A0" font-weight="600">LIMITS</text>
-<text x="84" y="965" class="r" font-size="25" fill="#F2F1ED">Simulated drones and a minimal spiking controller of integrate-and-fire populations, run with NEST 3.10 on one laptop on</text>
-<text x="84" y="998" class="r" font-size="25" fill="#F2F1ED">12 November 2026. No physical drone, safety, or real-time claim; an Engram network can implement the same controller contract.</text>
+<text x="84" y="965" class="r" font-size="25" fill="#F2F1ED">CREBAIN d0a3c28 and NCP 9e0696b, 12 November 2026. NEST 3.10 ran a minimal controller on one laptop. These historical</text>
+<text x="84" y="998" class="r" font-size="25" fill="#F2F1ED">results do not test a later SDK, a physical drone, safety or real-time control.</text>
 </svg>

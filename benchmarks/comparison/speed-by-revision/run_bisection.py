@@ -85,7 +85,8 @@ def prepare(work: Path) -> None:
         for name in ("bench_client", "echo_owner"):
             shutil.copy2(work / "target" / "release" / "examples" / name, out / name)
         print(f"{short(commit)} {label}: built", flush=True)
-    probe = ROOT / "benchmarks" / "nest-campaign" / "harness" / "ncp2-rust7" / "Cargo.toml"
+    # The original manifest and its lockfile belong to the frozen per-reply study.
+    probe = ROOT / "benchmarks" / "qualification" / "nest-host" / "Cargo.toml"
     env = dict(os.environ, CARGO_TARGET_DIR=str(work / "probe-target"))
     subprocess.run(
         ["cargo", "build", "--quiet", "--release", "--locked", "--manifest-path", str(probe), "--bin", "clock-probe"],

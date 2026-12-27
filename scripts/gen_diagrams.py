@@ -1207,7 +1207,7 @@ def ncp2_call() -> Canvas:
         1500,
         "An NCP 2 session: one round trip for each step",
         "A client opens a session, sends two steps and a close, and gets one response for each. "
-        "Each request carries the identity of the last response as its receipt, so the session "
+        "Each request after open acknowledges the last response, so the session "
         f"forms one hash chain. NCP 2 is UNRELEASED. {NOT_CERTIFICATION}",
     )
     y = header(c, "NCP 2 EXCHANGE", "One request and one response for each step")
@@ -1281,7 +1281,7 @@ def ncp2_call() -> Canvas:
             "AFTER A FAILURE",
             "After owner_failure or a broken connection without a reply, the last step is possibly "
             "executed. End the session. A new request in another opening can repeat the effect. "
-            "Check the state first.",
+            "Check the application record first. A start alone does not prove completion.",
         ).bottom
         + 40
     )
@@ -1310,7 +1310,7 @@ def ncp2_frame() -> Canvas:
         WIDTH,
         1400,
         "One NCP 2 frame",
-        "A frame has a 12-byte header, the JSON text, binary attachments, and a 32-byte SHA-256 digest of all bytes before it. The digest is the frame's identity; a receiver checks it before parsing. "
+        "A frame has a 12-byte header, padded JSON, attachments and a 32-byte digest or authentication code. Verify the digest before parsing the message. "
         f"NCP 2 is UNRELEASED. {NOT_CERTIFICATION}",
     )
     y = header(c, "NCP 2 FRAME", "Every message is one frame with its own fingerprint")
@@ -1384,7 +1384,7 @@ def ncp2_frame() -> Canvas:
         "WHY ONE FINGERPRINT",
         "Check the digest before parsing the text. A mismatch stops the frame. The argument assumes "
         "that all changes are detected. Only an unauthenticated, protected pipe or Unix socket may "
-        "omit the comparison. The limit at opening ranges from 64\u00a0KiB to 64\u00a0MiB, with 1\u00a0MiB as the default.",
+        "omit the comparison. The handshake limit is 64\u00a0KiB. The session limit is 64\u00a0KiB to 64\u00a0MiB. The default is 1\u00a0MiB.",
     ).bottom
     return _finish(c, bottom)
 
@@ -1474,9 +1474,8 @@ def ncp2_outcomes() -> Canvas:
         second[0].box.bottom + 34,
         "POSSIBLY EXECUTED",
         "In a session, at most one call can be possibly executed, and it is always the last one. "
-        "The Lean models state the conditions for that rule. The bounded core searches found "
-        "no false report in 5.15 million Python states (up to two faults) and 35,947 Rust "
-        "states (up to three faults). The two searches use different scripts.",
+        "This assumes a single owner, valid frames and fresh openings (section 7.7). "
+        "A new request can repeat an action. Check the application record before you continue.",
     ).bottom
     return _finish(c, bottom)
 
@@ -1561,7 +1560,7 @@ def ncp2_transcript() -> Canvas:
         "A recorder shows attempted sends and received frames, in order. Transcripts are not signed. "
         "A valid keyed chain shows that a key holder wrote it. It does not distinguish the two "
         "holders or establish that a neural simulation produced the numbers. Check the original "
-        "cell and time records too.",
+        "cell and time records too. Keep separate evidence for each opening, even if session names match.",
     ).bottom
     return _finish(c, bottom)
 
@@ -1573,7 +1572,7 @@ def ncp2_bindings() -> Canvas:
         WIDTH,
         1700,
         "NCP 2 links, streams, and rounds",
-        "The same NCP 2 frames travel over a pipe pair, a Unix domain socket, TCP, and Zenoh for networks that can lose messages. Streams carry live data, and rounds let many agents share one owner. "
+        "Choose a carrier before opening: pipes, Unix sockets, TCP, Zenoh or Rust shared memory. Streams report gaps. Rounds, checked calls and local scheduling solve different coordination problems. "
         f"NCP 2 is UNRELEASED. {NOT_CERTIFICATION}",
     )
     y = header(c, "NCP 2 LINKS", "One frame format with different delivery rules")
@@ -1585,11 +1584,10 @@ def ncp2_bindings() -> Canvas:
                  body="The owner runs as a child process and speaks on its standard input and "
                  "output. The simplest local link."),
             dict(name="link-unix", title="Unix socket", subtitle="One computer",
-                 body="One session for each connection, each in its own thread. File permissions "
-                 "decide who may connect."),
+                 body="One session per connection. File permissions restrict who can connect. Separate threads must not advance one world without coordination."),
             dict(name="link-tcp", title="TCP", subtitle="Trusted network",
                  body="Between computers on a network that you trust, or with TLS on both sides "
-                 "in the Python SDK. A time limit for each call is an option."),
+                 "in the Python SDK. A client timeout does not cancel a remote start."),
             dict(name="link-zenoh", title="Zenoh", subtitle="Lossy or open network", accent="turquoise",
                  body="A client can repeat a query. An owner that still holds the kept response "
                  "returns it. Configure mutual TLS and access control on both sides."),
@@ -1607,14 +1605,26 @@ def ncp2_bindings() -> Canvas:
                  "order. The owner makes a common round record. Delivery can still fail."),
         ],
     )
+    options = card_row(
+        c,
+        patterns[0].box.bottom + 40,
+        [
+            dict(name="link-shared", title="iceoryx2", subtitle="Shared memory in Rust",
+                 body="Use a fresh private service for one pair on one host. Choose an eligible route before open. Never move a pending call to another link."),
+            dict(name="pattern-checked", title="Checked calls", subtitle="One bounded queue", accent="turquoise",
+                 body="Both peers must agree to the checks. The owner tests its own lease before a start. A lease does not bound completion time."),
+            dict(name="pattern-topology", title="Local scheduling", subtitle="Kernels, then worlds", accent="bronze",
+                 body="Give each mutable simulator one owner. Wait for every kernel before advancing the worlds. A failure cannot undo earlier starts."),
+        ],
+    )
     bottom = note(
         c,
         "links-dependencies",
-        patterns[0].box.bottom + 34,
+        options[0].box.bottom + 34,
         "SMALL BY DESIGN",
-        "The Python SDK uses only the standard library, and the Rust SDK needs five crates. Both "
-        "SDKs ship composable channels (pipes, sockets, TCP, in-memory, transcript tap) and the "
-        "rounds profile. The Zenoh binding is a separate, optional package for both languages.",
+        "The Python core uses only the standard library. Both SDKs provide channels in memory "
+        "and a transcript tap. Zenoh is optional. Choose a link before opening. A new link cannot "
+        "recover a missing reply or prove that an earlier step did not run.",
     ).bottom
     return _finish(c, bottom)
 
@@ -1673,7 +1683,7 @@ def ncp2_loop() -> Canvas:
                  body="The offline check confirmed all 2,400 controller responses: each applied "
                  "once, from the state it answered, to the drones it named."),
             dict(name="loop-result-repeat", number="3", title="The same again", accent="bronze",
-                 body="A second run gave the same results, final states included. NEST ran on "
+                 body="Repeating the one-drone run gave the same results, including its final state digest. NEST ran on "
                  "one thread with a fixed seed."),
         ],
     )
@@ -1682,9 +1692,8 @@ def ncp2_loop() -> Canvas:
         "loop-limits",
         results[0].box.bottom + 34,
         "LIMITS",
-        "Simulated drones and a minimal spiking controller of integrate-and-fire populations, run "
-        "with NEST 3.10 on one laptop on 12\u00a0November\u00a02026. No physical drone, safety, or "
-        "real-time claim; an Engram network can implement the same controller contract.",
+        "CREBAIN d0a3c28 and NCP 9e0696b, 12\u00a0November\u00a02026. NEST 3.10 ran a minimal controller on one laptop. "
+        "These historical results do not test a later SDK, a physical drone, safety or real-time control.",
     ).bottom
     return _finish(c, bottom)
 
@@ -1704,8 +1713,8 @@ def ncp2_why() -> Canvas:
         c,
         MARGIN,
         y + 20,
-        "The table describes the programs used for comparison. Other applications can add "
-        "the same checks. A start can fail before completion. A new request can repeat an action.",
+        "Built in means available in the tested program. Not built in describes that control only. "
+        "Applications can add the same rules to another carrier. A new request can repeat an action.",
         BODY,
         WIDTH - 2 * MARGIN,
     )
@@ -1717,12 +1726,28 @@ def ncp2_why() -> Canvas:
         ("Rules for a record checker", 250),
         ("Small call, Rust\u00a0·\u00a0Python", 300),
     ]
+    # Pull only the named historical configurations, never a minimum over links.
+    path = ROOT / "benchmarks/comparison/results-6/analysis.json"
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    expected = (ROOT / "benchmarks/timing.sha256").read_text().splitlines()
+    if f"{digest}  comparison/results-6/analysis.json" not in expected:
+        raise ValueError("unreviewed comparison data")
+    results = json.loads(path.read_bytes())["configurations"]
+
+    def calls(rust: str | None, python: str) -> str:
+        def value(arm):
+            if arm is None:
+                return "not measured"
+            return f"{results[arm + '-n0']['statistic_us']:.1f} µs"
+
+        return f"{value(rust)} · {value(python)}"
+
     rows = [
-        ("NCP 2", True, "9.7 µs · 34.5 µs"),
-        ("gRPC", False, "35.1 µs · 113.9 µs"),
-        ("ZeroMQ", False, "not measured · 56.4 µs"),
-        ("Zenoh", False, "57.4 µs · 62.9 µs"),
-        ("HTTP/1.1", False, "not measured · 76.8 µs"),
+        ("NCP 2", True, calls("ncp2-rust-rust-pipe", "ncp2-python-python-pipe")),
+        ("gRPC", False, calls("grpc-rust-unix", "grpc-python-unix")),
+        ("ZeroMQ", False, calls(None, "zmq-python-ipc")),
+        ("Zenoh", False, calls("zenoh-rust-tcp", "zenoh-python-tcp")),
+        ("HTTP/1.1", False, calls(None, "http-python-tcp")),
     ]
     top = intro_bottom + 24
     head_h, row_h = 116, 64
@@ -1759,13 +1784,12 @@ def ncp2_why() -> Canvas:
         table_bottom + 28,
         "HOW TO READ IT",
         [
-            "Medians of comparison protocol 6 on one laptop, 15 December 2026, with 0 spikes per call "
-            "(~16\u00a0B): NCP 2 over a pipe, gRPC over a Unix socket, ZeroMQ over ipc, Zenoh and "
-            "HTTP/1.1 over TCP. Compare the same link and checks before choosing a system.",
-            "With gRPC you can generate typed interfaces, stream in both directions and pass a "
-            "time budget to another service. A timeout alone cannot show whether a step ran.",
-            "MUSIC, with which NEST exchanges spikes with other simulators, needs all of them in "
-            "one MPI job. In this NEST build, it delivered exact spikes only with one NEST thread.",
+            "Comparison 6, c07127c. Median of three block medians on one laptop, no spikes. NCP 2 used a pipe, "
+            "gRPC a Unix socket, ZeroMQ local IPC, Zenoh and HTTP/1.1 loopback TCP. These are not matched services.",
+            "At 1,788 spikes, plain HTTP beat the Python pipe in two of three blocks. H5 required the pipe "
+            "to win every block against HTTP and both gRPC links. It did not test ZeroMQ.",
+            "In a separate test of NEST 3.10 and MUSIC 1.2.1, only the single-thread runs matched every "
+            "recorded spike. No NCP frames traveled on that link.",
         ],
     ).bottom
     return _finish(c, bottom)
@@ -1822,18 +1846,18 @@ def ncp2_verdicts():
         "Three columns sort every outcome, code, and local event by the client's verdict: executed, "
         "not executed, or possibly executed. The codes come from spec/ncp2-rules.json. " + NCP2_UNRELEASED,
     )
-    y = header(c, "NCP 2 VERDICTS", "Every answer has one place", f"REVISION {NCP2_RULES['revision']}")
+    y = header(c, "NCP 2 VERDICTS", "What does the client know about a start?", f"REVISION {NCP2_RULES['revision']}")
     groups = verdict_groups()
     wide = {"a code that the client does not know"}
     columns = [
         dict(key="yes", name="verdict-yes", x=MARGIN, w=330, per_row=1, accent="turquoise",
              title="Executed", subtitle="It ran once",
-             body="The owner executed the request one time."),
+             body="The operation started once. This does not prove durable effects."),
         dict(key="no", name="verdict-no", x=MARGIN + 330 + 32, w=470, per_row=1, accent="lapis",
              title="Not executed", subtitle="It never runs",
              body="The owner did not execute the request, and it never will."),
         dict(key="unknown", name="verdict-unknown", x=MARGIN + 330 + 32 + 470 + 32, w=632, per_row=2,
-             accent="pomegranate", title="Possibly executed", subtitle="The honest unknown",
+             accent="pomegranate", title="Possibly executed", subtitle="The start is uncertain",
              body="The client cannot know. At most one request of a session ends here, and it is the last one."),
     ]
     top = y + 10
@@ -1880,7 +1904,7 @@ def ncp2_verdicts():
             "A rejected open leaves no session. A delayed copy of that open can still open one later "
             "(rule 7.1.8), but the client is not in it.",
             "* In a response that names no request, bad_frame and shutdown count as not executed only "
-            "when the body binds the response to the client's chain. Otherwise the request is possibly executed.",
+            "on a byte stream when the body binds the response to the client's chain. Zenoh ignores such unnamed replies.",
         ],
     ).bottom
     return _finish(c, bottom)
@@ -1908,7 +1932,7 @@ def ncp2_lockstep():
         ("2", "Recover in a new session", "turquoise", 352,
          "The client opens a new session. The open response reports the clock and takes nothing. "
          "A take request, which acknowledges that response, makes the new opening the holder and "
-         "returns the final clock: tick 41. The client concludes that s did not run, and never will."),
+         "returns tick 41 in the same history with the same state identity. No start intervened. The client concludes that s did not run."),
         ("3", "A copy of the first open", "pomegranate", None,
          "A party on the path sends the first open again, on a third connection. The owner accepts "
          "it as a third opening, with the same session name and a new nonce."),
@@ -1959,11 +1983,9 @@ def ncp2_lockstep():
     )
     bottom = note(
         c, "lockstep-boundary", results[0].box.bottom + 34, "WHAT A COPY CAN STILL DO",
-        "A copy of open opens a session and reads the clock. It cannot take the ticks: a take must "
-        "acknowledge the open response of its own opening, which holds a fresh nonce. A restore that a step can "
-        "have followed draws a new history identity, so it gives no verdict instead of a false one. Unbounded "
-        "Lockstep is proved in Lean 4 under explicit SafeRestarts (with a constructive counterexample when "
-        "violated) and checked in 565,424 Python SDK worlds across restores.",
+        "A copy of open can read the clock. Only a take that acknowledges its own opening can acquire the ticks. "
+        "Keep the history only if the checkpoint accounts for every start through restart, including failed steps and steps already in flight. "
+        "Otherwise draw a fresh history and give no verdict. The Lean model assumes safe restarts. It does not verify storage.",
     ).bottom
     return _finish(c, bottom)
 
@@ -1982,7 +2004,7 @@ def ladder_rows():
         (1, "Is the frame bad?", ["byte stream: ended: bad_frame; Zenoh: no answer"], "lapis"),
         (2, "Is ncp not 2?", [codes(2)], "pomegranate"),
         (3, "Does the owner hold no session?",
-         ["open with seq 0: start a session (section 7.1)", "otherwise " + codes(3)], "muted"),
+         ["open with seq 0: check section 7.1", "otherwise " + codes(3)], "muted"),
         (4, "Is it another session?", [codes(4)], "pomegranate"),
         (5, "Is seq equal to high?",
          ["the same request: the kept response again", "another request: " + codes(5)], "muted"),
@@ -2041,8 +2063,8 @@ def ncp2_ladder():
                ("ended: result_too_large", "turquoise"), ("ended: owner_failure", "pomegranate")]
     layout = card(
         c, "execute", MARGIN, top, WIDTH - 2 * MARGIN, "Decide whether to execute",
-        "The owner calls the application at most once. close and ncp.ping need no application, and a "
-        "feature operation of an enabled feature goes to its profile.",
+        "Check the body without changing application state. An operation can start at most once for this wire request. "
+        "A failure after a start cannot become a decline. close and ncp.ping do not call the application.",
         number="12", extra=2 * CHIP_PITCH + 70,
     )
     c.connector("pass-12", [(previous.cx, top - 34), (previous.cx, top)], "admit", "execute", "turquoise")
@@ -2117,9 +2139,13 @@ def _local_name(tag) -> str:
 
 
 # Every public SVG outside docs/diagrams keeps the same direct-view contract.
+PLOT_DIR = ROOT / "docs" / "figures" / "ncp2"
 OTHER_PUBLIC_SVGS = (
     ROOT / "assets" / "logo-light.svg",
     ROOT / "assets" / "logo-dark.svg",
+    *(PLOT_DIR / f"ncp2-{name}-{theme['name']}.svg"
+      for name in ("architecture", "latency-comparison", "speed-evolution", "reliability-faults",
+                   "nest-coupling", "music-trains", "reply-boundaries") for theme in THEMES),
 )
 
 
@@ -2309,7 +2335,7 @@ def owner_problems() -> list[str]:
 def other_public_svg_problems() -> list[str]:
     problems = []
     registered = set(OTHER_PUBLIC_SVGS)
-    for path in sorted((ROOT / "assets").glob("*.svg")):
+    for path in sorted([*(ROOT / "assets").glob("*.svg"), *PLOT_DIR.glob("*.svg")]):
         if path not in registered:
             problems.append(
                 f"unregistered public SVG {path.relative_to(ROOT).as_posix()}"

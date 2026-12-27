@@ -10,6 +10,35 @@ The [guide](NCP-2-GUIDE.md) explains the client rules. This record identifies th
 decisions behind them, the exact tests and the failures of earlier checks. The
 [status page](NCP-2-STATUS.md) separates local results from release conditions.
 
+## The result can fail after the step starts
+
+The following correction to the implementation concerns revision 7 at
+[`51de40f`](https://github.com/sepahead/NCP/commit/51de40f4ba00d39da3d9f55898903bb7bde256dd).
+A Python handler returned `Array("u8", [4], memoryview(b"abcdefgh")[::2])`.
+The four bytes were valid. A noncontiguous view failed during encoding **after** the handler had advanced its world.
+The Zenoh worker could then keep the state from before the step. With one retry of the same bytes:
+
+| Callback result | Recorded starts | Client observation on this build |
+| --- | ---: | --- |
+| Packed bytes | 1 | `ok`, tick 1 |
+| Error inside the handler | 1 | `owner_failure`, unknown |
+| Strided bytes at every attempt | 2 | `local.timeout`, unknown |
+| Strided bytes first, packed bytes second | 2 | `ok`, tick 2 for a single step |
+| Strided bytes with Lockstep or Rounds | 1 | A false decline after the profile advanced |
+
+A complete client recording could not reveal the extra start. Compare the actual callback entries as well as the received frames.
+The original Lean transition returned a reply for every application result. The Python exception escaped that transition before the new state became visible.
+The counterexample exposed a missing implementation case. It did not disprove the conditional result about a total transition.
+
+Revision 8 packs noncontiguous input, serializes the transition through commit and retains a terminal reply if it can.
+If it cannot, it retires that opening. Neither a retry nor an observer error may revive the earlier state.
+See the [owner tests](../python/tests/test_ncp.py), [Zenoh regression cases](../bindings/zenoh/python/tests/test_zenoh.py), [Rust tests](../rust/tests/sessions.rs) and [staged model](../formal/COVERAGE.md).
+Rust unwinding controls do not cover a process abort. Independent owners of the same mutable kernel still need one admission order.
+
+The [paired owner records](../benchmarks/nest-campaign/rust-owner/README.md) use the earlier SDK, not a reprieve for this failure.
+They cover different inputs. Each of the two tested NEST versions matched the same direct event and voltage reference for both owners.
+The separate MUSIC comparison identified a mismatch in a source map before simulation. It does not identify a unique cause.
+
 ## Scope and inputs
 
 The baseline is `4dc4746c440ec8e4ca75b5f068ce00d634f69ae7`. We fetched main,
@@ -220,6 +249,38 @@ Study 10 follows study 8 back to the eight criteria in [study 4](../benchmarks/f
 The earlier reference to E9 in the inherited description has no ninth computed
 criterion there. Apply the ninth criterion to study 12 only. Keep the historical
 plans unchanged and inspect [the original results](../benchmarks/fault-campaign/README.md).
+
+#### Same reports, different starts
+
+The following **retrospective** selection uses [the same original inputs](../benchmarks/measurements.sha256), not a new experiment.
+In studies 10 and 12, take the last reported step from 1 through 6 in each eligible trial.
+Keep it only if its outcome is `unknown` with `local.closed` or `local.timeout`. Do not include study 11.
+This selects **1,575** reports from the 4,296 uncertain steps above. The owner log contains that step number for 982 of them. It does not contain it for 593.
+
+| Client report | Study | No matching start | Matching start |
+| --- | --- | ---: | ---: |
+| Closed | 10, sockets | 286 | 472 |
+| Closed | 12, pipes | 285 | 350 |
+| Timeout | 10, sockets | 9 | 126 |
+| Timeout | 12, pipes | 13 | 34 |
+
+For example, study 10, block 0, indices 1 and 919 both report `ok`, `ok`, `ended:local.closed:unknown`.
+In the first trial, the link broke after 205 of 240 request bytes. The owner recorded steps 1 and 2.
+In the second, the link broke after 122 of 256 **reply** bytes. The owner recorded steps 1, 2 and 3.
+The same client report is compatible with both observations. The list records starts, not completion.
+
+Suppose a reviewer pays four units to flag a row without a logged start and one unit to miss a logged start.
+Flag a group only if its observed start fraction is greater than 4/5. A tie means no flag.
+Compare grouping by code with grouping by code and study together:
+
+| Fit and score | Code: false flags, misses, cost | Code and study: false flags, misses, cost |
+| --- | ---: | ---: |
+| All blocks, same rows used twice | 22, 822, **910** | 9, 856, **892** |
+| Fit blocks 0 and 1, score block 2 | 3, 270, **282** | 1, 281, **285** |
+
+Adding the study number reduces cost on the pooled rows but increases it on the later block.
+The studies changed fault mix and SDK version as well as transport. This calculation predicts neither link reliability nor permission to send a command again.
+Run `python3 -IBS benchmarks/coverage_ncp2.py` for the cuts, the block counts and both losses. The gate compares the report with optimized Python.
 
 ### E06. Incorrect published percentiles
 

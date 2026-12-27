@@ -62,6 +62,9 @@ fn plain(listen: &[&str], connect: &[&str]) -> Config {
         .insert_json5("scouting/multicast/enabled", "false")
         .unwrap();
     config
+        .insert_json5("scouting/gossip/enabled", "false")
+        .unwrap();
+    config
         .insert_json5("listen/endpoints", &json!(listen).to_string())
         .unwrap();
     config
@@ -564,6 +567,38 @@ fn a_stopping_server_answers_as_rule_9_2_9_says() {
             .is_empty(),
         "the service is undeclared"
     );
+    assert_eq!(service.counts(), counts(&[(1, 1)]));
+}
+
+#[test]
+fn a_large_frame_needs_a_live_negotiated_bound() {
+    let service = Service::plain(ServeOptions {
+        expire_after: Duration::from_secs(1),
+        ..ServeOptions::default()
+    });
+    let mut client = service.client(service.channel()).with_retries(0);
+    client.open().unwrap();
+    let body = json!({"k": 1, "x": "y".repeat(ncp::HANDSHAKE_BOUND)});
+    let reply = client.call("echo", body.clone(), &[]).unwrap();
+    assert_eq!(reply.message["body"], body);
+    // Another live session's larger bound does not apply to an unknown session.
+    let unknown = json!({"ncp": 2, "session": ncp::random_session(), "seq": 1, "op": "echo",
+                         "ack": "0".repeat(64), "body": body});
+    assert!(service
+        .raw(frame::encode(&unknown, &[]).unwrap())
+        .is_empty());
+    let server = service.server.as_ref().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while server.sessions() != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(server.sessions(), 0);
+    let later = json!({"k": 2, "x": body["x"]});
+    assert!(matches!(
+        client.call("echo", later, &[]),
+        Err(Error::Ended { code, executed: Executed::Unknown, .. }) if code == "local.timeout"
+    ));
+    assert!(service.answers()); // small unknown-session probe still receives a reply
     assert_eq!(service.counts(), counts(&[(1, 1)]));
 }
 

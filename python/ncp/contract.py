@@ -138,7 +138,7 @@ def json_equal(a: Any, b: Any) -> bool:
         return len(a) == len(b) and all(json_equal(x, y) for x, y in zip(a, b, strict=True))
     if kind == "object":
         return a.keys() == b.keys() and all(json_equal(a[k], b[k]) for k in a)
-    return a == b
+    return bool(a == b)
 
 
 def check(schema: Mapping[str, Any], value: Any, path: str = "$") -> str | None:

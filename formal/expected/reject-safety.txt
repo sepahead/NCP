@@ -1,0 +1,94 @@
+SafetyControls.lean:26:47: error: Tactic `decide` proved that the proposition
+  turn key 65536 (Lane.idle (root 1) false) (Event.offer stepReq) = (Lane.reserved stepReq false, Effect.silent)
+is false
+---
+SafetyControls.lean:30:44: error: Tactic `decide` proved that the proposition
+  turn key 65536 (Lane.running stepReq false) (Event.offer stepReq) = (Lane.running stepReq false, Effect.busy)
+is false
+---
+SafetyControls.lean:35:66: error: Tactic `decide` proved that the proposition
+  let out := reply key stepReq Outcome.ended (some Code.ownerFailure) Body.detail;
+  trace key 65536 (Lane.running stepReq false) [Event.stop, Event.finish Completion.invalid, Event.offer stepReq] =
+    [Effect.silent, Effect.emit { request := stepReq, response := out },
+      Effect.emit { request := stepReq, response := out }]
+is false
+---
+SafetyControls.lean:39:40: error: Tactic `decide` proved that the proposition
+  trace key 65536 (Lane.running stepReq true) [Event.abandon, Event.offer stepReq, Event.finish Completion.raised] =
+    [Effect.silent, Effect.silent, Effect.silent]
+is false
+---
+SafetyControls.lean:54:67: error: Tactic `decide` proved that the proposition
+  (monitor recorded active).tick = 0 ∧
+    active.core.starts = [(1, 7)] ∧
+      (tryCheckpoint recorded active).isNone = true ∧ (turn recorded active Action.checkpoint).core.saved.length = 1
+is false
+---
+SafetyControls.lean:63:58: error: Tactic `decide` proved that the proposition
+  let lookup := fun keep =>
+    let recovered :=
+      List.foldl (turn recorded) active
+        [Action.restart 0 keep false, Action.openSession false, Action.take { nonce := 1, reader := false } 0];
+    Lockstep.judge (monitor recorded active) 1 (some 7) recovered.core.clock;
+  lookup true = Verdict.notRun ∧ lookup false = Verdict.unknown
+is false
+---
+SafetyControls.lean:76:67: error: Tactic `decide` proved that the proposition
+  let t :=
+    RoundData.run { members := [1, 2], distinct := ⋯, nonempty := ⋯ }
+      [Action.submit b, Action.add b, Action.submit a, Action.deadline];
+  invoke t = none ∧ invoke (move t (Action.add a)) = some [a, b]
+is false
+---
+SafetyControls.lean:81:35: error: Tactic `decide` proved that the proposition
+  let t :=
+    RoundData.run { members := [1], distinct := ⋯, nonempty := ⋯ }
+      [Action.submit a, Action.add a, Action.close false, Action.release 10,
+        Action.submit
+          (let __src := a;
+          { member := __src.member, opening := 12, round := 2, identity := __src.identity, body := __src.body,
+            attachments := __src.attachments }),
+        Action.release 10];
+  t.core.bound = [(1, 12)]
+is false
+---
+SafetyControls.lean:96:83: error: Tactic `decide` proved that the proposition
+  let b := Ledger.read key { } (pair (root 1) ++ pair (root 2) ++ pair closeOne);
+  (Option.map (consistent key) b, Option.map (complete key) b) = (some true, some false)
+is false
+---
+SafetyControls.lean:100:46: error: Tactic `decide` proved that the proposition
+  let b := Ledger.read key { } (Event.received opening :: pair (root 1) ++ pair closeOne);
+  Option.map (consistent key) b = some false
+is false
+---
+SafetyControls.lean:110:57: error: Tactic `decide` proved that the proposition
+  receive 200000 65537 true none = RouteResult.drop ∧
+    receive 200000 65537 true (some 65536) = RouteResult.drop ∧
+      receive 200000 65537 true (some 65537) = RouteResult.held
+is false
+---
+SafetyControls.lean:116:52: error: Tactic `decide` proved that the proposition
+  let grant := { session := 1, nonce := 2, durationMs := 1, issuedNs := 300 };
+  lease grant 1 2 1 299 300 = Gate.decline ∧
+    lease grant 1 2 1 300 1000300 = Gate.unknown ∧ lease grant 1 2 1 300 1000299 = Gate.callback
+is false
+---
+SafetyControls.lean:120:50: error: Tactic `decide` proved that the proposition
+  let z := List.foldl (Options.apply 2 10) { } [Change.submit 6, Change.dispatch, Change.submit 5, Change.cancel 1];
+  z.active = some { token := 1, bytes := 6 } ∧ z.waiting = []
+is false
+---
+SafetyControls.lean:125:54: error: Tactic `decide` proved that the proposition
+  let a :=
+    { transport := Transport.iceoryx, offered := true, available := true, capacity := 65536,
+      protection := Protection.privateLocal, label := none };
+  let b :=
+    { transport := Transport.zenoh, offered := true, available := true, capacity := 65536,
+      protection := Protection.mutualTlsAcl, label := none };
+  select { sameHost := false, bound := 65536, label := none } [a, b] = some b
+is false
+---
+SafetyControls.lean:128:89: error: Tactic `decide` proved that the proposition
+  Waves.tick [[1, 2], [3], [4, 5]] (fun i => i != 1) (some 1) 1 = (none, [1, 2])
+is false

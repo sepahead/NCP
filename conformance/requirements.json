@@ -1,7 +1,7 @@
 {
   "ncp_requirements": 1,
   "spec": "spec/NCP-2.md",
-  "about": "Each normative line of the specification and of its profiles, and the checks that test it. scripts/check_ncp2_requirements.py requires one entry for each line that has MUST, MUST NOT, SHOULD, SHOULD NOT, or REQUIRED, for each numbered rule of sections 7.3, 7.6, and 8 of the specification, and for each numbered rule of the sections of a profile that state its rules, and checks that every reference exists.",
+  "about": "Each normative line of the specification and of its profiles, and the checks that test it. scripts/check_ncp2_requirements.py requires one entry for each line that has MUST, MUST NOT, SHOULD, SHOULD NOT, or REQUIRED, for each numbered rule of sections 7.3, 7.6, 7.7, 8, 9.1, 9.2 and 15 of the specification, and for each row of the schema table, for each numbered rule of the sections of a profile that state its rules, and checks that every reference exists. The optional SDK checks are separate: these features do not change the core protocol. A reference names evidence, not proof of implementation correctness.",
   "references": {
     "vectors:PART": "the whole part of conformance/vectors.json",
     "vectors:PART:NAME": "the case with this name (frames, messages, auth, scenarios, clients, transcripts, contracts)",
@@ -16,7 +16,12 @@
     "fuzz": "the differential fuzzing of conformance/fuzz.py",
     "gate:TEXT": "a step of scripts/check_ncp2.sh",
     "test:zenoh-python:NAME": "a test function in bindings/zenoh/python/tests (scripts/check_ncp2_zenoh.sh)",
-    "test:zenoh-rust:NAME": "a test function in bindings/zenoh/rust/tests (scripts/check_ncp2_zenoh.sh)"
+    "test:zenoh-rust:NAME": "a test function in bindings/zenoh/rust/tests (scripts/check_ncp2_zenoh.sh)",
+    "supplement:CLAIM": "an operational claim of formal/Supplement.lean proved in formal/SafetyAudit.lean under the assumptions in formal/COVERAGE.md",
+    "test:oracle:NAME": "an executable model comparison in formal/test_oracle.py",
+    "test:zenoh-rust-unit:NAME": "a binding unit test in bindings/zenoh/rust/src",
+    "test:ipc-python:NAME": "a process or selection test of bindings/iceoryx2/python",
+    "test:ipc-rust:NAME": "a binding or selector test in bindings/iceoryx2/tests"
   },
   "requirements": [
     {
@@ -41,12 +46,14 @@
     },
     {
       "section": "3",
-      "text": "3. A receiver MUST check the magic, `J`, `A`, and the limits of rule 2 before it reads the rest of the frame.",
+      "text": "3. Before reading the frame body, a receiver MUST check the magic, `J`, `A` and the limits of rule 2. For a multiplexed message service, use the two checks in rule 9.2.10.",
       "covered_by": [
         "vectors:frames:magic version 1",
         "vectors:frames:exceeds the bound",
         "test:python:test_bad_frame_rule_and_slow_sender",
-        "test:rust:a_bad_frame_ends_a_tcp_connection"
+        "test:rust:a_bad_frame_ends_a_tcp_connection",
+        "test:zenoh-python:test_the_server_raises_its_bound_before_it_answers_open",
+        "test:zenoh-python:test_a_large_frame_of_a_session_the_server_does_not_hold_is_dropped"
       ]
     },
     {
@@ -187,7 +194,7 @@
     },
     {
       "section": "7.1",
-      "text": "1. If `ack` is not `null`, or the body is not an object with the members above and their types (including optional `run` and `features`, which MUST have their declared types when present, and `bound`, which MUST be an integer), it rejects with `body_invalid`.",
+      "text": "1. If `ack` is not `null`, reject with `body_invalid`. Also reject with that code if the body has a missing required member, an extra member or a member of the wrong type or format. The `bound` MUST be an integer. Check the types of `run` and `features` if present. A negative integer bound passes the type check. Rule 4.3 checks its range after the contract check.",
       "covered_by": [
         "vectors:scenarios:open rules",
         "test:python:test_open_checks"
@@ -356,12 +363,17 @@
     },
     {
       "section": "7.3.11",
-      "text": "11. Admit the request: release `kept`, and set `high` to `seq`.",
+      "text": "11. Admit the request before starting execution. Release `kept` and set `high` to `seq`. Until rule 13 completes, the owner MUST NOT admit or execute another request of this opening, including a copy of this request.",
       "covered_by": [
         "lean:AtMostOnce",
         "lean:HistoryFromInputs",
         "lean:InOrder",
-        "model:simulate:P1"
+        "model:simulate:P1",
+        "test:python:test_overlapping_duplicate_and_stop_do_not_undo_admission",
+        "test:python:test_callback_cannot_reenter_owner_or_lose_its_stop",
+        "supplement:ReservationBeforeStart",
+        "supplement:InterleavedStarts",
+        "test:oracle:test_staged_worker"
       ]
     },
     {
@@ -388,17 +400,37 @@
         "test:rust:a_take_needs_its_body_and_the_profile_defines_no_other_operation",
         "vectors:scenarios:an operation of a feature that the session did not enable is unknown",
         "test:python:test_profile_members_that_cannot_be_encoded_leave_the_detail",
-        "test:rust:profile_members_that_cannot_be_encoded_leave_the_detail"
+        "test:rust:profile_members_that_cannot_be_encoded_leave_the_detail",
+        "supplement:AtomicCallAgreement",
+        "test:oracle:test_validation_is_not_entry",
+        "test:python:test_schema_then_reader_then_profile_then_application"
       ]
     },
     {
       "section": "7.3.13",
-      "text": "13. Keep the response as `kept`. If the outcome is `ended`, or the operation is `close`, set `ended` to true.",
+      "text": "13. Keep the response as `kept` before sending it. If the outcome is `ended`, or the operation is `close`, set `ended` to true. Release the live application binding on a terminal transition before sending the reply. Do not discard the kept bytes while the opening is still held.",
       "covered_by": [
         "lean:RetransmissionIdentical",
         "lean:NothingAfterEnd",
         "vectors:scenarios:a declined request keeps its answer when the application would now accept it",
-        "test:python:test_a_declined_request_is_admitted_and_kept"
+        "test:python:test_a_declined_request_is_admitted_and_kept",
+        "test:python:test_failed_result_conversion_keeps_the_terminal_reply",
+        "test:rust:unwind_after_start_keeps_terminal_reply",
+        "test:zenoh-python:test_lost_reply_after_start_cannot_reexecute_or_become_a_decline",
+        "supplement:CommitOrRetire",
+        "test:python:test_lost_commit_retires_the_opening_even_for_frame_error",
+        "test:zenoh-python:test_failed_terminal_encoding_forgets_the_opening_before_retry"
+      ]
+    },
+    {
+      "section": "7.3",
+      "text": "After execution starts, the owner MUST NOT return to the state before admission. If reply construction fails for a reason other than the size limits of rule 12, keep `ended` with `owner_failure`. If the owner cannot keep a reply, it MUST discard the opening. It MUST NOT issue a decline, a bad-frame notice or a shutdown notice from the old state.",
+      "covered_by": [
+        "test:python:test_failed_result_conversion_keeps_the_terminal_reply",
+        "test:python:test_lost_commit_retires_the_opening_even_for_frame_error",
+        "test:rust:unwind_after_start_keeps_terminal_reply",
+        "test:zenoh-python:test_lost_reply_after_start_cannot_reexecute_or_become_a_decline",
+        "test:zenoh-python:test_failed_terminal_encoding_forgets_the_opening_before_retry"
       ]
     },
     {
@@ -423,7 +455,7 @@
     },
     {
       "section": "7.6.2",
-      "text": "2. A response belongs to the request if `ncp` is 2 and `session`, `seq`, and `request` match the request.",
+      "text": "2. For any response, first check that `ncp` is 2. A different version ends a byte-stream exchange with a protocol error and possible execution. On Zenoh, ignore it. This check includes responses that name no request. A named response belongs to the request only if `session`, `seq` and `request` also match.",
       "covered_by": [
         "lean:NamelessReplaySafe",
         "vectors:clients:a frame that does not belong to the request, on a byte stream",
@@ -431,7 +463,13 @@
         "vectors:clients:a frame that does not belong to the request, on a lossy binding",
         "vectors:clients:a nameless response bound to the chain of the request",
         "vectors:clients:a nameless response that is not bound to the chain: possibly executed",
-        "model:simulate:P4"
+        "model:simulate:P4",
+        "test:python:test_foreign_nameless_reply_cannot_certify_non_execution",
+        "test:rust:foreign_nameless_response_does_not_certify_non_execution",
+        "vectors:clients:a foreign-version notice cannot certify no start on a byte stream",
+        "vectors:clients:a lossy client ignores a foreign-version notice and still accepts its answer",
+        "supplement:VersionAndLoss",
+        "test:oracle:test_notice_version"
       ]
     },
     {
@@ -480,13 +518,99 @@
     },
     {
       "section": "7.6.7",
-      "text": "7. If the client cannot get a response, it MUST treat the request as possibly executed and end the session. This applies when the time limit passes after the last copy of the request, and when the binding closes.",
+      "text": "7. If the client cannot get a response, it MUST treat the request as possibly executed and end the session. This includes the last timeout, a closed binding and abandoning a sent request before reading its reply. A local cancellation after sending cannot prove that the owner did not start.",
       "covered_by": [
         "vectors:clients:time limits",
         "vectors:clients:a time limit on a byte stream",
         "vectors:clients:the binding closes",
         "test:python:test_a_closed_stream_ends_the_session_with_the_request_possibly_executed",
-        "model:simulate:P7"
+        "model:simulate:P7",
+        "test:python:test_split_call_close_preserves_unknown_for_sent_request",
+        "test:python:test_split_call_exception_exit_preserves_original_error_and_unknown",
+        "test:rust:split_call_abandoned_after_send_is_not_a_usage_error",
+        "supplement:VersionAndLoss",
+        "test:oracle:test_unmatched_and_closed"
+      ]
+    },
+    {
+      "section": "7.7.1",
+      "text": "1. **At most once.** Within one opening, an owner admits each request at most once. No request with `seq` greater than 0 is admitted by two openings. So no positive-sequence wire request is executed twice, also across restarts of the owner and the expiry of sessions. Here \"executed\" means the owner began executing the admitted request; durable completion and logical deduplication of a fresh request sent in a new opening remain application responsibilities.",
+      "covered_by": [
+        "model:simulate:P1",
+        "lean:AtMostOnce",
+        "lean:OpeningsDisjoint",
+        "test:zenoh-python:test_lost_reply_after_start_cannot_reexecute_or_become_a_decline"
+      ]
+    },
+    {
+      "section": "7.7.2",
+      "text": "2. **In order.** An owner admits the requests of a session in sequence order, without gaps.",
+      "covered_by": [
+        "model:simulate:P2",
+        "lean:InOrder",
+        "lean:NothingAfterEnd"
+      ]
+    },
+    {
+      "section": "7.7.3",
+      "text": "3. **Acknowledged.** An owner admits request `n + 1` only after the client acknowledged response `n` by its identity.",
+      "covered_by": [
+        "model:simulate:P3",
+        "lean:Acknowledged"
+      ]
+    },
+    {
+      "section": "7.7.4",
+      "text": "4. **ok is true.** An `ok` that the client accepts answers its own request from one execution in the identified opening. Another opening can accept the same `open` (rule 7.1.8).",
+      "covered_by": [
+        "model:simulate:P4",
+        "lean:OkIsOwnExecution",
+        "lean:ClientReceipts"
+      ]
+    },
+    {
+      "section": "7.7.5",
+      "text": "5. **declined is final.** A request that the owner declined never executes. A request that got `shutdown` is never admitted. A stopped owner admits no request.",
+      "covered_by": [
+        "model:simulate:P5",
+        "lean:DeclinedIsFinal",
+        "lean:DeclinedIsFinalAcrossRestarts",
+        "lean:ShutdownIsFinal",
+        "lean:ShutdownIsFinalAcrossRestarts",
+        "lean:NothingAfterStop",
+        "test:zenoh-python:test_lost_reply_after_start_cannot_reexecute_or_become_a_decline"
+      ]
+    },
+    {
+      "section": "7.7.6",
+      "text": "6. **rejected changes nothing.** A `rejected` response changes no state. Except after `seq_stale`, the opening that rejects a request has not admitted it. A client that follows section 7.6 receives `rejected` for a request other than `open` only after the owner lost the session and a delayed copy of `open` opened it again, or after another program used its session identifier.",
+      "covered_by": [
+        "model:simulate:P6",
+        "lean:RejectedChangesNothing",
+        "lean:RejectionMeansNotAdmitted",
+        "lean:StaleMayHaveExecuted"
+      ]
+    },
+    {
+      "section": "7.7.7",
+      "text": "7. **The client is told the truth.** Each verdict of a client that follows section 7.6 is true when the client reaches it, and it stays true. The verdict is \"executed\" after `ok` and `result_too_large`, \"not executed\" after `declined`, `shutdown`, and `bad_frame`, and \"possibly executed\" after all other `ended` codes, after `rejected` in reply to a request other than `open`, and after local failures. A response that names no request gives \"not executed\" only for `ncp` 2 with the code `bad_frame` or `shutdown` and a body that binds it to the client's chain (rule 7.6.2), and \"possibly executed\" otherwise. At most one request of a session is possibly executed, and it is the last request of the session.",
+      "covered_by": [
+        "model:simulate:P7",
+        "lean:UnknownIsLast",
+        "lean:ClientTruthful",
+        "lean:ClientTruthfulAcrossRestarts",
+        "lean:NamelessReplaySafe",
+        "lean:TerminalCalls",
+        "test:zenoh-python:test_lost_reply_after_start_cannot_reexecute_or_become_a_decline"
+      ]
+    },
+    {
+      "section": "7.7.8",
+      "text": "8. **One hash chain.** Each admitted request names the identity of the response before it, and each response names the identity of its request. The identity of the last response commits to every admitted request and response of the session.",
+      "covered_by": [
+        "model:simulate:P8",
+        "lean:Commitment",
+        "lean:TranscriptCommitment"
       ]
     },
     {
@@ -581,7 +705,36 @@
       ]
     },
     {
-      "section": "9.1",
+      "section": "9.1.1",
+      "text": "1. One connection carries at most one session. A session belongs to its connection. On another connection, an owner without a session uses the handshake bound. For a valid frame within that bound, apply rule 7.3.3 after the version check. An oversized frame is a bad frame, not a request for which the owner can report expiry.",
+      "covered_by": [
+        "test:python:test_tcp_loopback_session",
+        "test:rust:tcp_session_with_transcripts",
+        "test:python:test_bound",
+        "vectors:scenarios:open rules"
+      ]
+    },
+    {
+      "section": "9.1.2",
+      "text": "2. A receiver reads the 12-byte header, checks it (section 3), and then reads the rest of the frame.",
+      "covered_by": [
+        "test:python:test_a_bad_response_header_ends_the_session",
+        "test:python:test_bad_frame_rule_and_slow_sender",
+        "test:rust:a_bad_frame_ends_a_tcp_connection"
+      ]
+    },
+    {
+      "section": "9.1.3",
+      "text": "3. **Bad-frame rule:** if an owner gets a bad frame, it sends, where it can, a response that names no request (section 6.2). The outcome is `ended` with code `bad_frame` and the body binds it to the owner's chain. The owner then closes the connection. A client that receives a bad frame ends its session with the outstanding request possibly executed. It does not send an owner notice.",
+      "covered_by": [
+        "test:python:test_a_damaged_body_is_a_bad_frame",
+        "test:python:test_bad_frame_response_form",
+        "test:python:test_a_bad_response_header_ends_the_session",
+        "test:rust:a_bad_frame_ends_a_tcp_connection"
+      ]
+    },
+    {
+      "section": "9.1.4",
       "text": "4. On a pipe pair, the owner reads frames from its standard input and writes frames to its standard output. It MUST NOT write anything else to its standard output.",
       "covered_by": [
         "gate:python -m ncp conformance",
@@ -589,7 +742,7 @@
       ]
     },
     {
-      "section": "9.1",
+      "section": "9.1.5",
       "text": "5. An owner that listens on a Unix domain socket SHOULD create it in a directory that only the users of the session can access. On one machine, a Unix domain socket is the preferred connection between programs that the owner does not start.",
       "covered_by": [
         "test:python:test_unix_socket_session",
@@ -597,7 +750,7 @@
       ]
     },
     {
-      "section": "9.1",
+      "section": "9.1.6",
       "text": "6. A TCP endpoint MUST set `TCP_NODELAY`. By default, a TCP endpoint MUST listen on and connect to loopback addresses only. Other addresses require an explicit option. On networks that are not trusted, use TLS (section 13.3), a secure tunnel, or the Zenoh binding with TLS.",
       "covered_by": [
         "test:python:test_a_tcp_connection_without_nodelay_is_not_used",
@@ -606,12 +759,21 @@
       ]
     },
     {
-      "section": "9.1",
+      "section": "9.1.7",
+      "text": "7. If the connection closes, the session ends. A request without a response is possibly executed.",
+      "covered_by": [
+        "test:python:test_a_closed_stream_ends_the_session_with_the_request_possibly_executed",
+        "test:rust:split_call_abandoned_after_send_is_not_a_usage_error",
+        "supplement:VersionAndLoss"
+      ]
+    },
+    {
+      "section": "9.1.8",
       "text": "8. An implementation SHOULD set the send and receive buffers of a socket to at least 1 MiB. Small default buffers, such as the 8 KiB of a Unix domain socket on macOS, multiply the time that a large frame takes.",
       "untested": "the SDKs ask for buffers of 1 MiB; the operating system can grant less, and no check reads the sizes back"
     },
     {
-      "section": "9.1",
+      "section": "9.1.9",
       "text": "9. **Shutdown:** an owner MAY stop a session. It then reads no further frame, sends a response that names no request (section 6.2), with outcome `ended`, code `shutdown`, and the body that binds it to its chain, and closes the connection. It MUST have answered every request that it read. A request that the client sent and that has no response was therefore not admitted.",
       "covered_by": [
         "test:python:test_stop_ends_each_session_with_the_shutdown_response",
@@ -622,22 +784,70 @@
       ]
     },
     {
-      "section": "9.2",
+      "section": "9.1.10",
+      "text": "10. **Streams:** one connection, or one file, MAY carry the frames of one or more streams in one direction, back to back. The receiver applies section 8 to each frame. After a bad frame, the receiver closes the connection.",
+      "covered_by": [
+        "vectors:streams",
+        "test:python:test_the_subscriber_applies_its_bound_to_each_frame",
+        "test:rust:streams_detect_loss_repeats_conflicts_and_forgery"
+      ]
+    },
+    {
+      "section": "9.2.1",
+      "text": "1. An owner declares a queryable on `ncp/x/<service>`. A client sends each request frame as the payload of a query to that key. The owner replies with the response frame.",
+      "covered_by": [
+        "test:zenoh-python:test_a_session_runs_and_its_transcript_verifies",
+        "test:zenoh-rust:a_session_runs_and_its_transcript_verifies",
+        "test:zenoh-python:test_python_client_with_the_rust_owner",
+        "test:zenoh-rust:rust_client_with_the_python_owner"
+      ]
+    },
+    {
+      "section": "9.2.2",
+      "text": "2. A publisher puts stream frames on `ncp/s/<stream-key>`. Subscribers subscribe to that key.",
+      "covered_by": [
+        "test:zenoh-python:test_a_subscriber_accepts_every_message_in_order",
+        "test:zenoh-rust:a_subscriber_accepts_every_message_in_order"
+      ]
+    },
+    {
+      "section": "9.2.3",
+      "text": "3. **Bad-frame rule:** a receiver drops a bad frame.",
+      "covered_by": [
+        "test:zenoh-python:test_a_bad_frame_gets_no_reply",
+        "test:zenoh-rust:a_bad_frame_gets_no_reply_and_a_session_the_owner_does_not_hold_is_possibly_executed"
+      ]
+    },
+    {
+      "section": "9.2.4",
+      "text": "4. The client accepts only a reply that matches its request (rule 7.6.2). Each send has one response budget. An ignored reply does not restart it. On timeout the client can repeat the exact request frame within its retry limit. After the final timeout, apply rule 7.6.7. A receive timeout does not cancel work at the owner.",
+      "covered_by": [
+        "test:zenoh-python:test_ignored_reply_consumes_the_attempt_and_only_a_resend_restarts_it",
+        "test:zenoh-python:test_call_all_does_not_restart_a_delayed_channels_budget_on_first_read",
+        "test:zenoh-python:test_explicit_wait_cannot_extend_the_query_or_a_previous_wait",
+        "test:zenoh-rust-unit:an_expired_attempt_does_not_consume_a_queued_reply",
+        "test:zenoh-rust:a_lost_reply_or_query_still_runs_each_step_once",
+        "test:zenoh-python:test_lost_reply_after_start_cannot_reexecute_or_become_a_decline"
+      ]
+    },
+    {
+      "section": "9.2.5",
       "text": "5. Each owner MUST use its own service key. Service keys and stream keys contain no wildcards.",
       "untested": "a deployment rule; the Zenoh bindings take the key that the application gives"
     },
     {
-      "section": "9.2",
+      "section": "9.2.6",
       "text": "6. Deployments on networks that are not trusted MUST use TLS with client certificates and Zenoh access control on both sides. The owner's side admits only the clients of the service. The client's side admits only the owner as the one that may declare the queryable and reply on the service key.",
       "covered_by": [
         "test:zenoh-python:test_mutual_tls_refuses_a_client_of_another_ca",
         "test:zenoh-python:test_access_control_admits_only_the_named_certificate",
         "test:zenoh-python:test_the_client_admits_only_the_owner_it_trusts",
-        "test:zenoh-rust:mutual_tls_and_access_control"
+        "test:zenoh-rust:mutual_tls_and_access_control",
+        "test:zenoh-python:test_secure_config_disables_compression_independently_of_wheel_defaults"
       ]
     },
     {
-      "section": "9.2",
+      "section": "9.2.7",
       "text": "7. An owner serves one session for each session identifier. It MAY forget a session that has no request in progress and has sent no request for a time, counted from the owner's last response to it, that the owner documents. The reference servers never forget a session with a request in progress. That time MUST exceed the longest time that a client of the service waits for a response, all copies included. A request of a forgotten session gets the response of rule 7.3.3.",
       "covered_by": [
         "test:zenoh-python:test_a_forgotten_session_ends_with_session_expired",
@@ -648,11 +858,41 @@
       ]
     },
     {
-      "section": "9.2",
+      "section": "9.2.8",
       "text": "8. An owner SHOULD execute the requests of different sessions independently, so that a long step of one session does not delay the other sessions.",
       "covered_by": [
         "test:zenoh-python:test_a_long_step_does_not_delay_another_session",
         "test:zenoh-rust:a_long_step_does_not_delay_another_session"
+      ]
+    },
+    {
+      "section": "9.2.9",
+      "text": "9. **Shutdown:** an owner that stops handles each further frame with rules 7.3.1 to 7.3.9 as usual, so a copy of a kept request gets the kept response, and the other checks reject or respond as they say. It answers an `open` with `rejected` and `refused`. It responds `ended` with `shutdown` only to a request that rule 7.3.10 would otherwise let it admit, and it never admits that request later. It then undeclares the queryable.",
+      "covered_by": [
+        "test:zenoh-python:test_a_stopping_server_answers_as_rule_9_2_9_says",
+        "test:zenoh-rust:a_stopping_server_answers_as_rule_9_2_9_says",
+        "test:python:test_named_shutdown_releases_live_binding_but_keeps_replay",
+        "test:rust:named_shutdown_releases_live_binding_but_keeps_replay"
+      ]
+    },
+    {
+      "section": "9.2.10",
+      "text": "10. The header has no session identifier. Before reading the message body, check section 3 against a service ceiling that covers the handshake and every live session bound, at most 67,108,864 bytes. Check the digest with the configured mode before parsing the message, even to identify its session. Before dispatch, the owner MUST also check the exact session bound, or 65,536 bytes if it holds no such session. Drop a frame above either bound (rule 3). Thus a large request after expiry can time out instead of getting `session_expired`. Responses under rules 7.3.2 and 7.3.3 use the service key in authenticated mode.",
+      "covered_by": [
+        "test:zenoh-python:test_the_server_raises_its_bound_before_it_answers_open",
+        "test:zenoh-python:test_a_large_frame_of_a_session_the_server_does_not_hold_is_dropped",
+        "supplement:ReceiveBounds",
+        "test:zenoh-python:test_large_frame_needs_a_live_negotiated_bound",
+        "test:zenoh-rust:a_large_frame_needs_a_live_negotiated_bound",
+        "test:zenoh-rust:a_keyed_service_checks_the_key_before_it_reads_a_frame"
+      ]
+    },
+    {
+      "section": "9.2.11",
+      "text": "11. A later revision of this binding that a peer of this revision cannot use MUST take a key prefix other than `ncp/x/` and `ncp/s/`, so that peers of the two revisions never exchange frames.",
+      "covered_by": [
+        "test:zenoh-python:test_names_must_be_plain_keys",
+        "test:zenoh-rust:names_must_be_plain_keys"
       ]
     },
     {
@@ -673,7 +913,14 @@
         "lean:TranscriptCommitment",
         "vectors:transcripts",
         "test:python:test_changed_truncated_and_torn_transcripts",
-        "test:rust:transcripts_detect_tampering"
+        "test:rust:transcripts_detect_tampering",
+        "test:python:test_interleaved_owner_transcripts",
+        "test:rust:interleaved_owner_transcripts",
+        "test:python:test_transcript_opening_evidence",
+        "test:rust:transcript_opening_evidence",
+        "supplement:AllOpeningsClosed",
+        "supplement:OwnerOccurrences",
+        "test:oracle:test_owner_ledger"
       ]
     },
     {
@@ -689,7 +936,13 @@
       "text": "A verifier SHOULD accept transcripts of version 1, whose files start with `4E 43 50 54 00 00 00 01`, have no header, and have records without chain values.",
       "covered_by": [
         "vectors:transcripts:version 1",
-        "test:python:test_version_1_transcripts_are_read"
+        "test:python:test_version_1_transcripts_are_read",
+        "test:python:test_version_one_opening_evidence",
+        "test:rust:version_one_opening_evidence",
+        "vectors:transcripts:version 1 client before opening nonces",
+        "vectors:transcripts:version 1 cannot add a nonce to a pre-nonce session",
+        "vectors:transcripts:version 1 rejects a null nonce",
+        "vectors:transcripts:version 2 rejects a pre-nonce reply"
       ]
     },
     {
@@ -751,10 +1004,11 @@
     },
     {
       "section": "11.1",
-      "text": "| `minLength`, `maxLength` | Integers. A string MUST have at least, or at most, this number of Unicode code points. |",
+      "text": "| `minLength`, `maxLength` | Non-negative integers. A string MUST have at least, or at most, this number of Unicode code points. |",
       "covered_by": [
         "vectors:schemas:minLength",
-        "vectors:schemas:maxLength"
+        "vectors:schemas:maxLength",
+        "vectors:contracts:negative length constraint"
       ]
     },
     {
@@ -766,10 +1020,11 @@
     },
     {
       "section": "11.1",
-      "text": "| `minItems`, `maxItems` | Integers. An array MUST have at least, or at most, this number of elements. |",
+      "text": "| `minItems`, `maxItems` | Non-negative integers. A JSON array MUST have at least, or at most, this number of elements. |",
       "covered_by": [
         "vectors:schemas:minItems",
-        "vectors:schemas:maxItems"
+        "vectors:schemas:maxItems",
+        "vectors:contracts:negative item constraint"
       ]
     },
     {
@@ -781,9 +1036,10 @@
     },
     {
       "section": "11.1",
-      "text": "| `required` | An array of member names. The value MUST have each of these members. |",
+      "text": "| `required` | An array of distinct member names. The value MUST have each of these members. |",
       "covered_by": [
-        "vectors:schemas:required"
+        "vectors:schemas:required",
+        "vectors:contracts:repeated required member"
       ]
     },
     {
@@ -797,9 +1053,13 @@
     },
     {
       "section": "11.1",
-      "text": "| `ncp.array` | An object with the members `dtype`, a dtype or an array of dtypes, and `shape`, an array of integers or `null`. The value MUST be an array (section 5) with one of these dtypes and a shape of the same length, equal at each integer. |",
+      "text": "| `ncp.array` | An object with exactly `dtype` and `shape`. `dtype` is a dtype or a nonempty array of dtypes. `shape` is an array of non-negative integers or `null` entries. The value MUST be an array of section 5 with a listed dtype and equal rank. Each integer fixes one dimension. A `null` entry allows any size in that dimension. |",
       "covered_by": [
-        "vectors:schemas:ncp.array"
+        "vectors:schemas:ncp.array",
+        "vectors:contracts:negative dimension",
+        "vectors:contracts:empty dtype list",
+        "vectors:contracts:extra array schema key",
+        "vectors:contracts:array schema with one variable dimension"
       ]
     },
     {
@@ -878,14 +1138,6 @@
       ]
     },
     {
-      "section": "9.2",
-      "text": "11. A later revision of this binding that a peer of this revision cannot use MUST take a key prefix other than `ncp/x/` and `ncp/s/`, so that peers of the two revisions never exchange frames.",
-      "covered_by": [
-        "test:zenoh-python:test_names_must_be_plain_keys",
-        "test:zenoh-rust:names_must_be_plain_keys"
-      ]
-    },
-    {
       "section": "10.1",
       "text": "A verifier MUST ignore members of the header that it does not know. Later versions can add members.",
       "covered_by": [
@@ -915,6 +1167,24 @@
         "test:python:test_an_owner_reads_only_the_revisions_of_the_feature_parameters",
         "test:rust:an_owner_reads_only_the_revisions_of_the_feature_parameters",
         "test:python:test_a_client_uses_no_report_of_another_revision"
+      ]
+    },
+    {
+      "section": "11.1",
+      "text": "| `type` | One of `null`, `boolean`, `integer`, `number`, `string`, `array`, `object`, or a nonempty array of distinct names from this list. `integer` matches a number without a fraction or exponent (section 4). `number` matches every number. |",
+      "covered_by": [
+        "vectors:schemas:type",
+        "vectors:contracts:empty type list",
+        "vectors:contracts:repeated type",
+        "vectors:contracts:zero constraint"
+      ]
+    },
+    {
+      "section": "11.1",
+      "text": "| `description`, `title` | Strings. NCP ignores them. |",
+      "covered_by": [
+        "vectors:schemas:description",
+        "vectors:schemas:title"
       ]
     }
   ],
@@ -1079,7 +1349,7 @@
       },
       {
         "section": "5.7",
-        "text": "7. **Start and restart.** An owner that starts draws a history identity from at least 128 bits of a cryptographically secure random generator, as for a nonce (specification, rule 7.1.5). An owner that restarts holds no session (specification, rule 7.1.5), and no opening is the holder. It MAY restore its clock. It MUST then restore T, S, and R from one saved clock that belongs to the application state that it restored. It MAY restore E with them; otherwise its term is 0. It MUST draw a new history identity, unless no step started after that clock was saved; only then MAY it restore H with it. An owner that restores no clock starts at its initial tick, with S the application's digest of its initial state, R `null`, and a new history identity. An application can save the clock with the state that a step produces: T is `tick` of the step, S its digest of the new state, R the identity of the request, and H the history identity. To restore H, it must know that no later step started, for example because it records the start of each step before it executes it.",
+        "text": "7. **Start and restart.** An owner starts with a fresh history identity from at least 128 bits of a cryptographically secure random generator (specification, rule 7.1.5). A restart retains no session or holder. The owner MAY restore T, S and R from one checkpoint of the application state it restores. It MAY restore E from that checkpoint; otherwise E is 0. It MUST draw a new history identity unless the checkpoint accounts for every start through restart. This includes failed steps and steps already in flight when the state was copied. No later start can have occurred, even across intervening restarts. Only then MAY it restore H. Without a checkpoint, the owner starts at its initial tick with the digest of its initial state, R `null` and a fresh history identity.",
         "covered_by": [
           "lean:LockstepTermReuse",
           "test:python:test_a_restart_to_the_same_tick_with_another_state_gives_no_verdict",
@@ -1089,7 +1359,15 @@
           "test:python:test_a_restore_to_an_earlier_saved_clock_gives_no_verdict",
           "test:rust:a_restore_to_an_earlier_saved_clock_gives_no_verdict",
           "test:python:test_a_restart_that_keeps_the_latest_clock_and_its_history_gives_a_verdict",
-          "test:rust:a_restart_that_keeps_the_latest_clock_and_its_history_gives_a_verdict"
+          "test:rust:a_restart_that_keeps_the_latest_clock_and_its_history_gives_a_verdict",
+          "test:python:test_a_reserved_take_is_not_a_checkpoint",
+          "test:python:test_checkpoint_requires_quiescence_and_history_covers_all_starts",
+          "test:rust:checkpoint_refuses_in_flight_state_and_distinguishes_restore_cuts",
+          "test:rust:execution_or_digest_panic_preserves_the_start_and_wakes_recovery",
+          "supplement:CheckpointProjection",
+          "supplement:CheckpointCut",
+          "supplement:RecoveryNegative",
+          "test:oracle:test_checkpoint_cut"
         ]
       },
       {
@@ -1226,7 +1504,8 @@
         "section": "3.3",
         "text": "3. A client MUST NOT send a request of the round operation in a session whose `open` response does not enable the feature with `rev` 3 and these members.",
         "covered_by": [
-          "test:python:test_the_open_response_reports_the_revision_the_closed_round_and_the_history"
+          "test:python:test_the_open_response_reports_the_revision_the_closed_round_and_the_history",
+          "test:rust:malformed_round_grant_describes_open_not_an_unsent_round"
         ]
       },
       {
@@ -1271,21 +1550,24 @@
       },
       {
         "section": "5.2",
-        "text": "2. Otherwise the owner accepts the request: it binds the member to the session, if the member was not bound, and adds the request to the round. A round opens when the owner accepts its first request.",
+        "text": "2. After these checks the application can decline a body that it cannot consume with `body_invalid` (specification, rule 7.3.12). This happens before binding or reserving a place. Otherwise the owner accepts the request: it binds the member to the opening, if not already bound, and adds the request to the round. A round opens when the owner accepts its first request.",
         "covered_by": [
           "test:python:test_a_round_applies_the_requests_in_member_order_whatever_their_arrival",
-          "test:python:test_invalid_round_requests_are_declined_and_change_nothing"
+          "test:python:test_invalid_round_requests_are_declined_and_change_nothing",
+          "test:rust:json_only_refuses_attachments_before_binding_or_reserving"
         ]
       },
       {
         "section": "5.3",
-        "text": "3. A round closes when it has a request of every member that is not excluded, or when the deadline has passed since it opened, whichever comes first. A request that the owner accepted belongs to its round: the owner MUST NOT close a round between accepting a request and adding it.",
+        "text": "3. A round closes when it has a request from every member not excluded or when the deadline is reached, whichever comes first. At or after the deadline the owner accepts no new request for that round. The owner MUST NOT close a round for application between accepting a request and adding it. If the owner cannot finish adding a request, rule 8 applies.",
         "covered_by": [
           "lean:RoundsBarrier",
           "lean:RoundsReachable",
           "model:rounds:R6",
           "test:python:test_a_request_that_the_owner_accepted_before_the_deadline_is_in_the_round",
-          "test:python:test_a_member_without_a_request_at_the_deadline_is_excluded_and_does_not_delay_later_rounds"
+          "test:python:test_a_member_without_a_request_at_the_deadline_is_excluded_and_does_not_delay_later_rounds",
+          "test:rust:deadline_waits_for_reserved_bytes_or_stops_on_interruption",
+          "test:python:test_elapsed_deadline_does_not_round_back_to_the_opening"
         ]
       },
       {
@@ -1299,12 +1581,16 @@
       },
       {
         "section": "5.5",
-        "text": "5. The owner then applies the requests of round K once, in member order, and responds to each of them with `ok`. The body of each response is an object: the application's result for that member, with the member `ncp.round_record`:",
+        "text": "5. The owner then applies the requests of round K once, in member order. Each input includes its own body and the contents of its arrays (specification, section 5). Attachment indices are local to that request. The owner responds to each request with `ok`, subject to rules 6 and 8. The body is the application's result for that member, an object with the additional member `ncp.round_record`:",
         "covered_by": [
           "lean:RoundsDeterministicOrder",
           "model:rounds:R1",
           "model:rounds:R2",
-          "test:python:test_a_round_applies_the_requests_in_member_order_whatever_their_arrival"
+          "test:python:test_a_round_applies_the_requests_in_member_order_whatever_their_arrival",
+          "test:python:test_typed_commands_and_receipts_in_both_language_directions",
+          "test:rust:typed_round_rebinds_before_terminal_delivery_and_preserves_replay",
+          "supplement:OrderedPayloads",
+          "test:oracle:test_round_payloads"
         ]
       },
       {
@@ -1320,20 +1606,29 @@
       },
       {
         "section": "5.7",
-        "text": "7. When the session of a member ends, the member is no longer bound. A new session can bind it, unless the member is excluded.",
+        "text": "7. When the session ends, the owner releases its binding before sending a terminal response, including an `ok` response to `close`. The exchange retains the response as required by specification rule 7.3.13. Another opening can bind the member unless it is excluded. Neither a repeated response nor later transport cleanup releases a replacement binding.",
         "covered_by": [
           "model:rounds:R5",
           "test:python:test_a_member_whose_session_ended_may_take_a_new_session",
-          "test:zenoh-python:test_close_releases_rounds_member_immediately_while_retaining_close_reply"
+          "test:zenoh-python:test_close_releases_rounds_member_immediately_while_retaining_close_reply",
+          "test:python:test_overlapping_close_and_cleanup_cannot_unbind_the_replacement",
+          "test:python:test_release_precedes_terminal_write_even_on_disconnect",
+          "test:rust:release_precedes_terminal_write_even_on_disconnect",
+          "test:rust:named_shutdown_releases_live_binding_but_keeps_replay",
+          "test:rust:closing_transport_after_a_replayed_close_cannot_unbind_the_replacement",
+          "supplement:OpeningMembership"
         ]
       },
       {
         "section": "5.8",
-        "text": "8. If the application fails to apply round K, the owner responds `ended` with `owner_failure` to every request of round K, and rule 1 declines every later request of the round operation.",
+        "text": "8. If the application fails to apply round K or cannot finish adding an accepted request, the owner stops at K. It reports K as the last closed round and responds `ended` with `owner_failure` to each accepted request of K. The owner never applies a partial batch to work around an interrupted reservation. It admits no member to round K + 1 before it knows whether K succeeded. After failure, rule 1 declines later requests.",
         "covered_by": [
           "lean:RoundsFailureFinal",
           "model:rounds:R7",
-          "test:python:test_a_failed_step_ends_the_sessions_of_its_round_and_stops_the_rounds"
+          "test:python:test_a_failed_step_ends_the_sessions_of_its_round_and_stops_the_rounds",
+          "test:python:test_interruption_stops_the_batch_and_releases_every_waiter",
+          "test:python:test_interrupted_reservation_wakes_added_slots_and_stops",
+          "test:rust:panic_wakes_all_participants_and_stops_the_history"
         ]
       },
       {
@@ -1371,5 +1666,82 @@
         "untested": "a rule for deployments: the client's time limit is a setting of the deployment; the SDK clients take it as a parameter"
       }
     ]
-  }
+  },
+  "optional": [
+    {
+      "section": "round receipts",
+      "text": "A separate contract can look up the exact authorized batch result. Never treat missing evidence as proof that an action did not start.",
+      "covered_by": [
+        "supplement:ReceiptEvidence",
+        "supplement:ReceiptRetention",
+        "test:oracle:test_receipts_in_both_directions",
+        "test:python:test_typed_recovery_against_both_live_owners",
+        "test:python:test_mutable_results_disconnect_and_late_cleanup",
+        "test:python:test_tiny_query_bound_does_not_evict_or_reapply",
+        "test:rust:retention_is_hard_bounded_and_requires_the_dedicated_contract",
+        "test:rust:no_fallback_or_cross_member_request_before_application",
+        "test:rust:no_publication_for_invalid_batch_or_unwind"
+      ]
+    },
+    {
+      "section": "checked calls",
+      "text": "Reject missing grants, validate request and result types, and preserve post-start uncertainty.",
+      "covered_by": [
+        "test:python:test_client_does_not_fall_back_or_send_after_an_invalid_grant",
+        "test:python:test_wrong_request_does_not_enter_the_queue_or_the_callback",
+        "test:python:test_unextended_core_accepts_ok_but_checked_client_retains_wrong_result_as_executed",
+        "test:rust:checked_owner_refuses_legacy_malformed_and_mixed_offers",
+        "test:rust:python_client_rust_owner_preserve_spike_bytes",
+        "test:rust:rust_client_python_owner_preserve_spike_bytes"
+      ]
+    },
+    {
+      "section": "lease",
+      "text": "Sample the owner clock twice in the same opening, using a half-open interval.",
+      "covered_by": [
+        "test:python:test_expiry_between_validation_and_admission_does_not_start_or_decline_late",
+        "test:rust:reopening_the_same_session_does_not_authorize_the_previous_request",
+        "test:oracle:test_lease_window",
+        "supplement:LeaseWindow"
+      ]
+    },
+    {
+      "section": "queue",
+      "text": "Charge active work, cancel only queued work and stop after uncertainty.",
+      "covered_by": [
+        "test:python:test_active_work_stays_charged_while_another_thread_cancels_only_waiting_work",
+        "test:python:test_lost_ok_is_unknown_and_unsent_suffix_never_starts",
+        "test:rust:byte_limit_includes_attachments_and_close_keeps_unsent_tickets",
+        "test:rust:another_thread_cannot_cancel_or_reuse_credit_for_the_active_request",
+        "test:oracle:test_queue_budget",
+        "supplement:QueueDiscipline"
+      ]
+    },
+    {
+      "section": "selection",
+      "text": "Select before opening. Do not switch transport on a timeout or lower protection.",
+      "covered_by": [
+        "test:ipc-python:test_reject_invalid_preflight_without_contacting_a_peer",
+        "test:ipc-python:test_native_python_to_rust_preserves_all_attachment_bytes_and_transcript",
+        "test:ipc-rust:fallback_skips_only_ineligible_offers_and_cannot_downgrade",
+        "test:ipc-rust:selected_lossy_channel_times_out_after_one_send_without_switching",
+        "test:oracle:test_route_policy",
+        "supplement:RouteSelection"
+      ]
+    },
+    {
+      "section": "topology",
+      "text": "One registration per mutable owner, ordered fan-in and no later dispatch after a failed wave.",
+      "covered_by": [
+        "test:python:test_reverse_order_barrier_and_competing_caller",
+        "test:python:test_neuron_fan_out_maps_to_owner_calls_not_neuron_jobs",
+        "test:rust:every_route_and_step_matches_serial_reference",
+        "test:rust:wave_oracle_at_every_failure_position",
+        "test:rust:ncp_loss_after_start_fences_the_graph_without_redelivery",
+        "test:oracle:test_wave_barrier",
+        "supplement:WaveBarrier",
+        "supplement:OrderedContributions"
+      ]
+    }
+  ]
 }

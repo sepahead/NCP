@@ -61,3 +61,10 @@ jobs:
         env:
           PYTHON: python
         run: scripts/check_ncp2_zenoh.sh
+
+      - name: Type-check the core and Zenoh Python APIs
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install --disable-pip-version-check mypy==2.5.0 numpy==2.5.5 ruff==0.17.8
+          MYPYPATH=python python -m mypy --strict --python-version 3.11 python/ncp bindings/zenoh/python/ncp_zenoh
+          python -m ruff check python/ncp bindings/zenoh/python/ncp_zenoh

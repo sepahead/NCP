@@ -1,0 +1,22 @@
+ReceiptControls.lean:19:23: error: Tactic `decide` proved that the proposition
+  let s := List.foldl (turn 1 2) start (ready 1 ++ [Action.success fun x => [3, 2]]);
+  s.saved = []
+is false
+---
+ReceiptControls.lean:22:57: error: Tactic `decide` proved that the proposition
+  lookup first 5 1 5 { member := 1, round := 1, request := 102 } true = Status.unknown
+is false
+---
+ReceiptControls.lean:25:62: error: Tactic `decide` proved that the proposition
+  lookup first 5 1 4 (key (packet 1)) true = Status.unknown
+is false
+---
+ReceiptControls.lean:29:61: error: Tactic `decide` proved that the proposition
+  let next := List.foldl (turn 1 2) first (publish 2);
+  lookup next 5 1 5 (key (packet 1)) true = Status.unknown
+is false
+---
+ReceiptControls.lean:33:71: error: Tactic `decide` proved that the proposition
+  let s := List.foldl (turn 1 1) start (publish 1);
+  lookup s 5 1 5 (key (packet 1)) true = Status.committed false none
+is false

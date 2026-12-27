@@ -480,7 +480,8 @@ fn reply(state: &ClientState, spec: &Value, to: &str) -> Vec<u8> {
     if to == "garbage" {
         return b"junk that is not a frame".to_vec();
     }
-    let mut message = json!({"ncp": 2, "session": state.session, "seq": pending.seq,
+    let version = spec.get("ncp").cloned().unwrap_or_else(|| json!(2));
+    let mut message = json!({"ncp": version, "session": state.session, "seq": pending.seq,
                              "request": pending.identity, "outcome": spec["outcome"],
                              "code": spec["code"], "body": spec["body"]});
     match to {
@@ -700,6 +701,141 @@ fn transcripts() {
     }
     let _ = std::fs::remove_dir_all(&directory);
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn interleaved_owner_transcripts() {
+    use ncp::transcript::{verify_with_openings, OpeningStatus, Tap, RECEIVED, SENT};
+    let all = vectors();
+    let contract = Contract::from_bytes(
+        all["contract"]
+            .as_str()
+            .expect("contract")
+            .as_bytes()
+            .to_vec(),
+    )
+    .expect("contract");
+    let opening = frame::encode(&json!({
+        "ncp": 2, "session": all["session"], "seq": 0, "op": "open", "ack": null,
+        "body": {"application": "conformance", "contract": contract.identity(), "bound": HANDSHAKE_BOUND}
+    }), &[]).expect("encode open");
+    let connection = || {
+        let mut owner = new_owner(&contract, false);
+        let opened = owner.handle(opening.clone()).expect("open").to_vec();
+        let close = frame::encode(&json!({
+            "ncp": 2, "session": all["session"], "seq": 1, "op": "close", "ack": frame::identity(&opened), "body": {}
+        }), &[]).expect("encode close");
+        let closed = owner.handle(close.clone()).expect("close").to_vec();
+        [opening.clone(), opened, close, closed]
+    };
+    let chains = [connection(), connection()];
+    let expected: std::collections::HashMap<_, _> = chains
+        .iter()
+        .map(|c| (frame::identity(&c[1]), frame::identity(&c[3])))
+        .collect();
+    assert_eq!(expected.len(), 2);
+    let path = std::env::temp_dir().join(format!("ncp-{}.ncpt", ncp::random_session()));
+    // Every merge of two four-record connections that preserves each local order.
+    for mask in (0..=u8::MAX).filter(|m| m.count_ones() == 4) {
+        let mut offset = [0, 0];
+        let tap = Tap::create(&path).expect("tap");
+        for i in 0..8 {
+            let side = usize::from((mask >> i) & 1);
+            let j = offset[side];
+            tap.record(if j % 2 == 0 { RECEIVED } else { SENT }, &chains[side][j])
+                .expect("record");
+            offset[side] += 1;
+        }
+        tap.close().expect("end");
+        drop(tap);
+        let (report, openings) = verify_with_openings(&path, None).expect("verify");
+        std::fs::remove_file(&path).expect("remove trace");
+        assert!(report.ok(), "{mask}: {report:?}");
+        let session = &report.sessions[0];
+        assert_eq!(
+            (session.requests, session.repeats, session.complete),
+            (4, 1, true)
+        );
+        assert_eq!(openings.len(), 2);
+        assert_ne!(openings[0].root, openings[1].root);
+        for tip in openings {
+            assert_eq!(expected.get(&tip.root), Some(&tip.kept));
+            assert_eq!((tip.high, tip.status), (1, OpeningStatus::Closed));
+        }
+    }
+}
+
+#[test]
+fn transcript_opening_evidence() {
+    use ncp::transcript::{self, OpeningStatus::*};
+    let all = vectors();
+    let cases = all["transcripts"].as_array().expect("transcripts");
+    let path = std::env::temp_dir().join(format!("ncp-{}.ncpt", ncp::random_session()));
+    for (name, repeats, statuses) in [
+        (
+            "owner continues first of two openings",
+            1,
+            vec![Closed, Open],
+        ),
+        (
+            "owner stop applies only to the named opening",
+            1,
+            vec![Ended, Closed],
+        ),
+        (
+            "expiry on another connection leaves an opening intact",
+            1,
+            vec![Closed],
+        ),
+        ("owner repeats a kept terminal response", 2, vec![Closed]),
+        (
+            "client ignores late opening and duplicate replies",
+            2,
+            vec![Closed, Unselected],
+        ),
+    ] {
+        let case = cases.iter().find(|c| c["name"] == name).expect("trace");
+        std::fs::write(&path, bytes(case["file"].as_str().expect("file"))).expect("write");
+        let (report, openings) = transcript::verify_with_openings(&path, None).expect("verify");
+        assert!(report.ok(), "{name}");
+        assert_eq!(
+            report.sessions,
+            transcript::verify(&path, None).expect("verify").sessions
+        );
+        assert_eq!(report.sessions[0].repeats, repeats, "{name}");
+        assert_eq!(report.sessions[0].ended, None, "{name}");
+        if statuses[0] == Ended {
+            assert_eq!(openings[0].end_code.as_deref(), Some("shutdown"), "{name}");
+        }
+        assert_eq!(
+            openings.iter().map(|tip| tip.status).collect::<Vec<_>>(),
+            statuses,
+            "{name}"
+        );
+    }
+    std::fs::remove_file(&path).expect("remove trace");
+}
+
+#[test]
+fn version_one_opening_evidence() {
+    use ncp::transcript::{verify_with_openings, OpeningStatus};
+    let all = vectors();
+    let cases = all["transcripts"].as_array().expect("transcripts");
+    let path = std::env::temp_dir().join(format!("ncp-{}.ncpt", ncp::random_session()));
+    for (name, nonce) in [
+        ("version 1", Some(all["nonce"].as_str().expect("nonce"))),
+        ("version 1 client before opening nonces", None),
+    ] {
+        let case = cases.iter().find(|c| c["name"] == name).expect("trace");
+        std::fs::write(&path, bytes(case["file"].as_str().expect("file"))).expect("write");
+        let (report, openings) = verify_with_openings(&path, None).expect("verify");
+        assert!(report.ok(), "{name}");
+        assert_eq!((report.version, report.chain_ok), (1, None));
+        assert_eq!(openings.len(), 1);
+        assert_eq!(openings[0].status, OpeningStatus::Closed);
+        assert_eq!(openings[0].nonce.as_deref(), nonce, "{name}");
+    }
+    std::fs::remove_file(path).expect("remove trace");
 }
 
 #[test]

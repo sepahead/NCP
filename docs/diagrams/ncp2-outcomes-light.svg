@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="1360" viewBox="0 0 1600 1360" role="img" aria-labelledby="ncp2-outcomes-title ncp2-outcomes-desc">
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="1327" viewBox="0 0 1600 1327" role="img" aria-labelledby="ncp2-outcomes-title ncp2-outcomes-desc">
 <title id="ncp2-outcomes-title">What an NCP 2 response tells the client</title>
 <desc id="ncp2-outcomes-desc">Each reply is ok, declined, rejected or ended. Eight examples distinguish a failed delivery from a step that never started. Only the last call in a session can remain uncertain. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
 <pattern id="ncp2-outcomes-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#D95724" stroke-width="3"/></pattern>
 </defs>
-<rect width="1600" height="1360" fill="#FCFCFB"/>
+<rect width="1600" height="1327" fill="#FCFCFB"/>
 <path d="M52 66 L1548 66" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
 <path d="M52 66 L260 66" stroke="#D95724" stroke-width="7" fill="none" stroke-linecap="butt"/>
 <rect x="52" y="156" width="350" height="304" rx="14" fill="#FFFFFF" stroke="#0B7365" stroke-width="3"/>
@@ -44,8 +44,8 @@
 <rect x="1198" y="852" width="350" height="271" rx="14" fill="#FFFFFF" stroke="#B52E2E" stroke-width="3"/>
 <path d="M1198 866 L1198 866 Q1198 852 1212 852 L1534 852 Q1548 852 1548 866 L1548 866 Z" fill="#B52E2E"/>
 <path d="M1224 964 L1522 964" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="1157" width="1496" height="163" rx="10" fill="#F0EFE9"/>
-<rect x="52" y="1157" width="10" height="163" rx="5" fill="#D95724"/>
+<rect x="52" y="1157" width="1496" height="130" rx="10" fill="#F0EFE9"/>
+<rect x="52" y="1157" width="10" height="130" rx="5" fill="#D95724"/>
 <text x="52" y="46" class="s" font-size="24" fill="#595751" font-weight="700" letter-spacing="2">NCP 2 OUTCOMES</text>
 <text x="52" y="114" class="s" font-size="38" fill="#1F64BF" font-weight="700">What can a client conclude about a step?</text>
 <text x="78" y="216" class="s" font-size="28" fill="#111110" font-weight="700">ok</text>
@@ -117,7 +117,6 @@
 <text x="1224" y="1068" class="r" font-size="25" fill="#111110">ran. Reconcile the state</text>
 <text x="1224" y="1101" class="r" font-size="25" fill="#111110">before continuing.</text>
 <text x="84" y="1195" class="s" font-size="24" fill="#595751" font-weight="600">POSSIBLY EXECUTED</text>
-<text x="84" y="1233" class="r" font-size="25" fill="#111110">In a session, at most one call can be possibly executed, and it is always the last one. The Lean models state the conditions for</text>
-<text x="84" y="1266" class="r" font-size="25" fill="#111110">that rule. The bounded core searches found no false report in 5.15 million Python states (up to two faults) and 35,947 Rust states</text>
-<text x="84" y="1299" class="r" font-size="25" fill="#111110">(up to three faults). The two searches use different scripts.</text>
+<text x="84" y="1233" class="r" font-size="25" fill="#111110">In a session, at most one call can be possibly executed, and it is always the last one. This assumes a single owner, valid frames</text>
+<text x="84" y="1266" class="r" font-size="25" fill="#111110">and fresh openings (section 7.7). A new request can repeat an action. Check the application record before you continue.</text>
 </svg>

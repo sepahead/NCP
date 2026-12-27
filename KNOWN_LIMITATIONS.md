@@ -1,7 +1,7 @@
 # Known limitations of NCP 2
 
-NCP 2 is a release candidate (revision 7 of [`spec/NCP-2.md`](spec/NCP-2.md),
-packages `2.0.0rc7` in Python and `2.0.0-rc.7` in Rust). It is not tagged, not
+NCP 2 is a release candidate (revision 8 of [`spec/NCP-2.md`](spec/NCP-2.md),
+packages `2.0.0rc8` in Python and `2.0.0-rc.8` in Rust). It is not tagged, not
 published, and not certified for production use. None of the items below may be
 hidden by a version bump, optimistic default, model review, or local-only test.
 
@@ -32,7 +32,7 @@ hidden by a version bump, optimistic default, model review, or local-only test.
   verdict in the recorded cases. Nine separate long runs have 6.6 million calls.
 - **One author.** The same author wrote the specification, both SDKs, the vectors,
   the Lean models, and the model checks. The two SDKs are two implementations by
-  one author. No independent implementation exists.
+  one author. The [Go witness](conformance/go/README.md) is separate source written from the specification and vectors, not a third-party implementation or full SDK.
 - **Speed and comparison limits.** Revision 3 rebuilt both SDKs around pure state
   machines and slowed small Python calls by 1.5x. Hot-path optimization in December
   2026 (`3d9e213`) recovered that slowdown without changing wire rules or immutable
@@ -57,10 +57,16 @@ hidden by a version bump, optimistic default, model review, or local-only test.
   identifiers from the operating system generator through `getrandom` on every
   platform and panics if that generator fails rather than falling back to a weaker
   source (rule 7.1.5).
-- **Recovery.** A session does not survive an owner restart; the last request is
-  then possibly executed. The lockstep profile reports whether the last step ran,
-  and after a restore after which a step could have started, gives no verdict rather
-  than a false one. The rounds profile has no recovery of a lost request yet.
+- **Recovery.** Never restore a session after an owner restart. A lost reply can leave a start unknown.
+  Lockstep can resolve some starts with an exact matching identity and tick. A negative verdict needs
+  the same history and evidence for every start, including failed and overlapping steps.
+  A monitor clock is not a checkpoint. Rounds revision 3 alone has no lost-result recovery.
+- **Dispatch.** A [checked call](docs/design/checked-calls.md) can bound the time to an owner decision,
+  not time to completion or actuation. A [topology](python/examples/topology.md) cannot roll back a partial tick.
+  The [IPC selector](bindings/iceoryx2/README.md) trusts the launcher's route evidence. Never transfer
+  an outstanding operation to another connection or silently reduce protection.
+- **Dependencies.** The current [dependency status](SECURITY.md#dependency-status) distinguishes a disabled
+  feature from a patched library, and the optional plot stack from the measurement tools.
 - **Profiles without production consumers.** No external consumer exercises streams,
   the Zenoh binding, contract schemas, authenticated frames, feature operations,
   decline reasons, `ncp.reasons`, lockstep, or rounds in production yet.

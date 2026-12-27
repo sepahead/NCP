@@ -4,6 +4,9 @@ Lean 4 checks 48 claims about the [NCP 2 exchange](../spec/NCP-2.md#7-exchange),
 [Statements.lean](Statements.lean) gives each proposition without its proof.
 [Audit.lean](Audit.lean) proves each proposition and reports its axioms.
 [Projection.lean](Projection.lean) has six additional results about information available during a run.
+The [operational coverage map](COVERAGE.md) describes 20 further claims in [Supplement.lean](Supplement.lean).
+They cover staged execution, recovery, ordered Rounds data, owner recordings and selected opt-in decisions.
+[SafetyAudit.lean](SafetyAudit.lean) checks their types and reports their axioms.
 The build uses Lean's core library and the version in [lean-toolchain](lean-toolchain).
 The SDKs do not run the proofs. See the [branch audit](AUDIT.md) and [oracle protocol](ORACLE.md).
 
@@ -169,8 +172,8 @@ The theorem does not prove that a storage system, a simulator or an operator sat
 The gate checks that every proposition has one theorem of its stated type and one axiom report.
 It rejects axioms outside the three listed above.
 [check_formal.py](check_formal.py) checks the source inventory and builds the modules in an empty directory.
-It compares all 48 and six axiom reports with the [expected records](expected).
-An importer checks the 48 theorem types and imports the additional results and controls.
+It compares 48 original, six projection and 20 supplemental axiom reports with the [expected records](expected).
+An importer checks both sets of named propositions and imports the projection results and concrete controls.
 `leanchecker --fresh --verbose AllProofs` replays the declarations with Lean's own kernel.
 This step trusts the Lean installation and import reader. It adds axioms as axioms.
 It does not check partial or unsafe code as proofs. In particular it does not prove the executable oracle.
@@ -179,6 +182,11 @@ The input hashes identify the reviewed bytes. They do not authenticate the revie
 Three [concrete controls](ProjectionControls.lean) must first compile.
 Change the owner to consult its old log, the client to consult its old verdicts, or restart to read the saved count.
 Each change must make its own proposition false. The check compares the exact Lean diagnostic.
+
+The [operational controls](SafetyControls.lean) and [receipt controls](ReceiptControls.lean) test 15 and five changes, separately from the matrix below.
+Each changed definition must compile without warnings in an isolated directory.
+Only unchanged dependencies from the successful fresh build are reused.
+The checker requires both the [exact false example](expected/reject-safety.txt) and a failure in the targeted symbolic proof.
 
 ## How strong the claims are
 
@@ -335,7 +343,8 @@ These tests do not compare every abstract result value with the SDKs.
 - **Trust.** The model does not prove digest security, authentication, absence of forgery, nonce generation or correct restart practice.
   Response origin does not establish real-time causality.
 - **Frames and limits.** Numbers represent identities, sessions and data.
-  The proofs omit codecs, JSON, attachments, concrete sizes, bound negotiation checks, nonce syntax and full validation of opening responses.
+  The proofs omit codecs, JSON parsing, attachment layout checks, bound negotiation, nonce syntax and full validation of opening responses.
+  The supplemental models retain input bytes in Rounds and compare supplied frame sizes with limits.
   The behavior supplies the result size classification.
 - **Transcript files.** The scan checks only a nonempty list of paired, admitted exchanges from one opening. A prefix can pass without a close.
   Acceptance does not show that an application produced the list or that the list is a complete recording.
@@ -344,7 +353,8 @@ These tests do not compare every abstract result value with the SDKs.
 - **Streams and profiles.** The proofs omit streams, feature negotiation, operation routing and refinement to concurrent code.
   Lockstep assumes valid snapshots and serialized calls. Rounds covers one history and abstracts the scheduler. No proof bounds wall-clock delay.
   The separate bounded checks for lockstep and rounds are `model/lockstep.py` and `model/rounds.py`.
-  The oracle does not run either profile.
+  [Additional oracle commands](ORACLE.md#operational-commands) run bounded projections of both profiles and the owner ledger.
+  The [coverage map](COVERAGE.md) gives their inputs, exclusions and SDK checks.
 
 ## Commands
 

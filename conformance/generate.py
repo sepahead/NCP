@@ -40,7 +40,7 @@ from ncp import client as C  # noqa: E402
 from ncp import frame as F  # noqa: E402
 from ncp import transcript as T  # noqa: E402
 
-REVISION = 7
+REVISION = 8
 SESSION = "6f1c2e4a-9b3d-4c8e-a1f0-2d4b6c8e0a1b"
 NONCE = "00112233445566778899aabbccddeeff"
 KEY = bytes(range(32))
@@ -822,6 +822,31 @@ def clients() -> list[dict]:
             ],
         },
         {
+            "name": "a foreign-version notice cannot certify no start on a byte stream",
+            "lossy": False,
+            "cases": [["bad_frame"], ["shutdown"]],
+            "steps": opened
+            + [
+                {"do": "call", "op": "step", "body": {}, "expect": "sent"},
+                {"reply": {"ncp": 3, "outcome": "ended", "code": "$code", "body": {}}, "to": "nameless_bound",
+                 "expect": {"kind": "ended", "code": "local.protocol", "executed": "unknown"},
+                 "state": state(0, ended=True)},
+            ],
+        },
+        {
+            "name": "a lossy client ignores a foreign-version notice and still accepts its answer",
+            "lossy": True,
+            "cases": [["bad_frame"], ["shutdown"]],
+            "steps": opened
+            + [
+                {"do": "call", "op": "step", "body": {}, "expect": "sent"},
+                {"reply": {"ncp": 3, "outcome": "ended", "code": "$code", "body": {}}, "to": "nameless_bound",
+                 "expect": {"kind": "ignored"}, "state": state(0)},
+                {"reply": {"outcome": "ok", "code": None, "body": {}}, "to": "own", "expect": {"kind": "ok"},
+                 "state": state(1)},
+            ],
+        },
+        {
             "name": "a frame that does not belong to the request, on a byte stream",
             "lossy": False,
             "cases": [["other_seq"], ["other_request"], ["other_session"]],
@@ -1096,9 +1121,14 @@ def transcripts() -> list[dict]:
     one_flipped = [T.Record(3 - item.kind if i == declined_at else item.kind, item.time_ns, item.frame, item.chain)
                    for i, item in enumerate(rec)]
     late_time = [T.Record(item.kind, item.time_ns + (5 if i == 2 else 0), item.frame, item.chain) for i, item in enumerate(rec)]
-    v1 = bytearray(T.MAGIC_V1)
-    for item in rec:
-        v1 += T.RECORD.pack(item.kind, item.time_ns, len(item.frame)) + item.frame
+
+    def version_one(records: list[T.Record]) -> bytes:
+        data = bytearray(T.MAGIC_V1)
+        for item in records:
+            data += T.RECORD.pack(item.kind, item.time_ns, len(item.frame)) + item.frame
+        return bytes(data)
+
+    v1 = version_one(rec)
     session = {"role": "client", "requests": 5, "declined": 1, "complete": True}
 
     def message_of(item: T.Record) -> dict:
@@ -1281,6 +1311,145 @@ def transcripts() -> list[dict]:
          resealed(owner_unanswered_gap), None,
          expect(False, sessions=[{**owner_session, "complete": False, "problems": True}])),
     ]
+    # The same session identifier can occur on multiple owner connections. Keep
+    # all timestamps equal: only record order, not elapsed time, is evidence.
+    def arrival(frame: bytes) -> T.Record:
+        return T.Record(T.RECEIVED, 1, frame)
+
+    def sent(frame: bytes) -> T.Record:
+        return T.Record(T.SENT, 1, frame)
+
+    def reply(request: T.Record, outcome: str = "ok", code: str | None = None, **fields: object) -> T.Record:
+        msg = {"ncp": 2, "session": SESSION, "seq": message_of(request)["seq"],
+               "request": F.identity(request.frame), "outcome": outcome, "code": code, "body": {}}
+        return sent(F.encode({**msg, **fields}))
+
+    def call(previous: T.Record, op: str, seq: int) -> T.Record:
+        return arrival(F.encode({"ncp": 2, "session": SESSION, "seq": seq, "op": op,
+                                 "ack": F.identity(previous.frame), "body": {}}))
+
+    def trace(name: str, records: list[T.Record], requests: int, *, client: bool = False,
+              complete: bool = False, problem: bool = False, version: int = 2) -> None:
+        if client:
+            records = [T.Record(3 - item.kind, item.time_ns, item.frame) for item in records]
+        expected = {"role": "client" if client else "owner", "requests": requests, "declined": 0,
+                    "complete": complete, "problems": problem}
+        if version == 1:
+            result = expect(not problem, sessions=[expected], closed=False, chain_ok=None, version=1)
+            cases.append((name, version_one(records), None, result))
+        else:
+            cases.append((name, resealed(records), None, expect(not problem, sessions=[expected])))
+
+    opening, root_a, root_b = arrival(open_req_frame), sent(open_resp_1), sent(open_resp_2)
+    a, b = [opening, root_a], [opening, root_b]
+    ping = call(root_a, "ncp.ping", 1)
+    pong = reply(ping)
+    expired = reply(ping, "ended", "session_expired")
+    stopped = reply(ping, "ended", "shutdown")
+    rejected = reply(ping, "rejected", "ack_mismatch")
+    refused = reply(opening, "rejected", "refused")
+    close_a, close_b = call(root_a, "close", 1), call(root_b, "close", 1)
+    end_a, end_b = reply(close_a), reply(close_b)
+    close_after_ping = call(pong, "close", 2)
+    finish_a = [ping, pong, close_after_ping, reply(close_after_ping)]
+    finish_b = [close_b, end_b]
+    closed_a = a + [close_a, end_a]
+    stop_a = sent(ncp.messages.shutdown_response(session=SESSION, kept=F.identity(root_a.frame)))
+    trace("owner continues first of two openings", a + b + finish_a, 4)
+    corrected = arrival(F.encode({**message_of(opening), "body": {**message_of(opening)["body"], "run": "other"}}))
+    corrected_ok = reply(corrected, body=message_of(root_b)["body"])
+    trace("owner sees distinct concurrent opens", [opening, corrected, corrected_ok, root_a], 2)
+    trace("owner reuses a nonce across distinct opens", a + [corrected, reply(corrected, body=open_resp_msg["body"])],
+          1, problem=True)
+    trace("owner closes only the second opening", a + b + finish_b, 3)
+    trace("owner closes both interleaved openings", a + b + [close_a, close_b, end_b, end_a], 4, complete=True)
+    trace("owner opens after a terminal exchange", closed_a + b + finish_b, 4, complete=True)
+    trace("owner leaves another open unanswered after close", closed_a + [opening], 2, problem=True)
+    trace("owner leaves another close unanswered", closed_a + [close_a], 2, problem=True)
+    trace("owner repeats a kept terminal response", closed_a + [close_a, end_a], 2, complete=True)
+    trace("owner repeats a kept open response", a + a + [close_a, end_a], 2, complete=True)
+    trace("owner spends two arrivals on a replay before a third answer", a + a + [root_b], 1, problem=True)
+    trace("owner leaves one of two concurrent arrivals unanswered", [opening] + a, 1, problem=True)
+    trace("owner receives two opens before either reply", [opening, opening, root_b, root_a], 2)
+    trace("owner sends a stale kept response", closed_a + a, 2, problem=True)
+    trace("owner rejects a stale open", closed_a + [opening, reply(opening, "rejected", "seq_stale")], 2,
+          complete=True)
+    trace("owner expires a request before its delayed open", [ping, expired] + b, 1)
+    trace("expiry on another connection leaves an opening intact", a + [ping, expired] + finish_a, 3, complete=True)
+    trace("rejection does not retire the owner opening", a + [ping, rejected] + finish_a, 3, complete=True)
+    trace("owner stop applies only to the named opening", a + b + [ping, stopped] + finish_b, 3)
+    trace("owner admits after named shutdown", a + [ping, stopped, ping, pong], 1, problem=True)
+    trace("owner repeats shutdown without admission", a + [ping, stopped, ping, stopped], 1)
+    trace("owner cannot shut down an already admitted request", a + [ping, pong, ping, stopped], 2, problem=True)
+    failed_call = call(root_a, "fail", 1)
+    failed = reply(failed_call, "ended", "owner_failure")
+    trace("admitted failure ends only its opening", a + b + [failed_call, failed] + finish_b, 4)
+    trace("bound idle stop leaves another opening intact", a + b + [stop_a] + finish_b, 3)
+    trace("nameless stop cannot answer an owner arrival", a + [ping, stop_a], 1, problem=True)
+    trace("owner cannot change a positive reply after expiry", a + [ping, pong, ping, expired, ping,
+          reply(ping, "ended", "owner_failure")], 2, problem=True)
+    trace("owner cannot branch from one tip", a + [ping, close_a, pong, end_a], 3, problem=True)
+    trace("owner cannot revive a tip with a pending request", a + [ping, close_a, end_a, pong], 3, problem=True)
+    trace("owner cannot borrow a later predecessor", [opening, ping, root_a, pong], 2, problem=True)
+    trace("owner can answer eligible copy first", [opening, ping, root_a, ping, pong, expired], 2)
+    trace("an early copy does not authorize a second positive reply", [opening, ping, root_a, ping, pong, pong],
+          2, problem=True)
+    wrong_chain = call(root_b, "close", 2)
+    trace("owner cannot splice two chains", a + b + [ping, pong, wrong_chain, reply(wrong_chain)], 4, problem=True)
+    dead_chain = call(end_a, "ncp.ping", 2)
+    trace("owner cannot continue a closed chain beside a live one", closed_a + b + [dead_chain, reply(dead_chain)],
+          4, problem=True)
+    trace("client retries while waiting", [opening] + a + [ping] + finish_a, 3, client=True, complete=True)
+    trace("client repeats open after refusal", [opening, refused] + closed_a, 2, client=True, complete=True)
+    trace("client selects a previously ignored reply on a new attempt", [opening, refused, root_a] + closed_a,
+          2, client=True, complete=True)
+    trace("client ignores late opening and duplicate replies", a + [root_b, root_b] + finish_a + [pong],
+          3, client=True, complete=True)
+    trace("late expiry does not end a client exchange", a + [ping, pong, expired] + finish_a[2:],
+          3, client=True, complete=True)
+    trace("client ignores a stale open rejection", a + [refused, root_a] + finish_a, 3, client=True, complete=True)
+    trace("client cannot switch to a late opening", a + [root_b] + finish_b, 2, client=True, problem=True)
+    trace("client cannot retry after close", closed_a + [close_a, end_a], 2, client=True, problem=True)
+    trace("client cannot retry after expiry", a + [ping, expired, ping, expired], 1, client=True, problem=True)
+    trace("client cannot retry after rejection", a + [ping, rejected, ping, rejected], 1, client=True, problem=True)
+    trace("client cannot pipeline distinct requests", a + [ping, close_a, pong, end_a], 2, client=True, problem=True)
+    trace("client checks sequence of a delayed response", a + [ping, pong, reply(ping, seq=2)],
+          2, client=True, problem=True)
+    trace("client rejects an invalid first opening nonce", [opening, reply(opening, body={"nonce": "?"})],
+          0, client=True, problem=True)
+    trace("client rejects an invalid late opening nonce", a + [reply(opening, body={})], 1, client=True, problem=True)
+    foreign_shape = arrival(F.encode({**message_of(opening), "ncp": 3, "op": [], "ack": {}}))
+    foreign_reply_shape = arrival(F.encode({**open_resp_msg, "ncp": 3}))
+    for label, frame in (("request", foreign_shape), ("response", foreign_reply_shape)):
+        trace(f"owner recognizes a foreign request with {label} members", [frame, reply(frame, "rejected",
+              "wrong_protocol")], 0)
+    trace("owner must reject a foreign request with wrong_protocol",
+          [foreign_shape, reply(foreign_shape, "rejected", "refused")], 0, problem=True)
+    trace("client cannot count a foreign response as an admission", a + [ping, reply(ping, ncp=3)],
+          1, client=True, problem=True)
+    trace("client cannot count a foreign nameless shutdown", a + [ping, sent(F.encode({**message_of(stop_a),
+          "ncp": 3}))], 1, client=True, problem=True)
+
+    # NCPT version 1 is a file format, not NCP wire version 1. Some recorded NCP 2
+    # exchanges precede the opening nonce. Keep their original response identities.
+    historical_body = {k: v for k, v in open_resp_msg["body"].items() if k not in ("nonce", "features")}
+    old = reply(opening, body=historical_body)
+    old_close = call(old, "close", 1)
+    old_chain = [opening, old, old_close, reply(old_close)]
+    trace("version 1 client before opening nonces", old_chain, 2, client=True, complete=True, version=1)
+    trace("version 1 owner repeats a pre-nonce reply", [opening, old] + old_chain, 2, complete=True, version=1)
+    trace("version 1 distinct openings with nonces", a + b + [close_a, end_a] + finish_b, 4, complete=True, version=1)
+    trace("version 1 cannot add a nonce to a pre-nonce session", [opening, old] + a, 1, problem=True, version=1)
+    trace("version 1 cannot remove a nonce on a second opening", a + [opening, old], 1, problem=True, version=1)
+    trace("version 1 late opening cannot follow a pre-nonce reply", [opening, old, root_a], 1,
+          client=True, problem=True, version=1)
+    other_old = reply(opening, body={**historical_body, "implementation": "other"})
+    trace("version 1 two distinct pre-nonce replies", [opening, old, opening, other_old], 1, problem=True, version=1)
+    for label, body in (("null nonce", {**historical_body, "nonce": None}),
+                        ("malformed nonce", {**historical_body, "nonce": "INVALID"}), ("non-object body", [])):
+        trace(f"version 1 rejects a {label}", [opening, reply(opening, body=body)], 0, problem=True, version=1)
+    trace("version 2 rejects a pre-nonce reply", [opening, old], 0, problem=True)
+
     out = []
     for name, data, key, expected in cases:
         path = os.path.join(directory, "case.ncpt")
@@ -1353,6 +1522,22 @@ def contracts() -> list[dict]:
         ("a reason that is not a name", doc({**base, "operations": {"step": {"ncp.reasons": ["Busy"]}}}), False),
         ("a reason that is not a string", doc({**base, "operations": {"step": {"ncp.reasons": [1]}}}), False),
     ]
+    # Compile schemas independently of the values they will eventually validate.
+    # A list can be a valid JSON value but an invalid type or shape declaration.
+    for name, schema, ok in (
+        ("empty type list", {"type": []}, False),
+        ("repeated type", {"type": ["integer", "integer"]}, False),
+        ("repeated required member", {"required": ["x", "x"]}, False),
+        ("negative length constraint", {"minLength": -1}, False),
+        ("negative item constraint", {"maxItems": -1}, False),
+        ("empty dtype list", {"ncp.array": {"dtype": [], "shape": [0]}}, False),
+        ("negative dimension", {"ncp.array": {"dtype": "u32", "shape": [-1]}}, False),
+        ("extra array schema key", {"ncp.array": {"dtype": "u32", "shape": [None], "att": 0}}, False),
+        ("array schema with one variable dimension", {"ncp.array": {"dtype": ["u32", "u64"], "shape": [None, 0]}}, True),
+        ("zero constraint", {"type": ["array", "null"], "maxItems": 0}, True),
+    ):
+        operation = {"ncp.schema": {"request": schema}}
+        cases.append((name, doc({**base, "operations": {"step": operation}}), ok))
     out = []
     for name, text, ok in cases:
         try:
@@ -1409,6 +1594,9 @@ def schemas() -> list[dict]:
         ({"ncp.array": {"dtype": "f64", "shape": [6]}}, F.Array("f32", [6], bytes(24)), False),
         ({"ncp.array": {"dtype": "f64", "shape": [1]}}, [1.0], False),
         ({"type": "object"}, F.Array("u8", [1], b"x"), True),
+        ({"type": "array"}, F.Array("u8", [1], b"x"), False),
+        ({"enum": [{"ncp.array": {"dtype": "u8", "shape": [1], "att": 0}}]}, F.Array("u8", [1], b"x"), False),
+        ({"ncp.array": {"dtype": "u32", "shape": [None, 0]}}, F.Array("u32", [3, 0], b""), True),
         ({"type": "object", "required": ["x"], "additionalProperties": False}, F.Array("u8", [1], b"x"), True),
         ({"const": {"ncp.array": {"dtype": "u8", "shape": [1], "att": 0}}}, F.Array("u8", [1], b"x"), False),
         ({"description": "free text", "title": "t"}, 5, True),

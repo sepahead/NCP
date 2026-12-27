@@ -4,8 +4,8 @@ Model oracle. See ORACLE.md for the client and transcript grammar.
 The conformance harness `../model/conformance.py --oracle` sends one input per line and compares the
 real owners' outcomes and codes with the ones printed here. The step function is `NCP2.step`, the
 function that `NCP2.Owner` and `NCP2.Client` prove safe.
-The restart command resets the core owner only. The oracle does not run
-Lockstep or Rounds and does not check the SafeRestarts precondition.
+The restart command resets the core owner only. The separate `x` commands
+exercise bounded operational projections. No command certifies SafeRestarts.
 
 Input, one per line:
   reset     a new owner, for a new trace
@@ -30,6 +30,7 @@ Identities are hashes of the abstract frames; the oracle stops with an error if 
 frames ever share one, so every run it completes is a run of the model under an injective digest.
 -/
 import NCP2
+import SafetyOracle
 
 open NCP2
 
@@ -133,6 +134,8 @@ def parseClient (c : Client) : List String → Option ClientEvent
       | "shutdown" => some NoticeCode.shutdown | "bad_frame" => some NoticeCode.badFrame
       | "other" => some NoticeCode.other | _ => none
     return .nameless ⟨kind, ← optionalNumber s, ← optionalNumber k⟩
+  | ["cnotice", version, s, k] => do
+    return Worker.noticeEvent (← version.toNat?) ⟨.shutdown, ← optionalNumber s, ← optionalNumber k⟩
   | ["ctimeout"] => some .timeout
   | ["cinvalid"] => some .invalid
   | ["cclosed"] => some .closed
@@ -205,6 +208,10 @@ partial def loop (stdin stdout : IO.FS.Stream) (o : Owner) (seen : Seen) (c : Cl
   | ["creset", l, n, s] =>
     let some fresh := resetClient l n s | throw bad
     client := fresh
+  | "x" :: fields =>
+    let some (result, fs) := SafetyOracle.run digest codeName fields | throw bad
+    known ← remember seen fs
+    output := result
   | "tscan" :: fields =>
     let some xs := parseTranscript none fields | throw bad
     known ← remember seen (frames xs)

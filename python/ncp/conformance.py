@@ -41,10 +41,10 @@ _KEPT_ENDED = frozenset({"owner_failure", "result_too_large"})
 
 
 _ROSTER = {
-    "frames": 64, "messages": 39, "auth": 4, "scenarios": 10, "clients": 19,
-    "streams": 17, "transcripts": 34, "contracts": 28, "schemas": 40,
+    "frames": 64, "messages": 39, "auth": 4, "scenarios": 10, "clients": 21,
+    "streams": 17, "transcripts": 97, "contracts": 38, "schemas": 43,
 }
-_BUNDLED = "0ab4734a9bab6b538fa20525a10156d75b1e0de97bfc3d0d3eb0ab335fa6c60d"
+_BUNDLED = "7d4f9aa07771dc0cf2f5dc6e94a34c9542975e1a817d3ceae83c4487b0c6e593"
 
 
 def _fields(items: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -68,8 +68,8 @@ def _read(data: bytes | str) -> Any:
 def _check(vectors: dict[str, Any], *, bundled: bool = False) -> None:
     if type(vectors) is not dict or not vectors:
         raise ValueError("empty vectors")
-    if vectors.get("spec") != "spec/NCP-2.md" or not same(vectors.get("revision"), 7):
-        raise ValueError("expected NCP 2 revision 7")
+    if vectors.get("spec") != "spec/NCP-2.md" or not same(vectors.get("revision"), 8):
+        raise ValueError("expected NCP 2 revision 8")
     if hashlib.sha256(vectors["contract"].encode()).hexdigest() != vectors["contract_identity"]:
         raise ValueError("wrong contract identity")
     for section, size in _ROSTER.items():
@@ -97,7 +97,7 @@ def load(path: str | None = None) -> dict[str, Any]:
         raw = handle.read()
     if path is None and hashlib.sha256(raw).hexdigest() != _BUNDLED:
         raise ValueError("changed package vectors")
-    vectors = _read(raw)
+    vectors: dict[str, Any] = _read(raw)
     _check(vectors, bundled=path is None)
     return vectors
 
@@ -124,7 +124,7 @@ def same(a: Any, b: Any) -> bool:
         return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b, strict=True))
     if isinstance(a, float):
         return a == b and (a != 0 or str(a) == str(b))
-    return a == b
+    return bool(a == b)
 
 
 class VectorHandler:
@@ -559,7 +559,7 @@ def _reply(state: C.ClientState, reply: dict[str, Any], to: str) -> bytes:
     if to == "garbage":
         return b"junk that is not a frame"
     message = {
-        "ncp": 2,
+        "ncp": reply.get("ncp", 2),
         "session": state.session,
         "seq": pending.seq,
         "request": pending.identity,

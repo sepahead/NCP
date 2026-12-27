@@ -1,0 +1,29 @@
+{
+  "description": "Application receipt fixtures. Each invalid entry replaces or adds the listed fields on a valid message. Not core wire revisions.",
+  "bad_queries": [
+    {"member":"b"}, {"round":true}, {"round":0}, {"round":1.0}, {"include_result":1},
+    {"history":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+    {"request":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+    {"extra":1}
+  ],
+  "bad_grants": [
+    {"version":true}, {"version":1.0}, {"version":2}, {"member":"b"}, {"step":"reconcile"},
+    {"window":0}, {"result_bytes":-1}, {"result_bytes":67108864}, {"other":true}
+  ],
+  "bad_evidence": [
+    {"status":"declined"}, {"status":"unknown"}, {"status":"pending"},
+    {"member":"b"}, {"round":true}, {"round":2}, {"retained":1}, {"result":{}},
+    {"history":"11111111111111111111111111111111"},
+    {"request":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}
+  ],
+  "limits": [
+    {"window":0,"bytes":0,"members":1,"valid":false},
+    {"window":1,"bytes":0,"members":1,"valid":true},
+    {"window":1,"bytes":33554432,"members":1,"valid":true},
+    {"window":1,"bytes":33554433,"members":1,"valid":false},
+    {"window":1,"bytes":16777217,"members":2,"valid":false},
+    {"window":1024,"bytes":1,"members":63,"valid":true},
+    {"window":1024,"bytes":1,"members":64,"valid":false},
+    {"window":1025,"bytes":1,"members":1,"valid":false}
+  ]
+}

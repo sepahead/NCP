@@ -1,14 +1,23 @@
 # NCP 2 conformance corpus
 
 This directory holds the conformance vectors, generator, requirement map, and differential fuzzer
-for [NCP 2](../spec/NCP-2.md) (revision 7).
+for [NCP 2](../spec/NCP-2.md) (revision 8).
 
 | File | Content |
 | --- | --- |
-| [`vectors.json`](vectors.json) | The vectors of [NCP 2](../spec/NCP-2.md), revision 7: 64 frames, 39 messages, 4 authenticated frames, 10 owner scenarios, 19 client cases, 17 stream cases, 34 transcripts, 28 contracts, and 40 schema cases, each with its expected result. |
+| [`vectors.json`](vectors.json) | The vectors of [NCP 2](../spec/NCP-2.md), revision 8: 64 frames, 39 messages, 4 authenticated frames, 10 owner scenarios, 21 client scripts (51 variants), 17 stream cases, 97 transcripts, 38 contracts, and 43 schema cases, each with its expected result. |
 | [`generate.py`](generate.py) | Writes `vectors.json` and the package copy `python/ncp/vectors.json`. The vectors are generated. Do not edit them by hand. |
 | [`requirements.json`](requirements.json) | Each normative line of the specification and of its two profiles, with the vectors, tests, model checks, and Lean claims that test it. [`check_ncp2_requirements.py`](../scripts/check_ncp2_requirements.py) requires an entry for each line and checks each reference. |
 | [`fuzz.py`](fuzz.py) | Differential fuzzing: the Python decoder and message checks against another implementation. |
+
+The [Go exchange witness](go/README.md) exercises a fixed contract without importing either SDK.
+Run `python3 -IB scripts/check_ncp2_go.py` from the root for its supported subset and a real pipe test.
+It covers 93 unkeyed transcript cases, not the four authentication cases or the whole protocol.
+
+The recording format version and the wire protocol are different numbers.
+`verify_with_openings` reports each response chain. The `openings` list from `ncp verify --json` shows the nonce, or `null` for a historical opening without one.
+This exception never applies to a live opening or a version 2 file.
+A valid recording does not prove which operations actually started.
 
 ## Test another implementation
 

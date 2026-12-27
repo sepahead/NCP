@@ -92,7 +92,7 @@ class Array:
     """A typed array carried in an attachment (section 5).
 
     `data` is a byte view of the little-endian elements. On a received frame, it is a
-    zero-copy view into the frame.
+    zero-copy view into the frame. Strided inputs are packed once in logical C order.
     """
 
     __slots__ = ("dtype", "shape", "data", "_index")
@@ -108,10 +108,16 @@ class Array:
                 raise FrameError("array shape")
         count = 0 if 0 in shape else math.prod(shape)  # section 5: a dimension 0 gives 0 elements
         view = memoryview(data)
-        if view.format != "B" or view.ndim != 1:
-            view = view.cast("B")
-        if len(view) != count * DTYPES[dtype][1]:
+        if view.nbytes != count * DTYPES[dtype][1]:
             raise FrameError("array length differs from shape and dtype")
+        if view.nbytes == 0:
+            # A valid empty multidimensional exporter cannot be cast by CPython.
+            # There are no element bytes to borrow, but the logical shape matters.
+            view = memoryview(b"")
+        elif not view.c_contiguous:
+            view = memoryview(view.tobytes())
+        elif view.format != "B" or view.ndim != 1:
+            view = view.cast("B")
         self.dtype, self.shape, self.data, self._index = dtype, shape, view, -1
 
     @classmethod
@@ -278,7 +284,9 @@ def remaining_length(header: bytes | bytearray | memoryview, bound: int) -> int:
     """Check a frame header (section 3) and return the number of bytes that follow it."""
     if len(header) < HEADER_BYTES:
         raise FrameError("short header")
-    magic, json_length, attachment_length = HEADER.unpack_from(header)
+    # The format >4sII fixes both counts to unsigned integers.
+    fields: tuple[bytes, int, int] = HEADER.unpack_from(header)
+    magic, json_length, attachment_length = fields
     if magic != MAGIC:
         raise FrameError("magic")
     if json_length < 4 or (HEADER_BYTES + json_length) % 8:
@@ -506,8 +514,7 @@ def decode(
         key = check_key(key)
         if not check_digest:
             raise ValueError("an authenticated session always compares digests (section 13.2)")
-    is_bytes = type(frame) is bytes
-    if is_bytes:
+    if type(frame) is bytes:
         total_len = len(frame)
         if total_len < HEADER_BYTES:
             raise FrameError("short header")
@@ -572,8 +579,13 @@ def decode(
                 spec = result[ARRAY_KEY]
                 if type(spec) is not dict or spec.keys() != _ARRAY_SPEC_KEYS:
                     raise FrameError("array members")
+                shape = spec["shape"]
+                if type(shape) is not list:
+                    raise FrameError("array shape")
+                if len(shape) > MAX_RANK:
+                    raise FrameError("array rank")
                 placeholder = Array.__new__(Array)
-                placeholder.dtype, placeholder.shape, placeholder._index = spec["dtype"], spec["shape"], spec["att"]
+                placeholder.dtype, placeholder.shape, placeholder._index = spec["dtype"], tuple(shape), spec["att"]
                 arrays_found.append(placeholder)
                 return placeholder
             return result
@@ -708,8 +720,6 @@ def _bind_arrays(
         index = placeholder._index
         if type(index) is not int or not 0 <= index < len(lengths) or bound[index] is not None:
             raise FrameError("array attachment index")
-        if type(placeholder.shape) is not list:
-            raise FrameError("array shape")
         real = Array(placeholder.dtype, placeholder.shape, region[offsets[index] : offsets[index] + lengths[index]])
         placeholder.dtype, placeholder.shape, placeholder.data = real.dtype, real.shape, real.data
         bound[index] = placeholder

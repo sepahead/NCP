@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import secrets
+import threading
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, fields, replace
 from typing import Any, Protocol
@@ -34,7 +35,7 @@ from .messages import (
     reason_of,
 )
 
-IMPLEMENTATION = "ncp-python/2.0.0rc7"
+IMPLEMENTATION = "ncp-python/2.0.0rc8"
 
 
 class Declined(CallError):
@@ -265,6 +266,10 @@ def _reject(
     )
 
 
+class _OpeningLost(RuntimeError):
+    """A binding must drop this opening without certifying a negative verdict."""
+
+
 def step(
     config: OwnerConfig, state: OwnerState, decoded: F.Decoded, handler: Any
 ) -> tuple[OwnerState, bytes, Note]:
@@ -272,6 +277,8 @@ def step(
 
     Raise FrameError if the frame is not a request (rule 7.3.1: the binding's bad-frame rule).
     Otherwise return the new state, the response frame, and a note of what happened.
+    Drivers must serialize this transition through commit, and discard the opening if a
+    transition fails after validation. Use Owner to enforce both conditions.
     """
     request = decoded.message
     kept = state.kept
@@ -282,6 +289,17 @@ def step(
             known_ack=None if kept is None else kept.identity,
             known_ops=None if state.contract is None else state.contract.operations,
         )
+    try:
+        return _step_checked(config, state, decoded, handler)
+    except Exception as error:  # noqa: BLE001 - even a FrameError here is not a bad request
+        raise _OpeningLost("owner transition failed; opening lost") from error
+
+
+def _step_checked(
+    config: OwnerConfig, state: OwnerState, decoded: F.Decoded, handler: Any
+) -> tuple[OwnerState, bytes, Note]:
+    request = decoded.message
+    kept = state.kept
     request_id = decoded.identity
     session, seq = request["session"], request["seq"]
     key = config.key
@@ -473,8 +491,10 @@ def _call(
         )
         response, raw_digest = _encode_reply(session, seq, request_id, key, "ended", "result_too_large", body_out)
         return response, raw_digest, Note("admitted", "ended", "result_too_large", executed=True)
-    except FrameError as error:
-        text = detail(f"the result cannot be sent: {error}")
+    except Exception as error:  # noqa: BLE001 - execution started; never retry a failed result conversion
+        # A buffer provider or a user conversion can raise an arbitrary exception. Do not
+        # call its __str__ or pass application data to the fallback encoder.
+        text = "the result cannot be sent"
         response, raw_digest = _encode_reply(session, seq, request_id, key, "ended", "owner_failure", {"detail": text})
         return response, raw_digest, Note(
             "application_error", "ended", "owner_failure", text, True, error
@@ -612,7 +632,10 @@ class Owner:
     """The owner of one session: the state machine of `step`, its state, and an observer.
 
     `handle(frame)` takes one request frame and returns the response frame. It raises FrameError
-    only for a bad frame, which the binding handles (section 9).
+    only for a bad frame, which the binding handles (section 9). Overlapping requests on
+    this instance are serialized. A callback may stop, but not reenter, the owner. If even
+    a terminal response cannot be kept, the owner retires and raises RuntimeError; the
+    binding must discard this opening without sending a bad-frame or shutdown response.
 
     `contract` is a `Contract`, or several contracts of one application, for example two versions
     during an upgrade (section 7.1, rule 4.2). `check_digests=False` stops the comparison of each
@@ -650,6 +673,15 @@ class Owner:
         self.observer = observer if observer is not None else E.DEFAULT
         self.state = OwnerState()
         self._finished = False
+        self._lock = threading.RLock()
+        self._commit = threading.Lock()  # stop() must not wait for application code
+        self._handling = False
+        self._retired = False
+
+    @property
+    def retired(self) -> bool:
+        """The opening was lost. Drop the transport; the old chain cannot certify a verdict."""
+        return self._retired
 
     @property
     def contract(self) -> Contract:
@@ -666,7 +698,7 @@ class Owner:
 
     @property
     def ended(self) -> bool:
-        return self.state.ended
+        return self._retired or self.state.ended
 
     @property
     def closed(self) -> bool:
@@ -679,41 +711,86 @@ class Owner:
 
     def handle(self, frame: bytes | bytearray | memoryview) -> bytes:
         """Handle one request frame and return the response frame."""
-        return self.handle_decoded(self.decode(frame))
+        with self._lock:
+            if self._retired:
+                raise _OpeningLost("the owner lost this opening")
+            return self._handle(self.decode(frame))
 
     def handle_decoded(self, decoded: F.Decoded) -> bytes:
         """Handle one decoded request frame and return the response frame."""
-        before = self.state
-        self.state, response, note = step(self.config, before, decoded, self.handler)
-        if self.observer is E.DEFAULT and note.kind not in E.REPORTED_BY_DEFAULT:
-            return response  # the default observer would drop this event
+        with self._lock:
+            if self._retired:
+                raise _OpeningLost("the owner lost this opening")
+            return self._handle(decoded)
+
+    def _handle(self, decoded: F.Decoded) -> bytes:
+        # Serialize one opening, never all owners. A callback may stop this owner but must
+        # not recursively start a second transition from the uncommitted state.
+        if self._handling:
+            raise RuntimeError("recursive owner transition")
+        self._handling = True
+        try:
+            try:
+                state, response, note = step(self.config, self.state, decoded, self.handler)
+                with self._commit:
+                    if self.state.stopping and not state.stopping:  # stop() during the callback
+                        state = replace(state, stopping=True)
+                    self.state = state
+            except FrameError:  # bad request before admission
+                raise
+            except BaseException:
+                # Even the terminal reply could not be committed. Never reopen admission
+                # or let a binding announce bad_frame/shutdown from the pre-call chain.
+                self._retired = True
+                raise
+            if self.observer is not E.DEFAULT or note.kind in E.REPORTED_BY_DEFAULT:
+                self._observe(decoded, note)
+            return response
+        finally:
+            self._handling = False
+
+    def _observe(self, decoded: F.Decoded, note: Note) -> None:
         message = decoded.message
-        self.observer.event(
-            E.Event(
-                note.kind,
-                "owner",
-                message.get("session"),
-                message.get("seq"),
-                message.get("op"),
-                note.outcome,
-                note.code,
-                note.detail,
-                note.error,
+        try:
+            self.observer.event(
+                E.Event(
+                    note.kind,
+                    "owner",
+                    message.get("session"),
+                    message.get("seq"),
+                    message.get("op"),
+                    note.outcome,
+                    note.code,
+                    note.detail,
+                    note.error,
+                )
             )
-        )
-        return response
+        except Exception as error:  # noqa: BLE001 - diagnostics cannot change a committed response
+            if self.observer is not E.DEFAULT:
+                E.DEFAULT.event(
+                    E.Event("application_error", "owner", self.session, detail="observer failed", error=error)
+                )
 
     def stop(self) -> None:
         """Stop admitting requests: every later request that the owner would admit gets `ended`
-        with `shutdown`, and an `open` gets `rejected` with `refused` (rules 7.3.10 and 9.2.9)."""
-        self.state = replace(self.state, stopping=True)
+        with `shutdown`, and an `open` gets `rejected` with `refused` (rules 7.3.10 and 9.2.9).
+        This does not cancel or wait for a transition already in progress."""
+        with self._commit:
+            self.state = replace(self.state, stopping=True)
 
     def finish(self, reason: str = "lost") -> None:
         """Tell the handler, once, that the session ended. A binding calls it when the connection
         ends; the reason is "closed" or "ended" when the session ended by the protocol."""
-        if self._finished or self.state.session is None:
-            return
-        self._finished = True
+        with self._lock:
+            if self._finished or self.state.session is None:
+                return
+            if self._handling:
+                raise RuntimeError("cannot finish during an owner transition")
+            self._finished = True
+            # A stopped opening still answers duplicates and named shutdown without
+            # calling the application (rule 9.2.9). A lost live opening cannot do so.
+            if not self.state.ended and not (self.state.stopping and reason == "shutdown"):
+                self._retired = True
         if self.state.closed:
             reason = "closed"
         elif self.state.ended:

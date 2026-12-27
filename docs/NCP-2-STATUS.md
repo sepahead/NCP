@@ -1,24 +1,23 @@
 # Status of NCP 2
 
-This document gives the state of NCP 2 on 19 December 2026. It answers two
-questions: whether NCP 2 is final and ready for production, and how the December 2026 changes
-recovered the revision-3 speed regression while expanding verification.
+Updated 27 December 2026. **NCP 2 is not a final release.** Revision 8 changes the reference SDKs and clarifies part of the specification. Earlier measurements remain evidence about earlier programs.
 
 The [release record](release/NCP-2.0.0.md#gates-for-the-tag) lists each gate for the tag with
 its evidence. If this document and the release record differ, the release record is correct.
 
 ## Summary
 
-NCP 2 is a release candidate. It is not tagged, not published, and not certified for production use.
+The wire and `ncp` value are still `2`. The [specification](../spec/NCP-2.md) is at revision 8. Lockstep is at revision 5 and Rounds at revision 3. Candidate packages use `2.0.0rc8` in Python and `2.0.0-rc.8` in Rust. A program must agree on the application, exact contract and requested features. A version string alone does not do that.
 
-- The specification is at revision 7 (rounds revision 3 and lockstep revision 5). Package versions stay at `2.0.0rc7` (Python) and `2.0.0-rc.7` (Rust). Final `2.0.0` launch packages have not been built.
-- There is no tag, no published package, and no signature.
-- The December 2026 hardening and optimization (`3d9e213` and `c07127c`) recovered the full revision-3 Python slowdown without changing wire rules or mutable state. In the [third speed bisection](../benchmarks/comparison/speed-by-revision/README.md#third-run), Python dropped to **35.6 µs** (162 calls per exchange, **0.913** times the selected median or **0.909** times the full median of pre-rev-1 protocol 2) and Rust dropped to **9.5 µs**. In [comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6), a small call (0 spikes per call) took **9.7 µs** in Rust and **34.5 µs** in Python.
-- Both SDKs ship composable channel abstractions (`MemoryChannel`, `TappedChannel`, `Box<dyn Channel>`, `serve_channel`) and full `Rounds` profile parity (`rust/src/rounds.rs` and `python/ncp/rounds.py`).
-- The [48 protocol claims and six further results](../formal/README.md) concern models. They use only `propext`, `Classical.choice` and `Quot.sound` among axioms. The fresh checker replays `AllProofs`. Each of 51 selected model changes affects its target proof. Rule 5.7 still requires evidence before retaining a history after restart.
-- The [review of the evidence](NCP-2-EVIDENCE.md) separates earlier experiments from the current checks. The broader comparison (H5 and R1) and the wall time target (G3) failed.
+- [Owner failure after a start](NCP-2-EVIDENCE.md#the-result-can-fail-after-the-step-starts): a retry could execute a step twice or return a false decline. Each owner now serializes the transition and keeps a reply or retires the opening.
+- [Operational models](../formal/COVERAGE.md) distinguish reservation, callback entry, commit, loss, overlapping openings and checkpoint cuts. These are not proofs of the SDK binaries or of application storage.
+- [Checked calls](design/checked-calls.md), the [multi-owner scheduler](../python/examples/topology.md) and [local shared memory](../bindings/iceoryx2/README.md) are optional. None permits a transparent retry after an uncertain action in another opening.
+- [NEST and MUSIC](../benchmarks/nest-campaign/rust-owner/README.md) compare two owner languages and a separate event link. The two owners on one build share one reference. The MUSIC link does not use NCP.
+- The [measurement review](NCP-2-EVIDENCE.md) keeps the failures of H5, R1 and G3. The earlier small-call medians are not a prediction for this build.
 
 ## What the evidence shows
+
+These rows describe the earlier revision 7 experiments and the original model. See the [version map](../README.md#ncp-2) before reusing a number.
 
 The [19 December content study](../benchmarks/nest-campaign/step-replay/README.md) adds
 576 trials with eight seeds per setting. The two clients reproduced all 691,200 device reads
@@ -48,19 +47,12 @@ Limits of this evidence:
 
 ## What blocks the tag
 
-1. **The scope of the freeze.** The owner decides which parts the tag freezes. This decision
-   is OPEN. The advisory design review of revision 6 recommends freezing the exercised core
-   and keeping streams, the Zenoh binding, schemas, the key and TLS guidance, and both profiles
-   provisional.
-2. **Co-author review & final launch packaging.** Package versions stay at `2.0.0rc7` / `2.0.0-rc.7`
-   until the owner finalizes co-authors and decides to freeze and cut `2.0.0` archives.
-3. **Evidence that remains NOT RUN for the current candidate:**
-   - multi-host Linux network qualification across separate machines,
-   - an implementation by another author,
-   - an external review and independent security audit,
-   - signatures, an SBOM, and provenance.
-4. **Consumers.** No external consumer yet exercises streams, the Zenoh binding, contract schemas, authenticated
-   frames, feature operations, decline reasons, or both profiles in production.
+The target is qualification of every included feature together. The author list is unchanged. No credit or scope decision is pending.
+
+1. Exercise this exact source and its rebuilt packages, not just a version string. Repeat the scientific and fault studies after an SDK change.
+2. Verify [consumer pins and runtime selection](design/NCP-2-MIGRATION.md#current-consumer-inventory). A result from one add-on does not qualify a whole project.
+3. Complete external implementation and review, sustained multi-host Linux checks, release inventories, provenance, signatures and exact-commit hosted checks. Missing independent evidence stays **NOT RUN**.
+4. Resolve the [open dependency notices](../SECURITY.md#dependency-status). Do not mark a known transitive dependency as patched because one feature is off.
 
 The design changed quickly. Revisions 1 to 7 came between 11 and 17 November 2026. Revisions 4
 to 7 came from advisory reviews:
@@ -83,21 +75,16 @@ A tag makes NCP 2 a stable version for research use. Production use needs more:
 - qualification on Linux, between computers, and under sustained load,
 - consumers that use NCP 2 for their main paths.
 
-Three projects use NCP 2 for some of their parts, all at revision 4 (pin `2e24ef5`): CREBAIN
-(the native simulation and the NEST controller), Prisoma (the loop capture), and Galadriel (the
-local adapter). Haldir, Engram, and the other parts of these projects use NCP 1. They wait for a
-stream profile and an authority profile, which do not exist yet ([migration plan](design/NCP-2-MIGRATION.md#open-work-after-revision-7), items 4 and 5).
+At the 27 December inventory, four projects had NCP 2 modules on their main branches: CREBAIN, Engram, Galadriel and Prisoma. All four pointed at revision 7, not revision 4 and not revision 8. Haldir had a separate experimental branch. See the [dated component table](design/NCP-2-MIGRATION.md#current-consumer-inventory) for exact pins, contract differences and retained older paths.
 
 NCP 2 makes no claim of real-time behavior or of physical safety. An NCP stop is not a
 certified emergency stop ([known limitations](../KNOWN_LIMITATIONS.md)).
 
 ## Path to the tag
 
-1. Decide the freeze scope (owner action).
-2. Finalize co-authors and confirm whether any SDK or formal proof changes remain before freezing.
-3. If the SDKs change again, re-run the fault campaigns, NEST exact-content check, comparison benchmark, and speed bisection.
-4. Confirm both NCP 2 gates pass in hosted CI on the commit that the tag names.
-5. Bump versions to `2.0.0`, rebuild deterministic archives, tag, and publish ([owner steps](release/NCP-2.0.0.md#owner-steps)).
+1. Run the local gates and the [predeclared schedules](../benchmarks/qualification/README.md). Report each missing case, failed prediction or invalid result.
+2. Confirm a clean, versioned source, including the measured candidate and any later changes. Do not transfer a result to an untested SDK.
+3. Complete the [remaining checks](release/NCP-2.0.0.md#gates-for-the-tag). Rebuild `2.0.0` for the source intended for the tag. Check the exact hosted workflows and provide artifacts to the owner for tagging and registry publication.
 
 ## Why revision 7 is slower
 
@@ -248,7 +235,7 @@ In the [third speed bisection](../benchmarks/comparison/speed-by-revision/README
 | Nov 2026 speed changes (`9df6b71`) | 9.7 | 54.9 | 248 |
 | **Dec 2026 opt+hardening (`3d9e213`)** | **9.5** | **35.6** | **162** |
 
-Python is now **0.913** times the selected median or **0.909** times the full median of pre-revision-1 protocol 2 (35.6 against 39.0 µs, and 162 against 190 calls per exchange). [Comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6) measured **9.7 µs** in Rust and **34.5 µs** in Python over pipes. Fault studies 10 and 11 and NEST content study 5 used `c07127c`. Fault study 12 used `93fa84a`. The checks found no contradictions in the available reports. The [coverage table](NCP-2-EVIDENCE.md#e05-denominators-in-fault-tests) counts missing reports.
+In that run, Python was **0.913** times the selected median or **0.909** times the full median of pre-revision-1 protocol 2 (35.6 against 39.0 µs, and 162 against 190 calls per exchange). [Comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6) measured **9.7 µs** in Rust and **34.5 µs** in Python over pipes. Fault studies 10 and 11 and NEST content study 5 used `c07127c`. Fault study 12 used `93fa84a`. The checks found no contradictions in the available reports. The [coverage table](NCP-2-EVIDENCE.md#e05-denominators-in-fault-tests) counts missing reports.
 
 The process gap is closed in part: the speed bisection can run for each change of the SDKs
 (`run_bisection.py`), and a change of the SDKs needs the fault campaigns, the NEST content check,

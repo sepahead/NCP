@@ -20,6 +20,25 @@ The application must still identify the logical action and record durable effect
 A new request can repeat that action. A start alone cannot prove completion.
 
 Each application defines its steps and data in a contract.
+**Release candidate:** [specification revision 8](spec/NCP-2.md), wire `2`, Python `2.0.0rc8`, Rust `2.0.0-rc.8`.
+No final tag or registry release. [What is still open?](docs/release/NCP-2.0.0.md#gates-for-the-tag)
+
+## Choose a simulation arrangement
+
+| You need | Start with | Rule that prevents an extra step |
+| --- | --- | --- |
+| One network and one robot | [One owner and one client](python/README.md#an-owner-and-a-client) | Advance the network once. Wait for the body to accept the proposal for its current state. |
+| One network and several worlds | [Fan-out](python/examples/topology.md) | Read the network once per tick. Route the same response identity to each destination. |
+| Several populations or neurons feeding one part | [Ordered fan-in](rust/examples/topology.rs) | Define the contributions, their units and a reduction order. Apply one combined proposal, not one step per connection. |
+| Several independent networks and worlds | [Two-phase scheduler](python/examples/topology.md#scheduling-and-partial-results) | Run independent owners in parallel. Check every required network output before starting any world. Stop after a partial wave. |
+| Several clients advancing a shared world | [Rounds](spec/NCP-2-ROUNDS.md) | Bind one member to one opening. Apply a sealed batch in member order, not arrival order. |
+| A member lost a round reply | [Read-only receipt lookup](docs/NCP-2-ROUND-RECEIPTS.md) | If the owner retained the result, recover it by the original request identity. A missing receipt never means the step did not run. |
+| One writer and a replacement after failure | [Lockstep](spec/NCP-2-LOCKSTEP.md) | A new `open` only reads. A successful `take` fences earlier steps. A clock sample alone is not a checkpoint. |
+
+Give each mutable simulation kernel **one writer**. The scheduler cannot detect two wrappers around the same external kernel.
+A timeout can leave some owners ahead. Never use a new connection to repeat an uncertain action automatically.
+Use the [Python and Rust examples](python/examples/topology.md) to compare serial and scheduled results.
+The [NEST study](benchmarks/nest-campaign/rust-owner/README.md) also runs the NCP **owner** in Rust through PyO3 and PyNEST.
 Read the [evidence review](docs/NCP-2-EVIDENCE.md) before relying on the counts and timings.
 
 ## Why NCP 2 exists
@@ -38,9 +57,9 @@ NCP 2 defines a common answer for programs that follow the same rules.
 
 | Failure | What NCP 2 does | Evidence |
 | --- | --- | --- |
-| A step runs twice | After opening, each request links to the previous response by identity. The owner can replay its last response for the matching duplicate in a live session. | Lean claim `AtMostOnce`, 9,690 refreshed fault trials |
+| A step runs twice | After opening, each request links to the previous response by identity. The owner can replay its last response for the matching duplicate in a live session. | Lean claim `AtMostOnce` and [reservation checks](formal/COVERAGE.md). A regression in an earlier Python owner is documented [here](docs/NCP-2-EVIDENCE.md#the-result-can-fail-after-the-step-starts). |
 | The client does not know | A client with a verdict reports whether the request started or could have started. The model rules exclude a false report of no start under the stated assumptions. A dead client may give no report. | Lean claims `ClientTruthful`, `ClientTruthfulAcrossRestarts`, `NamelessReplaySafe`, and `RetryIdentical`; exhaustive checks of Python (5.15M core, 13.6M 2-fault lockstep, 1,862 rounds) and compiled Rust (35,947 core states); 9,690 fault trials (protocols 10, 11, and 12) + 6.6M soak calls |
-| Data changes on the way | Each message carries a SHA-256 digest, or an HMAC-SHA-256 with a shared key. A response that names no request counts only when it names the client's session and last response. | Differential fuzzing of both decoders (200k frames/gate), fault trials with damaged and replayed frames |
+| Data changes on the way | Each message carries a SHA-256 digest, or an HMAC-SHA-256 with a shared key. Only a valid, version-2 byte-stream notice bound to the current session and receipt can rule out a start. | Differential fuzzing of both decoders (200k frames/gate), fault trials with damaged and replayed frames |
 | Nobody can check the run | The responses of a session form a hash chain. A verifier checks a transcript of the session afterwards. | Lean claims `Commitment`, `TranscriptSound`, `TranscriptComplete`, `TranscriptCommitment`, and offline Rust/Python verifiers |
 
 <a href="docs/diagrams/ncp2-why-light.svg">
@@ -50,15 +69,13 @@ NCP 2 defines a common answer for programs that follow the same rules.
 </picture>
 </a>
 
-The cost depends on the work in a call.
-On one laptop a small request with zero spikes in the reply took 9.7 µs between two Rust programs and 34.5 µs between two Python programs over pipes. A raw pipe took 4.6 µs in Rust and 9.0 µs in Python. [Compare the distributions and limits](#time-of-one-call).
-In the [equivalent-semantics layered baseline](benchmarks/equivalent-baseline/README.md), Rust NCP 2 sits within 1.02x to 1.21x of a custom 289–370 SLOC pipe implementation at 0 spikes per call and 1 MiB. Python NCP 2 over a pipe takes 0.50x to 0.88x the latency of custom 160–215 SLOC Python over ZeroMQ IPC at every payload size.
-When a program needs only the fastest transfer on one computer and makes its own checks, shared memory with iceoryx2 is about ten times faster ([comparison protocol 4](benchmarks/comparison/README.md#results-of-protocol-4)).
+The cost depends on the work in a call. For example, at `c07127c` a small request with no returned spikes took 9.7 µs between two Rust programs and 34.5 µs between two Python programs over pipes. Raw pipes without the exchange rules took 4.6 and 9.0 µs respectively. These are not revision 8 timings. [Compare the distributions and limits](#time-of-one-call).
+The [layered baseline](benchmarks/equivalent-baseline/README.md) controls more of the application work. The [matched studies](benchmarks/matched/README.md) specify checks for every reply and a fresh process for each trial.
 Choose NCP 2 if you need a per-request execution report across processes and can enforce the restart rules. For one reliable program a direct function call usually suffices. See the [comparison](docs/design/NCP-2-COMPARISON.md).
 
 ## NCP 2
 
-**NCP 2.0 is a release candidate: revision 7 of the specification, and packages of version 2.0.0rc7 (Python) and 2.0.0-rc.7 (Rust). No final tag or package publication is claimed.** NCP 2 replaces the earlier NCP 1 protocol families, whose final state stays in Git history and under the `v0.8.0`, `sdk-v1.0.0`, and `sdk-v1.0.1` tags.
+NCP 2 replaces the earlier NCP 1 protocol families, whose final state stays in Git history and under the `v0.8.0`, `sdk-v1.0.0`, and `sdk-v1.0.1` tags.
 [NCP 2 in plain words](docs/NCP-2-GUIDE.md) explains it with figures for readers without a background in protocols.
 [Status of NCP 2](docs/NCP-2-STATUS.md) states what is ready, what blocks the tag, and how the December 2026 optimization recovered the revision-3 speed cost.
 The [specification](spec/NCP-2.md) gives the exact normative rules. The [design record](docs/design/NCP-2-DESIGN.md) explains each decision and the measured alternatives.
@@ -70,7 +87,7 @@ The [specification](spec/NCP-2.md) gives the exact normative rules. The [design 
 </picture>
 </a>
 
-| Measured on one laptop | NCP 2 | NCP 1.0.1 | Record |
+| Earlier experiments on one laptop | NCP 2 (builds listed below) | NCP 1.0.1 | Record |
 | --- | --- | --- | --- |
 | One call with a small result, Rust to Rust | 9.7 µs (15 December 2026), 9.0 µs before revision 3 | 37.2 µs | [Comparison benchmark, protocol 6](benchmarks/comparison/README.md#results-of-protocol-6) |
 | One call with a small result, Python to Python | 34.5 µs (15 December 2026), 38.8 µs before revision 3 | 473.6 µs | [Comparison benchmark, protocol 6](benchmarks/comparison/README.md#results-of-protocol-6) |
@@ -87,10 +104,18 @@ Revision 3 rebuilt both SDKs around pure state machines for formal verification.
 The November 2026 speed changes (`9df6b71`) recovered part of that cost. The December 2026 optimization (`3d9e213`) cut Python calls per exchange from 292 to 162 while keeping pure immutable state machines and all revision-7 rules intact.
 In the [third bisection run](benchmarks/comparison/speed-by-revision/README.md#third-run), the final medians were 35.6 µs in Python and 9.5 µs in Rust. Python's earlier 39.0 µs reference excludes two second parses. Including them gives 39.2 µs. See [the calculation](docs/NCP-2-EVIDENCE.md#e06-incorrect-published-percentiles).
 The [comparison experiment](benchmarks/comparison/README.md#results-of-protocol-6) timed different programs. A difference of medians does not isolate a protocol cost.
-Shared memory with iceoryx2, with both ends polling, took 0.8 to 1.3 µs up to 1,788 spikes per call ([comparison protocol 4](benchmarks/comparison/README.md#results-of-protocol-4)). NCP 2 has no shared-memory binding.
+Raw polling over iceoryx2 0.10.0 took 0.8 to 1.3 µs up to 1,788 spikes per call in [comparison protocol 4](benchmarks/comparison/README.md#results-of-protocol-4). This program did **not** run NCP over shared memory.
+
+### Choose a link and a call mode
+
+A pipe or private Unix socket is a simple local starting point. The optional [iceoryx2 adapter](bindings/iceoryx2/README.md) uses a dedicated local pair. The owner is Rust and the client can be Python or Rust. Use [Zenoh](bindings/zenoh/README.md) for routed queries or publication streams.
+The selector can choose the first eligible route **before** `open`. The caller supplies trusted offers, locality, credentials, capacity and readiness. The selector does not discover or switch an active session.
+
+[Checked calls](docs/design/checked-calls.md) add request and reply schemas, bounded producer queues and an owner-issued limit on admitting a callback. Only waiting tickets can be cancelled. The lease does not guarantee when the callback will finish.
+[Publication streams](spec/NCP-2.md#8-streams) are different: they can report gaps, but do not acknowledge a step.
 
 - **SDKs and bindings.** The [Python SDK](python/README.md) uses only the standard library. The [Rust SDK](rust/README.md) uses five direct crates (`serde`, `serde_json`, `sha2`, `socket2`, `getrandom`). Both SDKs provide composable channels (`Pipe`, `UnixSocket`, `Tcp`, `MemoryChannel`, `TappedChannel`, and runtime `Box<dyn Channel>`), `serve_channel`, heterogeneous `call_all`, and both opt-in profiles (`Lockstep` and `Rounds`). The optional [Zenoh binding](bindings/zenoh/README.md) carries the same frames between computers with mutual TLS and access control.
-- **Model proofs.** The [Lean development](formal/README.md) checks 48 protocol claims and six further results about observable state. It separates evidence used to check a decision from information used to make it. A new counterexample shows why a restored clock alone cannot justify reusing an old history. The [evidence review](docs/NCP-2-EVIDENCE.md) gives the assumptions, checks and limits.
+- **Model proofs.** The [Lean development](formal/README.md) includes 48 protocol claims, six results about observable state and a [separate operational model](formal/COVERAGE.md). It separates evidence used to check a decision from information used to make it. A new counterexample shows why a restored clock alone cannot justify reusing an old history. The [evidence review](docs/NCP-2-EVIDENCE.md) gives the assumptions, checks and limits.
 - **Which build ran?** The December tests used several revision 7 builds. Comparison 6, the layered baseline, Zenoh timing, faults 10 and 11 and NEST content 5 used `c07127c`. That revision scheduled ten builds for the speed test. The two-fault Lockstep check used `9ae9aa6`. Faults 12, multi-agent 2 and NEST timing 6 used `93fa84a`. [NEST content 6](benchmarks/nest-campaign/step-replay/README.md) used `4dc4746` with a separate test harness. [The review](docs/NCP-2-EVIDENCE.md) identifies new runs and recalculations.
 - [What NCP 2 changes from NCP 1](docs/design/NCP-1-SHORTCOMINGS.md) maps each known shortcoming of NCP 1 to its fix, its check, and the open work.
 - [NCP 2 compared with other tools](docs/design/NCP-2-COMPARISON.md) compares NCP 2 with general IPC (gRPC, ZeroMQ, Zenoh, HTTP/1.1, iceoryx2, ROS 2), computational-neuroscience frameworks (MUSIC, HBP/EBRAINS NRP-core and TVB–NEST co-simulation, Blue Brain ZeroEQ/SONATA/CoreNEURON, Arbor, NEST Server, PyNN), and co-simulation standards (FMI 3.0, DCP, HELICS, HLA), with a primary source for each statement.
@@ -98,7 +123,7 @@ Shared memory with iceoryx2, with both ends polling, took 0.8 to 1.3 µs up to 1
 
 ## NCP 2 benchmarks: speed, lag, and correctness
 
-The comparison and timing tables below use predeclared schedules in three shuffled blocks on one laptop (Apple MacBook Pro, M4 Max, macOS 26.5.1).
+The historical comparison and timing tables below use predeclared schedules in three shuffled blocks on one laptop (Apple MacBook Pro, M4 Max, macOS 26.5.1).
 A median is the median of the three block medians. A 99th percentile is the median of the three block 99th percentiles. Each benchmark README lists every value, block range, run condition, and limit.
 
 ### Time of one call
@@ -207,6 +232,9 @@ The pattern concerns this installation. It does not identify the faulty componen
 
 ### Correctness
 
+- **Recount the uncertainty.** Among 1,575 selected final timeouts or closed connections, 982 have a logged start. The other 593 do not. Identical client reports can hide opposite start records. [Which trials count?](docs/NCP-2-EVIDENCE.md#same-reports-different-starts)
+- **Two NEST installations.** On each of 3.10.0 and 3.11.0, Python and Rust owners at `51de40f` separately matched all 2,000 reference replies. In a separate MUSIC test, equal totals of 764 spikes hid 378 missing and 378 extra channel-time events. That link did not use NCP. [Inputs and limits](benchmarks/nest-campaign/rust-owner/README.md)
+
 - **Per-reply test.** [Content protocol 6](benchmarks/nest-campaign/step-replay/README.md)
   adds 576 trials with eight seeds per setting, 1,000 or 10,000 neurons, and one, two, four
   or eight threads. Each client matched the direct device reads for all 88,228,392 spikes
@@ -257,9 +285,13 @@ Run the local NCP 2 gates from the repository root (Python 3.11 or later, Rust 1
 scripts/check_ncp2.sh --quick   # focused check while editing
 scripts/check_ncp2.sh           # complete gate (20k oracle traces, 2-fault model check, 200k fuzz cases, Lean proofs)
 scripts/check_ncp2_zenoh.sh     # optional Zenoh binding (Rust, Python, cross-language, mTLS/ACL)
-scripts/check_ncp2_advisories.sh # RustSec advisories, licenses, banned features (needs cargo-deny 0.19.9)
+scripts/check_ncp2_advisories.sh # RustSec advisories, licenses, banned features (needs cargo-deny 0.20.2)
+python3 -IB scripts/check_ncp2_go.py  # 64-bit Go 1.26+ with race detection
+PYTHON=/path/to/venv/bin/python bindings/iceoryx2/check.sh  # optional, separate toolchain
 ```
 
+See [contributing](CONTRIBUTING.md#build-and-test) for additional tools and [the optional adapter](bindings/iceoryx2/README.md#check-and-compare) for the exact wheel version.
+The [Go exchange witness](conformance/go/README.md) uses the specification and corpus as its project inputs. It covers a fixed contract, not all of NCP 2.
 Local checks do not replace independent implementation, external review, multi-host Linux qualification, or signed release provenance.
 
 ## Scientific and operating limits
@@ -292,36 +324,14 @@ See [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) for the complete list of limi
 
 ## Further work
 
-This list holds all work that remains before and after the NCP 2 tag. The [status of NCP 2](docs/NCP-2-STATUS.md) explains each item, and the [release record](docs/release/NCP-2.0.0.md#gates-for-the-tag) gives the state of each gate.
+The release target is the complete feature set. There is no smaller, core-only freeze.
+The [release record](docs/release/NCP-2.0.0.md#gates-for-the-tag) separates historical checks, current candidate checks and outstanding external evidence.
 
-**Decisions of the owner**
-
-1. Decide which parts the `v2.0.0` tag freezes. The advisory design review recommends to freeze the exercised core and to keep streams, the Zenoh binding, contract schemas, the key and TLS guidance, and both profiles provisional.
-2. Tag and publish the packages after the gates below ([owner steps](docs/release/NCP-2.0.0.md#owner-steps)).
-
-**Before the tag**
-
-3. Set a latency budget for each workload. The [third diagnostic run](benchmarks/comparison/speed-by-revision/README.md#third-run) found a small Python call took 35.6 µs on one host. Include failed deadlines and long replies.
-4. Repeat the [NEST](benchmarks/nest-campaign/README.md) and [multi-agent](benchmarks/multi-agent/README.md) tests on the selected release source. The December measurements used `93fa84a`.
-5. Recheck the [Zenoh binding](benchmarks/zenoh-benchmark/README.md) across machines. The measurements at `c07127c` used loopback.
-6. Check the rounds profile at the chosen release revision. Python has a bounded model check. Rust has scenario tests.
-7. Run both gates in hosted CI at the commit that the tag names.
-8. If the SDKs change again, run the fault campaigns, the NEST content runs, the comparison benchmark, and the speed bisection again.
-
-**Independent evidence (NOT RUN)**
-
-9. An implementation of the frozen parts by another author: a decoder, an owner, and a client.
-10. An external review of the specification and of the security model.
-11. Signatures, an SBOM, and provenance of the published files.
-12. Qualification on Linux, between computers, and under sustained load. The campaigns and benchmarks ran on one macOS computer, mostly over loopback.
-
-**Consumers and profiles**
-
-13. CREBAIN, Prisoma, and Galadriel move their pins from revision 4 to the tagged revision.
-14. A stream profile for sensors and advisories, first for Galadriel and the world of CREBAIN.
-15. An authority profile for commands, with a lease and a term, first for CREBAIN and Haldir.
-16. Haldir and Engram move from NCP 1 to NCP 2.
-17. The other open items of the [migration plan](docs/design/NCP-2-MIGRATION.md#open-work-after-revision-7): rounds revision 4, a composition document, a check of a profile's verification rules on a transcript, and the reader choices of the Zenoh binding.
+1. Recheck the [SDK and consumer versions](docs/design/NCP-2-MIGRATION.md#current-consumer-inventory) and the workloads on their exact source commits. A published feature is not a deployed consumer.
+2. Repeat the [fault and NEST schedules](benchmarks/qualification/README.md), the [matched comparisons](benchmarks/matched/README.md) and speed bisection after SDK changes.
+3. Qualify all paths, including the bindings, profiles and optional modes. Report failed comparisons and unknown outcomes alongside successful runs.
+4. Obtain a separately authored implementation, external review, sustained tests between Linux computers, and release-file inventories, signatures and provenance.
+5. Complete the final build and hosted checks. The maintainer controls the public tag and package publication.
 
 Author and maintainer: **[Sepehr Mahmoudian](https://github.com/sepahead)**.
 

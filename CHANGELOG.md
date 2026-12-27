@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### NCP 2 revision 8, 27 December 2026
+
+- Keep wire version 2. Mark the candidate `2.0.0rc8` in Python and `2.0.0-rc.8` in Rust. No tag or publication.
+- Keep a reply or retire the opening after a callback. Fix repeated starts, false declines, closing an outstanding split call, and wrong-version notices. Handle noncontiguous and empty array inputs.
+- Separate observed clocks from checkpoints. Preserve typed inputs and member order in Rounds. Release membership before terminal delivery without discarding replay evidence.
+- Track distinct openings in a transcript. Keep the single-opening historical exception for version 1 recordings, not for live exchanges.
+- Add checked calls, a bounded producer queue, an owner-side admission lease and ordered routing for multiple simulations. Add optional iceoryx2 exchanges and pre-opening selection. A Zenoh attempt now has one response budget across ignored traffic.
+- Extend the Lean model, executable comparisons and adverse controls. Add a Go witness for a subset of the exchange. Compare Python and Rust NCP owners with PyNEST and test a separate MUSIC link by cell and event time.
+- Keep the original studies and unsuccessful predictions. Add a replay of 1,575 selected uncertain reports, matched measurement plans and fresh-source qualification tools.
+- Check selected dependency graphs and prepare unsigned Rust source inventories. A disabled compression feature is not an upstream fix. See the [release record](docs/release/NCP-2.0.0.md).
+
 ### NCP 2 streamline, package updates, and SDK refactoring, 26 December 2026
 
 - Remove legacy NCP 1 surfaces (`local/`, `ncp-core/`, `ncp-cpp/`, `ncp-gateway/`, `ncp-python/`,

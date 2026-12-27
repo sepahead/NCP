@@ -272,13 +272,13 @@ pub fn iterate(
     key: Option<&Key>,
     mut visit: impl FnMut(Record),
 ) -> Result<Transcript, FrameError> {
-    iterate_with_mode(path.as_ref(), key, |record, _| visit(record))
+    iterate_with_mode(path.as_ref(), key, |record, _, _| visit(record))
 }
 
 fn iterate_with_mode(
     path: &Path,
     key: Option<&Key>,
-    mut visit: impl FnMut(Record, Verify<'_>),
+    mut visit: impl FnMut(Record, Verify<'_>, u8),
 ) -> Result<Transcript, FrameError> {
     let file = File::open(path).map_err(|e| FrameError(e.to_string()))?;
     let mut reader = BufReader::with_capacity(1 << 20, file);
@@ -437,6 +437,7 @@ fn iterate_with_mode(
                 chain: value,
             },
             frame_verify,
+            version,
         );
     }
     Ok(out)
@@ -455,9 +456,9 @@ pub fn read(path: impl AsRef<Path>) -> Result<Transcript, FrameError> {
 pub struct SessionReport {
     /// The session identifier.
     pub session: String,
-    /// "client" or "owner", from the direction of the open request.
+    /// "client" or "owner", from the direction of the first exchange record.
     pub role: String,
-    /// Admitted requests: ok, declined, or ended with a request named.
+    /// Distinct admissions, excluding late client observations.
     pub requests: usize,
     /// Declined requests.
     pub declined: usize,
@@ -465,10 +466,9 @@ pub struct SessionReport {
     pub rejected: usize,
     /// Copies of a request, and copies of a response.
     pub repeats: usize,
-    /// Whether the transcript has the open request, a response to every request, and the
-    /// `ok` response to close.
+    /// All recorded requests answered and all selected openings closed without session problems.
     pub complete: bool,
-    /// The code of an ending response, if any.
+    /// The code of an ending response, if any. None across multiple owner openings.
     pub ended: Option<String>,
     /// Problems found.
     pub problems: Vec<String>,
@@ -534,41 +534,121 @@ fn admits(message: &Value) -> bool {
     }
 }
 
-/// A request that the verifier waits to see answered: its seq, op, and whether it
-/// follows the order of its session.
-type Pending = (u64, String, bool);
-
-/// Per-session verification state held alongside `Report::sessions[index]`.
-#[derive(Default)]
-struct SessionState {
-    pending: HashMap<String, Pending>,
-    last_pending: Option<String>,
-    last: Option<String>,
-    next_seq: u64,
-    seen: HashSet<String>,
-    terminal: bool,
-    has_open: bool,
-    has_close_ok: bool,
+/// The state visible in a recording. It does not establish that a connection is live.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpeningStatus {
+    /// No end observed.
+    Open,
+    /// An `ok` response to `close`.
+    Closed,
+    /// An end other than `ok` to `close`.
+    Ended,
+    /// A late opening observed but not selected by this client.
+    Unselected,
 }
 
-impl SessionState {
-    fn remove_last_pending(&mut self) {
-        if let Some(latest) = self.last_pending.as_deref() {
-            self.pending.remove(latest);
+/// Evidence for one distinct successful open, in the recorder's role.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpeningReport {
+    /// Session identifier, not necessarily unique among the openings.
+    pub session: String,
+    /// Identity of the successful open response.
+    pub root: String,
+    /// Identity of the last admitted response on this recorded chain.
+    pub kept: String,
+    /// Sequence number of that response.
+    pub high: u64,
+    /// What the recorder observed, not a connection identifier or execution verdict.
+    pub status: OpeningStatus,
+    /// Code that ended this opening, including a positive-sequence rejection at the client.
+    pub end_code: Option<String>,
+    /// None for a historical version 1 recording without a nonce. Such a recording
+    /// does not establish that openings across restarts were distinct.
+    pub nonce: Option<String>,
+}
+
+impl OpeningReport {
+    fn end(&mut self, code: &str) {
+        if self.status == OpeningStatus::Open {
+            self.status = OpeningStatus::Ended;
+            self.end_code = Some(code.to_owned());
         }
     }
+}
 
-    fn record_open_ok(&mut self, identity: String) {
-        self.has_open = true;
-        self.has_close_ok = false;
-        self.terminal = false;
-        self.last = Some(identity);
-        self.next_seq = 1;
+#[derive(Default)]
+struct Request {
+    seq: u64,
+    open: bool,
+    close: bool,
+    ack: Option<String>,
+    foreign: bool,
+    owed: usize,
+    eligible: usize,
+    answered: bool, // positive-sequence admitted answer, never a rejection
+    shutdown: bool,
+}
+
+impl Request {
+    fn consume(&mut self, needs_predecessor: bool) -> bool {
+        // Copies can arrive on different connections. A non-admission can account for
+        // an early copy; preserve later eligible copies for a possible admission.
+        self.owed -= 1;
+        let available = self.eligible > 0;
+        if needs_predecessor && available {
+            self.eligible -= 1;
+        } else {
+            self.eligible = self.eligible.min(self.owed);
+        }
+        available
+    }
+}
+
+#[derive(Default)]
+struct Openings {
+    reports: Vec<OpeningReport>,
+    // Each selected opening has exactly one current response. A new admission
+    // consumes its predecessor. Replays do not put a spent predecessor back.
+    tips: HashMap<String, usize>,
+    stopping: HashSet<String>,
+}
+
+impl Openings {
+    fn follows(&self, request: &Request, shutdown: bool) -> bool {
+        if request.foreign {
+            return false;
+        }
+        if request.seq == 0 {
+            return request.open && request.ack.is_none() && !shutdown;
+        }
+        let Some(&pos) = request.ack.as_ref().and_then(|ack| self.tips.get(ack)) else {
+            return false;
+        };
+        let tip = &self.reports[pos];
+        (tip.status == OpeningStatus::Open || (shutdown && self.stopping.contains(&tip.kept)))
+            && request.seq == tip.high + 1
+            && !request.open
     }
 
-    fn is_active(&self) -> bool {
-        self.last.is_some() && !self.has_close_ok && !self.terminal
+    fn complete(&self) -> bool {
+        let mut closed = false;
+        for tip in &self.reports {
+            match tip.status {
+                OpeningStatus::Unselected => continue,
+                OpeningStatus::Closed => closed = true,
+                _ => return false,
+            }
+        }
+        closed
     }
+}
+
+#[derive(Default)]
+struct SessionState {
+    requests: HashMap<String, Request>,
+    openings: Openings,
+    client_pending: Option<String>,
+    client_done: bool,
 }
 
 fn check_response_direction(entry: &mut SessionReport, index: usize, record_kind: u8) {
@@ -589,12 +669,8 @@ struct Verifier {
     report: Report,
     index: HashMap<String, usize>,
     states: Vec<SessionState>,
-    /// The identity of the kept response to each request (seq > 0 or non-ok).
-    answers: HashMap<String, String>,
-    /// open request identity -> (nonce -> response identity) across openings (rule 7.1.8).
-    open_nonces: HashMap<String, HashMap<String, String>>,
-    /// open request identity -> how many times this open frame appeared.
-    open_arrivals: HashMap<String, usize>,
+    responses: HashSet<String>,
+    nonces: HashSet<String>,
     streams: HashMap<String, (u64, String, bool)>,
     previous_time: Option<u64>,
 }
@@ -633,10 +709,16 @@ impl Verifier {
             }
         };
         let message = &decoded.message;
+        if foreign(message) {
+            self.request(index, record.kind, &decoded);
+            return;
+        }
         let what = kind(message);
-        let is_foreign = what == "other" && foreign(message);
         let checked = match what {
             "request" => check_request(message),
+            "response" if message["ncp"] != PROTOCOL => {
+                Err(FrameError("response protocol version".into()))
+            }
             "response" => check_response(message),
             "stream" => check_stream_message(message),
             _ => Ok(()),
@@ -649,7 +731,6 @@ impl Verifier {
         }
         match what {
             "request" => self.request(index, record.kind, &decoded),
-            "other" if is_foreign => self.request(index, record.kind, &decoded),
             "response" => self.response(index, record.kind, &decoded),
             "stream" => self.stream(&decoded),
             _ => self
@@ -668,141 +749,134 @@ impl Verifier {
         } else {
             "owner"
         };
-        let identity = decoded.identity.as_str();
-        if seq == 0 && message["op"] == "open" {
-            *self.open_arrivals.entry(identity.to_owned()).or_insert(0) += 1;
-        }
         let pos = self.session_index(session, role);
         let entry = &mut self.report.sessions[pos];
-        let state = &mut self.states[pos];
         if entry.role != role {
             entry.problems.push(format!(
                 "record {index}: a request in the direction of the other role"
             ));
-        }
-        if state.pending.contains_key(identity) {
-            entry.repeats += 1;
             return;
         }
-        if state.pending.values().any(|(p_seq, _, _)| *p_seq == seq) {
-            entry
-                .problems
-                .push(format!("seq {seq}: two different requests outstanding"));
-            return;
-        }
-        if state.seen.contains(identity) {
-            entry.repeats += 1; // a delayed copy of an earlier request (or repeated open)
-            return;
-        }
-        let mut disorder = Vec::new();
-        if message["ncp"] != PROTOCOL {
-            disorder.push(format!(
-                "seq {seq}: protocol version {} is not {PROTOCOL}",
-                message["ncp"]
-            ));
-        } else if state.terminal {
-            disorder.push(format!("seq {seq}: request after the session ended"));
-        } else {
-            if seq != state.next_seq {
-                disorder.push(format!("seq {seq}: expected {}", state.next_seq));
+        let state = &mut self.states[pos];
+        let request = match state.requests.entry(decoded.identity.clone()) {
+            std::collections::hash_map::Entry::Occupied(slot) => {
+                entry.repeats += 1;
+                slot.into_mut()
             }
-            if seq == 0 {
-                if message["op"] != "open" || !message["ack"].is_null() {
-                    disorder.push("seq 0 is not an open without ack".to_owned());
-                }
-            } else if message["ack"].as_str() != state.last.as_deref() {
-                disorder.push(format!(
-                    "seq {seq}: ack does not name the previous response"
-                ));
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                // Section 6.1 puts no constraints on op or ack in a foreign request.
+                let foreign = message["ncp"] != PROTOCOL;
+                slot.insert(Request {
+                    seq,
+                    foreign,
+                    open: !foreign && message["op"] == "open",
+                    close: !foreign && message["op"] == "close",
+                    ack: if foreign {
+                        None
+                    } else {
+                        message["ack"].as_str().map(str::to_owned)
+                    },
+                    ..Request::default()
+                })
             }
-        }
-        let in_order = disorder.is_empty();
+        };
         if role == "client" {
-            entry.problems.extend(disorder); // the recorder's own request
+            if state.client_pending.as_ref() == Some(&decoded.identity) {
+                return; // one answer suffices for all retries while this request waits
+            }
+            if state.client_pending.is_some() {
+                entry
+                    .problems
+                    .push(format!("seq {seq}: two different requests outstanding"));
+                return;
+            }
+            if state.client_done
+                || (seq == 0 && !state.openings.tips.is_empty())
+                || !state.openings.follows(request, false)
+            {
+                entry
+                    .problems
+                    .push(format!("seq {seq}: the client sent a request out of order"));
+            }
+            state.client_pending = Some(decoded.identity.clone());
         }
-        // An owner receives what a client sends; it must not admit a request out of order, and
-        // response() checks that.
-        let id_owned = identity.to_owned();
-        state.seen.insert(id_owned.clone());
-        let op = message["op"].as_str().unwrap_or_default().to_owned();
-        state.pending.insert(id_owned.clone(), (seq, op, in_order));
-        state.last_pending = Some(id_owned);
+        request.owed += 1;
+        if request.answered || state.openings.follows(request, seq > 0) {
+            request.eligible += 1;
+        }
     }
 
     fn nameless_response(&mut self, index: usize, record_kind: u8, message: &Value) {
-        let code = message["code"].as_str().unwrap_or_default().to_owned();
-        let body = message["body"].as_object();
-        let has_binding = body.is_some_and(|b| b.contains_key("session") || b.contains_key("kept"));
-        if has_binding {
-            let bound_session = body.and_then(|b| b.get("session")).and_then(Value::as_str);
-            let bound_kept = body.and_then(|b| b.get("kept"));
-            let (Some(bound_session), Some(bound_kept_val)) = (bound_session, bound_kept) else {
-                self.report.problems.push(format!(
-                    "record {index}: a {code} response has an invalid session binding"
-                ));
-                return;
-            };
-            if !is_session(bound_session) || !is_identity(bound_kept_val) {
-                self.report.problems.push(format!(
-                    "record {index}: a {code} response has an invalid session binding"
-                ));
-                return;
-            }
-            let Some(&pos) = self.index.get(bound_session) else {
-                self.report.problems.push(format!(
-                    "record {index}: a {code} response names an unknown session"
-                ));
-                return;
-            };
-            let entry = &mut self.report.sessions[pos];
-            let state = &mut self.states[pos];
-            check_response_direction(entry, index, record_kind);
-            if state.last.as_deref() != bound_kept_val.as_str() {
-                entry.problems.push(format!(
-                    "record {index}: a {code} response does not name the last kept response"
-                ));
-            }
-            entry.ended = Some(code);
-            state.terminal = true;
-            state.remove_last_pending();
+        let code = message["code"].as_str().unwrap_or_default();
+        let body = &message["body"];
+        if !matches!(code, "bad_frame" | "shutdown") {
+            self.report
+                .problems
+                .push(format!("record {index}: invalid nameless response"));
             return;
         }
-        let outstanding: Vec<usize> = self
-            .states
-            .iter()
-            .enumerate()
-            .filter_map(|(pos, s)| (!s.pending.is_empty()).then_some(pos))
-            .collect();
-        if outstanding.len() == 1 {
-            let pos = outstanding[0];
-            let entry = &mut self.report.sessions[pos];
-            let state = &mut self.states[pos];
-            check_response_direction(entry, index, record_kind);
-            if state.last.is_some() {
-                entry.problems.push(format!(
-                    "record {index}: a {code} response does not bind to the open session"
-                ));
-            }
-            state.remove_last_pending();
-            state.terminal = true;
-            entry.ended = Some(code);
-            return;
-        }
-        if outstanding.is_empty() {
-            if self.states.iter().any(SessionState::is_active) {
+        if body.as_object().is_some_and(|b| b.is_empty()) {
+            // No session or connection identifier: never use this to clear a request.
+            if self.states.iter().any(|s| {
+                s.openings
+                    .reports
+                    .iter()
+                    .any(|tip| tip.status == OpeningStatus::Open)
+            }) {
                 self.report.problems.push(format!(
                     "record {index}: an unbound {code} response while a session is open"
                 ));
-                return;
-            }
-            if self.report.sessions.len() == 1 {
-                check_response_direction(&mut self.report.sessions[0], index, record_kind);
+            } else if let [entry] = self.report.sessions.as_mut_slice() {
+                check_response_direction(entry, index, record_kind);
             }
             return;
         }
-        self.report.problems.push(format!(
-            "record {index}: a {code} response that no single session awaits"
-        ));
+        let session = body["session"].as_str().unwrap_or_default();
+        if !is_session(session) || !is_identity(&body["kept"]) {
+            self.report.problems.push(format!(
+                "record {index}: a {code} response has an invalid session binding"
+            ));
+            return;
+        }
+        let Some(&pos) = self.index.get(session) else {
+            self.report.problems.push(format!(
+                "record {index}: a {code} response names an unknown session"
+            ));
+            return;
+        };
+        let entry = &mut self.report.sessions[pos];
+        check_response_direction(entry, index, record_kind);
+        let state = &mut self.states[pos];
+        let kept = body["kept"].as_str().unwrap_or_default();
+        let Some(&tip_pos) = state.openings.tips.get(kept) else {
+            entry.problems.push(format!(
+                "record {index}: a {code} response does not name a current kept response"
+            ));
+            return;
+        };
+        if entry.role == "client" {
+            if let Some(pending) = state
+                .client_pending
+                .as_ref()
+                .and_then(|id| state.requests.get_mut(id))
+            {
+                if pending.ack.as_deref() != Some(kept) {
+                    entry.problems.push(format!(
+                        "record {index}: a {code} response does not bind to the request"
+                    ));
+                    return;
+                }
+                pending.consume(false);
+                state.client_pending = None;
+            }
+            state.client_done = true;
+        }
+        // A byte-stream owner must have answered every valid request it read (9.1.9).
+        // A nameless response is not evidence for another pending arrival.
+        let tip = &mut state.openings.reports[tip_pos];
+        tip.end(code);
+        state.openings.tips.remove(kept); // the byte-stream connection closes
+        entry.ended = Some(code.to_owned());
     }
 
     fn response(&mut self, index: usize, record_kind: u8, decoded: &frame::Decoded) {
@@ -811,158 +885,199 @@ impl Verifier {
             self.nameless_response(index, record_kind, message);
             return;
         };
-        let Some(&pos) = self.index.get(session) else {
-            let role = if record_kind == RECEIVED {
-                "client"
-            } else {
-                "owner"
-            };
-            let pos = self.session_index(session, role);
-            self.report.sessions[pos].problems.push(format!(
-                "record {index}: a response before any request of the session"
-            ));
+        let role = if record_kind == RECEIVED {
+            "client"
+        } else {
+            "owner"
+        };
+        let pos = self.session_index(session, role);
+        let entry = &mut self.report.sessions[pos];
+        check_response_direction(entry, index, record_kind);
+        let state = &mut self.states[pos];
+        let seq = message["seq"].as_u64().unwrap_or_default();
+        let req_id = message["request"].as_str().unwrap_or_default();
+        let owner = entry.role == "owner";
+        let Some(request) = state
+            .requests
+            .get_mut(req_id)
+            .filter(|r| !owner || r.owed > 0)
+        else {
+            entry
+                .problems
+                .push(format!("seq {seq}: response without request"));
             return;
         };
-        let entry = &mut self.report.sessions[pos];
-        let state = &mut self.states[pos];
-        check_response_direction(entry, index, record_kind);
-        let role_is_owner = entry.role == "owner";
-        let identity = decoded.identity.as_str();
-        let req_id = message["request"].as_str().unwrap_or_default();
-        let admitted = admits(message);
+        if request.seq != seq {
+            entry
+                .problems
+                .push(format!("seq {seq}: response names another request"));
+            return;
+        }
         let outcome = message["outcome"].as_str().unwrap_or_default();
-        let is_open_ok = message["seq"] == 0 && outcome == "ok";
-        let open_nonce = is_open_ok
-            .then(|| {
-                message["body"]
-                    .as_object()
-                    .and_then(|b| b.get("nonce"))
-                    .filter(|n| is_nonce(n))
-                    .and_then(Value::as_str)
-            })
-            .flatten();
-
-        if admitted && is_open_ok {
-            if let Some(nonce) = open_nonce {
-                let known_nonces = self.open_nonces.entry(req_id.to_owned()).or_default();
-                if let Some(earlier_for_nonce) = known_nonces.get(nonce) {
-                    if earlier_for_nonce != identity {
-                        entry
-                            .problems
-                            .push("seq 0: two different responses to one admitted request".into());
-                        return;
-                    }
-                } else if !known_nonces.is_empty() {
-                    // Rule 7.1.8: a distinct valid nonce for the same open request starts another
-                    // opening, provided the owner observed another arrival of that open request.
-                    let arrivals = self.open_arrivals.get(req_id).copied().unwrap_or(0);
-                    if role_is_owner && known_nonces.len() >= arrivals {
-                        entry
-                            .problems
-                            .push("seq 0: response without request".into());
-                        return;
-                    }
-                    known_nonces.insert(nonce.to_owned(), identity.to_owned());
-                    state.pending.remove(req_id);
-                    if role_is_owner {
-                        entry.requests += 1;
-                        entry.ended = None;
-                        state.record_open_ok(identity.to_owned());
-                    } else {
-                        entry.repeats += 1;
-                    }
+        let code = message["code"].as_str().unwrap_or_default();
+        if request.foreign != (outcome == "rejected" && code == "wrong_protocol") {
+            entry.problems.push(format!(
+                "seq {seq}: wrong protocol rejection does not match the request"
+            ));
+            return;
+        }
+        if (outcome == "ended" && (code == "bad_frame" || seq == 0))
+            || (request.close && outcome == "declined")
+        {
+            entry
+                .problems
+                .push(format!("seq {seq}: outcome does not match the request"));
+            return;
+        }
+        let identity = &decoded.identity;
+        let duplicate = !self.responses.insert(identity.clone());
+        entry.repeats += usize::from(duplicate);
+        let waiting = request.owed > 0;
+        let admitted = admits(message);
+        let shutdown = outcome == "ended" && code == "shutdown";
+        let eligible = waiting && request.consume(admitted || shutdown);
+        if !owner && waiting {
+            state.client_pending = None;
+        }
+        let openings = &mut state.openings;
+        if !admitted {
+            if outcome == "rejected" {
+                entry.rejected += 1;
+            }
+            if shutdown {
+                if request.answered || (owner && (!eligible || !openings.follows(request, true))) {
+                    entry.problems.push(format!(
+                        "seq {seq}: shutdown does not match an admissible request"
+                    ));
                     return;
                 }
-            } else if self
-                .answers
-                .get(req_id)
-                .is_some_and(|earlier| earlier != identity)
-            {
+                request.shutdown = true;
+                if owner {
+                    if let Some(&tip_pos) =
+                        request.ack.as_ref().and_then(|ack| openings.tips.get(ack))
+                    {
+                        let tip = &mut openings.reports[tip_pos];
+                        tip.end(code);
+                        openings.stopping.insert(tip.kept.clone());
+                        entry.ended = Some(code.to_owned());
+                    }
+                }
+            }
+            if !owner && waiting && (outcome == "ended" || seq > 0) {
+                state.client_done = true;
+                for &pos in openings.tips.values() {
+                    openings.reports[pos].end(code);
+                }
+                if outcome == "ended" {
+                    entry.ended = Some(code.to_owned());
+                }
+            }
+            return; // neither rejection nor expiry identifies an owner opening to retire
+        }
+        if duplicate {
+            if owner && (!eligible || !openings.tips.contains_key(identity)) {
                 entry
                     .problems
-                    .push("seq 0: two different responses to one admitted request".into());
+                    .push(format!("seq {seq}: replay of a response that is not kept"));
+            } else if !owner && waiting && seq == 0 {
+                // A refused open can be sent again. A previously ignored reply
+                // can then be the first matching answer to the new attempt.
+                if let Some(pos) = openings.reports.iter().position(|tip| {
+                    tip.root == *identity && tip.status == OpeningStatus::Unselected
+                }) {
+                    openings.reports[pos].status = OpeningStatus::Open;
+                    openings.tips.insert(identity.clone(), pos);
+                    entry.requests += 1;
+                }
+            }
+            return;
+        }
+        if seq == 0 {
+            let body = &message["body"];
+            if outcome != "ok" || !openings.follows(request, false) || !body.is_object() {
+                entry.problems.push("seq 0: invalid opening".into());
                 return;
             }
-        } else if admitted
-            && self
-                .answers
-                .get(req_id)
-                .is_some_and(|earlier| earlier != identity)
-        {
-            // The owner sends a kept response again byte for byte (rule 7.3.5).
+            // Some version 1 files predate nonces. A missing member is not null.
+            // Exact copies already returned above. Never mix roots with this exception.
+            let nonce = match body.get("nonce") {
+                None if self.report.version == 1 && openings.reports.is_empty() => None,
+                Some(value)
+                    if is_nonce(value)
+                        && openings.reports.first().is_none_or(|o| o.nonce.is_some())
+                        && self
+                            .nonces
+                            .insert(value.as_str().unwrap_or_default().to_owned()) =>
+                {
+                    value.as_str().map(str::to_owned)
+                }
+                _ => {
+                    entry
+                        .problems
+                        .push("seq 0: invalid opening or reused nonce".into());
+                    return;
+                }
+            };
+            let tip_pos = openings.reports.len();
+            openings.reports.push(OpeningReport {
+                session: session.to_owned(),
+                root: identity.clone(),
+                kept: identity.clone(),
+                high: 0,
+                end_code: None,
+                nonce,
+                status: if waiting {
+                    OpeningStatus::Open
+                } else {
+                    OpeningStatus::Unselected
+                },
+            });
+            if waiting {
+                openings.tips.insert(identity.clone(), tip_pos);
+                entry.requests += 1;
+            }
+            return; // a late reply never changes the client's chosen opening
+        }
+        if request.answered || request.shutdown {
             entry.problems.push(format!(
-                "seq {}: two different responses to one admitted request",
-                message["seq"]
+                "seq {seq}: two different responses to one admitted request"
             ));
             return;
         }
-
-        let Some((seq, op, in_order)) = state.pending.get(req_id).cloned() else {
-            if state.last.as_deref() == Some(identity) || state.seen.contains(req_id) {
-                entry.repeats += 1;
-            } else {
-                entry
-                    .problems
-                    .push(format!("seq {}: response without request", message["seq"]));
-            }
+        request.answered = true;
+        if !waiting {
+            return; // delayed client observation, not the answer it accepted
+        }
+        entry.requests += 1;
+        entry.declined += usize::from(outcome == "declined");
+        if !eligible || !openings.follows(request, false) {
+            entry
+                .problems
+                .push(format!("seq {seq}: admission out of order"));
+            return;
+        }
+        let Some(tip_pos) = request
+            .ack
+            .as_ref()
+            .and_then(|ack| openings.tips.remove(ack))
+        else {
+            entry
+                .problems
+                .push(format!("seq {seq}: missing predecessor"));
             return;
         };
-        if message["seq"] != seq {
-            entry.problems.push(format!(
-                "seq {}: response names another request",
-                message["seq"]
-            ));
-            return;
+        let tip = &mut openings.reports[tip_pos];
+        tip.kept.clone_from(identity);
+        tip.high = seq;
+        openings.tips.insert(identity.clone(), tip_pos);
+        if outcome == "ended" {
+            tip.end(code);
+            entry.ended = Some(code.to_owned());
+        } else if request.close && outcome == "ok" {
+            tip.status = OpeningStatus::Closed;
         }
-        state.pending.remove(req_id);
-        if admitted && !in_order && role_is_owner {
-            entry.problems.push(format!(
-                "seq {seq}: the owner admitted a request out of order"
-            ));
-        }
-        if admitted {
-            if let Some(nonce) = open_nonce {
-                self.open_nonces
-                    .entry(req_id.to_owned())
-                    .or_default()
-                    .insert(nonce.to_owned(), identity.to_owned());
-            } else {
-                self.answers.insert(req_id.to_owned(), identity.to_owned());
-            }
-        }
-        match outcome {
-            "rejected" => {
-                entry.rejected += 1;
-                state.seen.remove(req_id); // a corrected request may follow with the same seq
-                if !role_is_owner && seq > 0 {
-                    state.terminal = true; // rule 7.6.4
-                }
-                return;
-            }
-            "declined" => {
-                entry.requests += 1;
-                entry.declined += 1;
-            }
-            "ended" => {
-                entry.requests += 1;
-                entry.ended = message["code"].as_str().map(str::to_owned);
-                state.terminal = true;
-            }
-            _ => {
-                entry.requests += 1;
-                if op == "close" {
-                    state.has_close_ok = true;
-                    state.terminal = true;
-                }
-            }
-        }
-        if admitted {
-            if op == "open" && outcome == "ok" {
-                state.record_open_ok(identity.to_owned());
-            } else {
-                state.last = Some(identity.to_owned());
-                state.next_seq = seq + 1;
-            }
+        if !owner && tip.status != OpeningStatus::Open {
+            state.client_done = true;
         }
     }
 
@@ -1009,13 +1124,36 @@ impl Verifier {
 /// Verify every exchange session and stream of a transcript (section 10.3). With `key`, the
 /// transcript must be authenticated with it.
 pub fn verify(path: impl AsRef<Path>, key: Option<&Key>) -> Result<Report, FrameError> {
+    Ok(verify_records(path.as_ref(), key)?.report)
+}
+
+/// Verify and return opening evidence in session order, then open-response order.
+///
+/// Session completeness requires every owner opening to close but only the client's
+/// selected opening. A late reply alone cannot change that selection. Check [`Report::ok`]
+/// separately: this file records neither connections nor starts.
+pub fn verify_with_openings(
+    path: impl AsRef<Path>,
+    key: Option<&Key>,
+) -> Result<(Report, Vec<OpeningReport>), FrameError> {
+    let verifier = verify_records(path.as_ref(), key)?;
+    let openings = verifier
+        .states
+        .into_iter()
+        .flat_map(|s| s.openings.reports)
+        .collect();
+    Ok((verifier.report, openings))
+}
+
+fn verify_records(path: &Path, key: Option<&Key>) -> Result<Verifier, FrameError> {
     let mut verifier = Verifier::default();
     let mut index = 0usize;
-    let out = iterate_with_mode(path.as_ref(), key, |record, frame_verify| {
+    let out = iterate_with_mode(path, key, |record, frame_verify, version| {
+        verifier.report.version = version;
         verifier.record(index, record, frame_verify);
         index += 1;
     })?;
-    let mut report = verifier.report;
+    let report = &mut verifier.report;
     report.version = out.version;
     report.header = out.header;
     report.closed = out.closed;
@@ -1033,17 +1171,20 @@ pub fn verify(path: impl AsRef<Path>, key: Option<&Key>) -> Result<Report, Frame
             .push(format!("the transcript is truncated at offset {offset}"));
     }
     for (entry, state) in report.sessions.iter_mut().zip(&verifier.states) {
-        if !state.pending.is_empty() {
-            let mut seqs: Vec<u64> = state.pending.values().map(|(seq, _, _)| *seq).collect();
-            seqs.sort_unstable();
-            for seq in seqs {
-                entry.problems.push(format!("seq {seq}: no response"));
-            }
+        let mut seqs: Vec<u64> = state
+            .requests
+            .values()
+            .flat_map(|req| std::iter::repeat_n(req.seq, req.owed))
+            .collect();
+        seqs.sort_unstable();
+        for seq in seqs {
+            entry.problems.push(format!("seq {seq}: no response"));
         }
-        entry.complete = state.has_open
-            && state.has_close_ok
-            && state.pending.is_empty()
-            && entry.problems.is_empty();
+        if entry.role == "owner" && state.openings.reports.len() > 1 {
+            // Do not describe one opening's end as the end of all of them.
+            entry.ended = None;
+        }
+        entry.complete = entry.problems.is_empty() && state.openings.complete();
     }
-    Ok(report)
+    Ok(verifier)
 }

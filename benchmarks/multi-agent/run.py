@@ -71,7 +71,7 @@ def build(work: Path, protocol: str = "1") -> dict[str, Path]:
     """Build the harness and the clock probe of the NEST campaign."""
     if protocol == "2":
         cargo_build(HERE / "harness2" / "rust" / "Cargo.toml", work / "harness-target")
-        cargo_build(ROOT / "benchmarks" / "nest-campaign" / "harness" / "ncp2-rust7" / "Cargo.toml", work / "probe-target")
+        cargo_build(ROOT / "benchmarks" / "qualification" / "nest-host" / "Cargo.toml", work / "probe-target")
         return {
             "harness": work / "harness-target" / "release" / "ncp-multi-agent-bench2",
             "clock_probe": work / "probe-target" / "release" / "clock-probe",

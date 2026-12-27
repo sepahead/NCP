@@ -455,7 +455,7 @@ pub fn receive(
         }
     };
     let message = &decoded.message;
-    if message["session"].is_null() {
+    if message["ncp"] == PROTOCOL && message["session"].is_null() {
         // A response that names no request (section 6.2). Only the byte-stream binding sends
         // it (rule 7.6.2). It says "not executed" only when it is bound to the chain of the
         // outstanding request: a nameless frame can be replayed from another connection, also
@@ -638,6 +638,7 @@ pub struct Client<C: Channel> {
     check_digests: bool,
     key: Option<Key>,
     owner: Option<Value>,
+    abandoned: Option<String>,
     observer: Arc<dyn Observer>,
 }
 
@@ -661,6 +662,7 @@ impl<C: Channel> Client<C> {
             check_digests: true,
             key: None,
             owner: None,
+            abandoned: None,
             observer: default_observer(),
         }
     }
@@ -816,9 +818,13 @@ impl<C: Channel> Client<C> {
         self.finish(pending)
     }
 
-    /// Close the session, then the channel.
+    /// Close the session, then the channel. An outstanding request may have executed;
+    /// closing before `finish` returns `local.closed` with that request and `Unknown`.
     pub fn close(&mut self) -> Result<(), Error> {
-        let result = if self.state.opened && !self.state.ended && self.state.pending.is_none() {
+        let result = if let Some(pending) = &self.state.pending {
+            self.abandoned = Some(pending.identity.clone());
+            Err(Self::abandoned_error(pending.identity.clone()))
+        } else if self.state.opened && !self.state.ended {
             self.start_any("close", json!({}), &[])
                 .and_then(|pending| self.finish(pending))
                 .map(|_| ())
@@ -874,6 +880,16 @@ impl<C: Channel> Client<C> {
         }
     }
 
+    fn abandoned_error(identity: String) -> Error {
+        Error::Ended {
+            code: "local.closed".into(),
+            executed: Executed::Unknown,
+            detail: String::new(),
+            body: json!({}),
+            request: Some(identity),
+        }
+    }
+
     /// Wait for the response to the request that `start` sent: the second half of `call`.
     pub fn finish(&mut self, pending: Pending) -> Result<Decoded, Error> {
         let same_pending = self.state.pending.as_ref().is_some_and(|active| {
@@ -884,6 +900,9 @@ impl<C: Channel> Client<C> {
                 && (Arc::ptr_eq(&active.frame, &pending.frame) || active.frame == pending.frame)
         });
         if !same_pending {
+            if self.abandoned.as_ref() == Some(&pending.identity) {
+                return Err(Self::abandoned_error(pending.identity));
+            }
             return Err(Error::Usage(
                 "finish() takes the request that start() returned, once".into(),
             ));

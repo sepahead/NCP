@@ -16,9 +16,10 @@
 //! - Each owner uses its own service key (rule 9.2.5).
 //! - A server keeps one [`Owner`] for each session and runs each session in its own thread, so a
 //!   long step of one session does not delay the others (rules 9.2.7 and 9.2.8). It forgets a
-//!   session after a time without requests, and answers a request with `seq` greater than 0 of a
-//!   session that it does not hold, because it forgot the session or restarted, with `ended` and
-//!   the code `session_expired`, possibly executed. It refuses an `open` above
+//!   session after a time without requests. A valid positive-sequence request for an unknown
+//!   session gets `ended` with `session_expired`, possibly executed. Above the handshake bound
+//!   the server drops it instead (rule 9.2.10); a timeout also leaves execution unknown.
+//!   It refuses an `open` above
 //!   [`ServeOptions::max_sessions`] sessions with the code `refused`, and stops as rule 9.2.9
 //!   says ([`Server::stop`]).
 //! - On networks that are not trusted, the Zenoh sessions MUST use TLS with client certificates
@@ -121,6 +122,7 @@ pub struct ZenohChannel {
     session: Session,
     key: String,
     timeout: Duration,
+    attempt_started: Option<Instant>,
     sender: SyncSender<Vec<u8>>,
     replies: Receiver<Vec<u8>>,
     tap: Option<Tap>,
@@ -143,13 +145,16 @@ impl ZenohChannel {
             session: session.clone(),
             key: exchange_key(service)?,
             timeout: DEFAULT_TIMEOUT,
+            attempt_started: None,
             sender,
             replies,
             tap: None,
         })
     }
 
-    /// Wait at most `timeout` for a reply before the client sends the request again.
+    /// Set one response budget per successful send, not per received frame. Checking
+    /// ignored replies and waiting for other clients in `call_all` consume this budget.
+    /// Zenoh keeps each query for at most the greater of ten seconds and `timeout`.
     pub fn with_timeout(mut self, timeout: Duration) -> ZenohChannel {
         self.timeout = timeout;
         self
@@ -184,11 +189,23 @@ impl Channel for ZenohChannel {
                 }
             })
             .wait()
-            .map_err(|error| io::Error::other(error.to_string()))
+            .map_err(|error| io::Error::other(error.to_string()))?;
+        self.attempt_started = Some(Instant::now());
+        Ok(())
     }
 
     fn receive(&mut self, _bound: usize) -> Result<Vec<u8>, ChannelError> {
-        match self.replies.recv_timeout(self.timeout) {
+        let remaining = self.attempt_started.map_or(self.timeout, |start| {
+            self.timeout.saturating_sub(start.elapsed())
+        });
+        // Even a zero-duration recv_timeout can drain an already queued reply.
+        // Check the budget first so a stream of ignored replies cannot renew it.
+        let reply = if remaining.is_zero() {
+            Err(RecvTimeoutError::Timeout)
+        } else {
+            self.replies.recv_timeout(remaining)
+        };
+        match reply {
             Ok(frame) => {
                 if let Some(tap) = &self.tap {
                     tap.record(RECEIVED, &frame).map_err(ChannelError::Closed)?;
@@ -210,6 +227,39 @@ impl Channel for ZenohChannel {
                 "the reply channel closed",
             ))),
         }
+    }
+}
+
+#[cfg(test)]
+mod channel_tests {
+    use super::*;
+
+    #[test]
+    fn an_expired_attempt_does_not_consume_a_queued_reply() {
+        let mut config = Config::default();
+        config
+            .insert_json5("scouting/multicast/enabled", "false")
+            .unwrap();
+        config.insert_json5("listen/endpoints", "[]").unwrap();
+        let session = zenoh::open(config).wait().unwrap();
+        let mut channel = ZenohChannel::new(&session, "test/budget").unwrap();
+        channel.send(b"request").unwrap();
+        channel.sender.try_send(b"prior".to_vec()).unwrap();
+        channel.sender.try_send(b"matching".to_vec()).unwrap();
+        // Move the send time instead of sleeping. Reading an old reply consumes
+        // the remaining budget and does not reset it, even with a queued match.
+        let start = Instant::now() - DEFAULT_TIMEOUT / 4;
+        channel.attempt_started = Some(start);
+        assert_eq!(channel.receive(HANDSHAKE_BOUND).unwrap(), b"prior");
+        assert_eq!(channel.attempt_started, Some(start));
+        channel.attempt_started = Some(Instant::now() - DEFAULT_TIMEOUT);
+        assert!(matches!(
+            channel.receive(HANDSHAKE_BOUND),
+            Err(ChannelError::Timeout)
+        ));
+        channel.send(b"request").unwrap();
+        assert_eq!(channel.receive(HANDSHAKE_BOUND).unwrap(), b"matching");
+        session.close().wait().unwrap();
     }
 }
 
@@ -694,6 +744,7 @@ pub fn secure_config(
     };
     set("mode", json!("peer"))?;
     set("scouting/multicast/enabled", json!(false))?;
+    set("scouting/gossip/enabled", json!(false))?;
     set("listen/endpoints", json!(listen))?;
     set("connect/endpoints", json!(connect))?;
     let link = "transport/link/tls";

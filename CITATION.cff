@@ -13,12 +13,13 @@ url: 'https://github.com/sepahead/NCP'
 abstract: >-
   NCP 2 couples independent programs, such as a spiking neural simulation,
   a simulated body or robot, and recorders, so that they work together in
-  steps. Each wire request runs at most once, the client gets a truthful
-  execution verdict after every failure, every frame carries a SHA-256 or
-  HMAC-SHA-256 integrity code, and a session transcript forms a verifiable
-  hash chain. The repository provides Python and Rust SDKs, an optional
-  Zenoh binding, bounded model checks, and Lean 4 proofs. Outputs are
-  simulation and control artifacts, never validated reproductions.
+  steps. Under the exchange assumptions, a positive-sequence wire request
+  starts at most once. When the client can report a verdict, it distinguishes
+  a known start, a known absence of a start, and uncertainty. Frames carry
+  a SHA-256 digest or HMAC-SHA-256 code. Transcripts record the exchanges.
+  The project includes Python and Rust SDKs, optional Zenoh and local
+  iceoryx2 transport, model checks, and Lean 4 proofs about those models.
+  Protocol checks alone do not validate a scientific result.
 keywords:
   - spiking-neural-network
   - neurorobotics
@@ -33,4 +34,4 @@ keywords:
 license:
   - MIT
   - Apache-2.0
-version: 2.0.0-rc.7
+version: 2.0.0-rc.8

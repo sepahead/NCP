@@ -1,7 +1,7 @@
 # Contributing to NCP
 
-Repository HEAD is the NCP 2 release candidate (revision 7 of
-[`spec/NCP-2.md`](spec/NCP-2.md), packages `2.0.0rc7` in Python and `2.0.0-rc.7` in
+Repository HEAD is the NCP 2 release candidate (revision 8 of
+[`spec/NCP-2.md`](spec/NCP-2.md), packages `2.0.0rc8` in Python and `2.0.0-rc.8` in
 Rust).
 
 Contributions are welcome under the [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
@@ -55,11 +55,19 @@ scripts/check_ncp2.sh --quick
 scripts/check_ncp2.sh
 scripts/check_ncp2_zenoh.sh
 scripts/check_ncp2_advisories.sh
+python3 -IB scripts/check_ncp2_go.py
+python3 -IB scripts/test_ncp2_consumers.py
+python3 -OIB scripts/test_ncp2_consumers.py
+PYTHON=/path/to/venv/bin/python bindings/iceoryx2/check.sh
 ```
 
 Required tools: Rust 1.88 or later (`rustfmt`, `clippy`), Python 3.11 or later,
-Lean 4 via `elan` (version pinned in `formal/lean-toolchain`), `cargo-deny` 0.19.9,
-and `openssl` for the Zenoh TLS tests.
+Lean 4 via `elan` (version pinned in `formal/lean-toolchain`), `cargo-deny` 0.20.2,
+and `openssl` for the Zenoh TLS tests. The [Go witness](conformance/go/README.md)
+needs Go 1.26 or later with race support. The [IPC tests](bindings/iceoryx2/README.md#check-and-compare)
+need Rust 1.89.0, libclang, a private shared-memory environment and the matching Python wheel.
+Run the numerical job with NumPy installed to include the schedule and array controls.
+Use [the NEST instructions](benchmarks/nest-campaign/rust-owner/README.md) for actual simulator checks.
 
 Treat a missing required tool or skipped case as a failure. A `--quick` run cannot
 qualify a change for integration.

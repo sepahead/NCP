@@ -30,7 +30,7 @@ from .messages import (
     is_session,
     reason_of,
 )
-from .owner import Declined
+from .owner import Declined, _OpeningLost
 
 __all__ = [
     "Channel",
@@ -288,7 +288,7 @@ def receive(
         if lossy:
             return state, None
         return _end(state, "local.bad_frame", Executed.UNKNOWN, text=str(error))
-    if message["session"] is None:  # a response that names no request (section 6.2)
+    if message["ncp"] == PROTOCOL and message["session"] is None:  # a response that names no request (section 6.2)
         if lossy:
             return state, None  # rule 7.6.2: only the byte-stream binding sends it
         code, body = message["code"], message["body"]
@@ -398,7 +398,8 @@ class Client:
     times. `key` authenticates every frame (section 13.2). `features` asks for features at `open`
     (section 7.1), for example {"ncp.lockstep": {"rev": [5]}}.
 
-    Use it as a context manager to open and close the session:
+    Use one driver per client, including between start() and finish(). To run independent
+    sessions concurrently use separate clients. Use a context manager to open and close:
 
         with ncp.Client(ncp.spawn(["./world"]), contract) as world:
             result = world.call("step", {"dt_ms": 1})
@@ -437,6 +438,7 @@ class Client:
         self.check_digests, self.key = check_digests, F.check_key(key)
         self.observer = observer if observer is not None else E.DEFAULT
         self.owner: dict[str, Any] | None = None
+        self._abandoned: str | None = None
 
     # ------------------------------------------------------------------ properties
     @property
@@ -468,8 +470,10 @@ class Client:
     def open(self) -> dict[str, Any]:
         """Open the session and return the owner's `open` body."""
         result = self._finish(self._start("open", None))
-        self.owner = result.body
-        return result.body
+        # The open transition checks the entire grant before returning a Result.
+        granted: dict[str, Any] = result.body
+        self.owner = granted
+        return granted
 
     def call(self, op: str, body: Any = None) -> Result:
         """Send one request and return its result. Raise Declined, Rejected, Ended, or UsageError."""
@@ -483,9 +487,17 @@ class Client:
 
     def close(self) -> None:
         """Close the session, then the channel. On a byte stream, one connection carries one
-        session (section 9.1)."""
+        session (section 9.1). Closing with an outstanding request raises Ended: the request
+        may have executed, even when its reply is already in the channel."""
         try:
-            if self.state.opened and not self.state.ended and self.state.pending is None:
+            if self.state.pending is not None:
+                pending = self.state.pending
+                self._abandoned = pending.identity
+                self.state, verdict = closed(self.state)
+                assert verdict is not None
+                self._event("verdict", pending.op, verdict, pending.seq)
+                raise verdict
+            if self.state.opened and not self.state.ended:
                 self._finish(self._start("close", {}))
         finally:
             self.state = replace(self.state, ended=True, pending=None)
@@ -501,7 +513,9 @@ class Client:
 
     def finish(self, pending: Pending) -> Result:
         """Wait for the response to the request that `start` sent: the second half of `call`."""
-        if self.state.pending is not pending:
+        if self._abandoned is not None and isinstance(pending, Pending) and pending.identity == self._abandoned:
+            raise Ended("local.closed", Executed.UNKNOWN, request=self._abandoned)
+        if self.state.pending is None or self.state.pending is not pending:
             raise UsageError("finish() takes the request that start() returned, once")
         return self._finish(pending)
 
@@ -523,6 +537,8 @@ class Client:
         if kind is None:
             self.close()
         else:  # leave the session; an outstanding request stays possibly executed
+            if self.state.pending is not None:
+                self._abandoned = self.state.pending.identity
             self.state = replace(self.state, ended=True, pending=None)
             if not getattr(self.channel, "lossy", False) and hasattr(self.channel, "close"):
                 self.channel.close()
@@ -554,7 +570,7 @@ class Client:
     def _send(self, frame: bytes) -> None:
         try:
             self.channel.send(frame)
-        except (EOFError, OSError) as error:
+        except (EOFError, OSError, _OpeningLost) as error:
             # The binding failed: no response can arrive, and the request is possibly executed.
             pending = self.state.pending
             self.state, verdict = closed(self.state, str(error))
@@ -589,7 +605,7 @@ class Client:
                 if lossy:
                     continue
                 self.state, verdict = _end(self.state, "local.bad_frame", Executed.UNKNOWN, text=str(error))
-            except (EOFError, OSError) as error:
+            except (EOFError, OSError, _OpeningLost) as error:
                 self.state, verdict = closed(self.state, str(error))
             else:
                 self.state, verdict = receive(

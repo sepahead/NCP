@@ -1,0 +1,40 @@
+{
+  "ncp_contract": 1,
+  "application": "receipt-world",
+  "version": "1",
+  "operations": {
+    "step": {
+      "ncp.schema": {
+        "request": {
+          "type": "object", "required": ["cmd"], "additionalProperties": false,
+          "properties": {"cmd": {"ncp.array": {"dtype": "u32", "shape": [1]}}}
+        },
+        "result": {
+          "type": "object", "required": ["value"],
+          "properties": {"value": {"ncp.array": {"dtype": "u32", "shape": [1]}}}
+        }
+      }
+    },
+    "reconcile": {
+      "round_receipts": {"version": 1, "step": "step"},
+      "ncp.schema": {
+        "request": {
+          "type": "object", "additionalProperties": false,
+          "required": ["history", "member", "round", "request", "include_result"],
+          "properties": {
+            "history": {"type": "string", "minLength": 32, "maxLength": 32},
+            "member": {"type": "string", "minLength": 1, "maxLength": 128},
+            "round": {"type": "integer", "minimum": 1},
+            "request": {"type": "string", "minLength": 64, "maxLength": 64},
+            "include_result": {"type": "boolean"}
+          }
+        },
+        "result": {
+          "type": "object", "required": ["status", "history", "member"],
+          "properties": {"status": {"enum": ["pending", "committed", "unknown"]}}
+        }
+      }
+    }
+  },
+  "streams": {}
+}

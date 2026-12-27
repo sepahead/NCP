@@ -1,0 +1,20 @@
+{
+  "ncp_contract": 1,
+  "application": "spikes",
+  "version": "1",
+  "operations": {
+    "tick": {
+      "ncp.schema": {
+        "request": {"type": "integer", "minimum": 0},
+        "result": {"type": "integer", "minimum": 0}
+      }
+    },
+    "echo": {
+      "ncp.schema": {
+        "request": {"ncp.array": {"dtype": "u32", "shape": [null]}},
+        "result": {"ncp.array": {"dtype": "u32", "shape": [null]}}
+      }
+    }
+  },
+  "streams": {}
+}

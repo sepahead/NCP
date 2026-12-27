@@ -2,13 +2,14 @@
 
 Status: a profile of NCP 2.0, release candidate, revision 3 of 17 November 2026. Section 9 lists the changes of each revision. The profile is provisional: section 7 names the design work that remains before a consumer depends on it.
 This document is normative. The key words MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in all capitals.
-It builds on revision 7 of the [NCP 2 specification](NCP-2.md) and changes nothing in it. The Python SDK implements it as `ncp.Rounds` (owner), `ncp.RoundRecord` (client check), and `ncp.rounds.report`.
+This text clarifies revision 3 for [NCP 2 specification](NCP-2.md) revision 8 and changes nothing in it. Python provides `ncp.Rounds`, `ncp.RoundRecord` and `ncp.rounds.report`. Rust provides `ncp::Rounds`, `ncp::RoundRecord` and `ncp::rounds::report`.
 
 ## 1. Purpose
 
 One owner, such as a simulated world, serves many agents, each in its own session (specification, section 16).
 In each round, every agent sends one request. The owner applies the requests of a round together, in a fixed order, and tells every agent which requests the round applied.
-The result of a round then depends on its requests and not on the order in which they arrived, and every agent can check that its own request was applied, and with which others.
+For the same accepted requests, a deterministic application gets the same input order regardless of arrival order.
+An agent that receives an `ok` response can check which requests the round applied, including its own.
 
 ## 2. Terms
 
@@ -33,7 +34,10 @@ The result of a round then depends on its requests and not on the order in which
 
 ## 5. Owner rules
 
-The owner keeps the number of the last round that closed (0 at the start), the set of excluded members, with the round that each one missed, and, for each member, the session that the member is bound to, if any.
+All sessions for one world share one coordinator and one monotonic clock for deadlines.
+The coordinator keeps the last closed round (0 at the start), each excluded member and its missed round, and each current binding.
+A binding names a particular opening, not just the session identifier.
+The core checks the operation and its request schema before the checks below. A schema mismatch gives `body_invalid` without a profile reason.
 
 1. The owner declines a request of the round operation (specification, section 7.3, rule 12) for the first of these checks that holds, with its code, its reason, and its facts in the member `ncp.rounds`:
 
@@ -50,10 +54,10 @@ The owner keeps the number of the last round that closed (0 at the start), the s
    | 9. The member already has a request in the open round. | `conflict` | `ncp.rounds.duplicate` | none |
 
    A declined request never executes, and the session goes on. The body of the response SHOULD say which check held, in its member `detail`. A client acts on the code, the reason, and the facts, not on `detail` (specification, rule 7.6.8).
-2. Otherwise the owner accepts the request: it binds the member to the session, if the member was not bound, and adds the request to the round. A round opens when the owner accepts its first request.
-3. A round closes when it has a request of every member that is not excluded, or when the deadline has passed since it opened, whichever comes first. A request that the owner accepted belongs to its round: the owner MUST NOT close a round between accepting a request and adding it.
+2. After these checks the application can decline a body that it cannot consume with `body_invalid` (specification, rule 7.3.12). This happens before binding or reserving a place. Otherwise the owner accepts the request: it binds the member to the opening, if not already bound, and adds the request to the round. A round opens when the owner accepts its first request.
+3. A round closes when it has a request from every member not excluded or when the deadline is reached, whichever comes first. At or after the deadline the owner accepts no new request for that round. The owner MUST NOT close a round for application between accepting a request and adding it. If the owner cannot finish adding a request, rule 8 applies.
 4. When round K closes, every member that is not excluded and has no request in round K is excluded from every later round.
-5. The owner then applies the requests of round K once, in member order, and responds to each of them with `ok`. The body of each response is an object: the application's result for that member, with the member `ncp.round_record`:
+5. The owner then applies the requests of round K once, in member order. Each input includes its own body and the contents of its arrays (specification, section 5). Attachment indices are local to that request. The owner responds to each request with `ok`, subject to rules 6 and 8. The body is the application's result for that member, an object with the additional member `ncp.round_record`:
 
    | Member | Value |
    | --- | --- |
@@ -63,8 +67,8 @@ The owner keeps the number of the last round that closed (0 at the start), the s
    | `missing` | The names of the members that rule 4 excluded when round K closed, in member order. |
 
 6. Every `ok` response of round K carries the same record. If a member's encoded response exceeds its negotiated session bound, the core exchange answers that member with `ended` and `result_too_large` (`executed` = yes) while round K still applied its request; the other members whose responses fit receive `ok` with the record.
-7. When the session of a member ends, the member is no longer bound. A new session can bind it, unless the member is excluded.
-8. If the application fails to apply round K, the owner responds `ended` with `owner_failure` to every request of round K, and rule 1 declines every later request of the round operation.
+7. When the session ends, the owner releases its binding before sending a terminal response, including an `ok` response to `close`. The exchange retains the response as required by specification rule 7.3.13. Another opening can bind the member unless it is excluded. Neither a repeated response nor later transport cleanup releases a replacement binding.
+8. If the application fails to apply round K or cannot finish adding an accepted request, the owner stops at K. It reports K as the last closed round and responds `ended` with `owner_failure` to each accepted request of K. The owner never applies a partial batch to work around an interrupted reservation. It admits no member to round K + 1 before it knows whether K succeeded. After failure, rule 1 declines later requests.
 9. **Restart.** The owner keeps the state of these rules across sessions, in memory. An owner that restarts starts again: round 0 is the last closed round, no member is excluded or bound, and the history identity is new. A client that sees another history identity in a report knows that the rounds started again.
 
 The owner MUST be able to accept requests of other sessions while requests of the open round wait for it to close. Serve each session in its own thread or task, as the Unix domain socket, TCP, and Zenoh servers of the reference SDKs do.
@@ -78,14 +82,27 @@ The owner MUST be able to accept requests of other sessions while requests of th
 ## 7. Properties and limits
 
 - **Order.** The inputs of round K are its requests in member order. If the application applies them deterministically, the result of round K does not depend on the order in which the requests arrived.
-- **Agreement.** Every `ok` response of round K carries the same record (a member whose response exceeds its own negotiated session bound receives `ended` with `result_too_large`, and a lost transport frame can prevent delivery). Identities are SHA-256 digests of exact frames, so the record names exactly the requests that the round applied. With the transcripts of the sessions (specification, section 10), anyone who can verify them can check that the agents received the same record and that each listed request is the one that its agent sent: anyone for frames with digests, and only a holder of the key for authenticated frames (specification, section 13.2).
-- **Liveness.** A member that sends nothing delays the other members once, by at most the deadline. From the next round on, no round waits for it.
-- **Timing.** Whether a late request still enters a round depends on wall-clock time. The records say which requests each round applied, so a run can be replayed from its records, but two runs with different timing can apply different requests or exclude different members.
+- **Agreement.** Compare the records in `ok` responses from one history and round. Compare the names and identity bytes, not the attachment indices, which can differ by response. The identities are digest fields of complete requests, including their attachments. A verifier with the request frames can check each row. Authenticated frames require the key (specification, section 13.2). A missing response is not evidence that the member was absent.
+- **Liveness.** A missing member delays the admission decision only until the first deadline it misses. It delays no later round. The deadline is not a response time guarantee. An accepted request still has to finish entering the round, the application must return and the server threads must make progress.
+- **Timing.** Different arrival times can change the set of requests. A record identifies the inputs but does not contain their bodies or array bytes. Replay also needs those frames and a suitable application state.
 - **New sessions, no rejoining.** A member whose session ends can continue in a new session, if it sends its next request before the round closes without it. An excluded member cannot take part again while the owner runs.
 - **Size.** The record grows linearly per response with the number of members (32 bytes plus the member name per applied request), giving quadratic total identity bandwidth (`32 * n^2` bytes per round across `n` members). Every member's negotiated session bound (specification, section 7.1) must hold both its application result and the round record.
-- **No recovery yet.** A member whose response was lost learns from a new session the last round that closed, not whether its request was applied, and it does not get its result. The rounds stop for ever after a failed step. Members bind by the first claim, under one key. These are the design work of a later revision, before a consumer depends on the profile.
+- **No recovery yet.** A new opening reports the last closed round, not whether a lost request ran or what it returned. A round can close before application finishes. A failed round stops this history. The first valid claim binds a member; a shared key does not identify individual agents. Applications that need recovery or separate authority for each member need additional mechanisms before depending on this profile.
 - **Time limits.** A request waits in the owner until its round closes. A client's time limit for a request of the round operation MUST exceed the deadline and the time of a step; otherwise it ends a session whose request is still in the round.
-- **Evidence.** The Python SDK tests this profile (`python/tests/test_rounds.py`), and `model/rounds.py` exhaustively model-checks its state machine and invariants. It is not yet proved in Lean or exercised by an external consumer.
+- **Evidence.** The [bounded search](../model/README.md) checks selected two- and three-member schedules. The [Lean model](../formal/README.md) checks the reservation barrier, ordering, record agreement, exclusion and failure in its transition system. These claims do not verify callback payloads, thread scheduling, socket cleanup or application effects.
+
+### 7.1 Implementation and conformance checks (informative)
+
+In Python the callback receives `(member, body)` pairs with `ncp.Array` values. Use `ncp.rounds.RequestStep(callback)` for `(member, request)` pairs, including the identity.
+In Rust use `ncp::rounds::with_frames(callback)` with `Rounds::new` or `Rounds::with_clock`. Each `(member, frame)` contains that request's identity, message and array bytes.
+The JSON-only Rust callback declines attached commands before reserving a place. It cannot apply a descriptor in place of the command.
+The [typed example](../rust/examples/rounds_frames.rs) and [cross-language check](../python/tests/test_profile_safety.py) use two different `u32[1]` inputs with the same descriptor.
+
+For a concurrent check, use two members with the same attachment index but different values. Compare both callback inputs and their request identities in member order.
+Give only one member a bound too small for its result. The other member's record still includes both requests.
+Replace the ended opening before closing its socket. Repeat the old request and close that socket. The replacement keeps the binding.
+Check the same cuts after an application failure. In that case, every participant has an uncertain outcome and the coordinator stops instead of accepting a replacement round.
+See the [Python tests](../python/tests/test_profile_safety.py) and [Rust tests](../rust/tests/profile_safety.rs).
 
 ## 8. Example
 

@@ -13,7 +13,7 @@ script requires:
    conformance/vectors.json, which conformance/generate.py writes;
 6. the reasons of the data to equal the decline tables of the profiles (code, reason, and facts)
    and the reason constants of the SDKs (python/ncp/lockstep.py and rounds.py, and
-   rust/src/lockstep.rs).
+   rust/src/lockstep.rs, rust/src/rounds.rs).
 
 Usage: check_ncp2_rules.py   (standard library only)
 """
@@ -231,11 +231,14 @@ def main() -> int:
     expect(set(LS.REASONS) == lockstep, "python/ncp/lockstep.py REASONS differ from the data")
     expect(set(RS.REASONS) == {e["reason"] for e in reasons if e["profile"].endswith("ROUNDS.md")},
            "python/ncp/rounds.py REASONS differ from the data")
-    rust_lockstep = (ROOT / "rust" / "src" / "lockstep.rs").read_text(encoding="utf-8")
-    named = dict(re.findall(r'pub const ([A-Z_]+): &str = "(ncp\.lockstep\.[a-z_]+)";', rust_lockstep))
-    listed_names = re.search(r"pub const REASONS: \[&str; \d+\] = \[([^\]]*)\]", rust_lockstep)
-    rust_reasons = {named.get(name.strip()) for name in (listed_names.group(1).split(",") if listed_names else []) if name.strip()}
-    expect(rust_reasons == lockstep, f"rust/src/lockstep.rs REASONS differ from the data: {sorted(map(str, rust_reasons))}")
+    for profile in ("lockstep", "rounds"):
+        source = (ROOT / "rust" / "src" / f"{profile}.rs").read_text(encoding="utf-8")
+        named = dict(re.findall(r'pub const ([A-Z_]+): &str = "(ncp\.' + profile + r'\.[a-z_]+)";', source))
+        roster = re.search(r"pub const REASONS: \[&str; \d+\] = \[([^\]]*)\]", source)
+        values = [named.get(name.strip()) for name in roster.group(1).split(",") if name.strip()] if roster else []
+        expected = {e["reason"] for e in reasons if e["profile"].endswith(f"{profile.upper()}.md")}
+        expect(bool(expected) and len(values) == len(expected) and set(values) == expected,
+               f"rust/src/{profile}.rs REASONS differ from the data: {values}")
 
     for failure in failures:
         print(failure, file=sys.stderr)

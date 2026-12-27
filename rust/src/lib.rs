@@ -11,8 +11,11 @@
 //! - [`stream`], [`transcript`]: streams and transcripts.
 //! - [`lockstep`]: the lockstep profile.
 //! - [`rounds`]: the rounds profile.
+//! - [`calls`]: optional checked calls with an owner-issued lease and bounded producer queue.
+//! - [`topology`]: ordered routing and fail-stop scheduling across independent owners.
 
 pub mod binding;
+pub mod calls;
 pub mod client;
 pub mod contract;
 pub mod events;
@@ -22,6 +25,7 @@ pub mod messages;
 pub mod owner;
 pub mod rounds;
 pub mod stream;
+pub mod topology;
 pub mod transcript;
 
 pub use binding::{

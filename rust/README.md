@@ -4,7 +4,7 @@ The Rust core of [NCP 2](https://github.com/sepahead/NCP/blob/main/spec/NCP-2.md
 
 - Crate name: `sepahead-ncp-core`. Library name: `ncp`.
 - Rust 1.88 or later. No `unsafe` code.
-- Version `2.0.0-rc.7`: the release candidate of revision 7 of the specification. `ncp::IMPLEMENTATION` names it in every `open` response and transcript header.
+- Version `2.0.0-rc.8`: the release candidate of revision 8 of the specification. `ncp::IMPLEMENTATION` names it in every `open` response and transcript header.
 - Dependencies: `serde` and `serde_json` for JSON, `sha2` for SHA-256 (with the ARMv8 and x86 instructions), `socket2` to set socket buffer sizes, and `getrandom` for the random generator of the operating system, from which nonces and session identifiers come.
 
 Add it from a checkout of this repository:
@@ -99,6 +99,9 @@ Dropping the channel returned by `spawn` terminates the child process.
 A request is possibly executed (`Unknown`) only when the client cannot know: a time limit passed, the connection closed, the owner failed or forgot the session, or the owner lost the session and a delayed copy of `open` opened it again (rule 7.6.4).
 At most one request of a session is possibly executed, and it is the last one.
 
+A failed split call after a send retains the identity of that request. Abandonment is not a local refusal.
+The owner retains a terminal response after a callback error. With unwinding enabled this includes a panic in the callback. It cannot retain one across an abort or process crash.
+
 The client rules are also pure functions over a `ClientState` (`client::request`, `client::receive`, `client::time_out`, `client::closed`), and the owner rules one function over an `OwnerState` (`owner::step`), for drivers of your own.
 
 ## Arrays
@@ -118,6 +121,12 @@ A received frame keeps its bytes once: `array_bytes(i)` returns a slice of the f
 A contract can give each operation a `request` and a `result` schema, and each stream a `body` schema, in a closed subset of JSON Schema (specification, section 11.1).
 The owner declines a request whose body does not match its schema with `body_invalid`, before it calls `validate`.
 An owner can serve several contracts of one application, for example two versions during an upgrade: `Owner::with_contracts(vec![old, new], handler)`.
+
+## Checked calls and shared simulations
+
+- `ncp::calls::{CheckedOwner, CallStream}` adds [checked request and result types](https://github.com/sepahead/NCP/blob/main/docs/design/checked-calls.md), a bounded queue and an opening lease. The owner decides admission on its own monotonic clock. The ordinary exchange does not validate results automatically.
+- `ncp::topology::Topology` [routes observations](https://github.com/sepahead/NCP/blob/main/python/examples/topology.md) between kernels and worlds. Register each mutable simulator once. Check every reply before advancing the next phase. A failed wave can leave work partially executed.
+- The [iceoryx2 adapter](https://github.com/sepahead/NCP/blob/main/bindings/iceoryx2/README.md) is a separate source-only crate. It needs Rust 1.89 or later. Both endpoints must support the chosen route. There is no mid-session failover.
 
 ## Connections
 
@@ -141,15 +150,20 @@ The crate is tested on Linux and macOS. It also builds for Windows (without Unix
 
 ## Profiles, streams, and transcripts
 
-`Rounds` and `RoundRecord` (`ncp::rounds`) implement revision 3 of the [rounds profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-ROUNDS.md) with full parity to Python: many agents share one owner, each round executes submissions in fixed roster order, and every agent receives the identical round record.
+`Rounds` and `RoundRecord` (`ncp::rounds`) implement revision 3 of the [rounds profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-ROUNDS.md) in member order. Each successful reply includes the common record. A participant can still lose the reply.
+Use `ncp::rounds::with_frames` when an input has attachments. The JSON-only callback declines these before reserving a member. A malformed record after `ok` is not evidence that the request never ran.
+`ncp::rounds::receipts` supports [read-only reconciliation](https://github.com/sepahead/NCP/blob/main/docs/NCP-2-ROUND-RECEIPTS.md) under a separate contract and a trusted member assignment. Keep the original request ticket. Absence or eviction never shows that the step did not run.
 
-`Lockstep` and `LockstepClient` implement revision 5 of the [lockstep profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-LOCKSTEP.md). Each step names its target tick, and one opening at a time holds the ticks. After a lost session, a new session takes the ticks with `ncp.lockstep.take`, whose response tells the client whether its last step ran. A delayed copy of that step can no longer run, and a copy of an old `open` takes nothing.
+`Lockstep` and `LockstepClient` implement revision 5 of the [lockstep profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-LOCKSTEP.md). Each step names its target tick, and one opening at a time holds the ticks. After a lost session, a new session takes the ticks with `ncp.lockstep.take`, whose response can resolve some uncertain starts. A delayed copy of that step can no longer run, and a copy of an old `open` takes nothing.
 Request the feature with `ncp::lockstep::parameters()`. `LockstepClient::recover` returns `Executed::Yes`, `No`, or `Unknown`, and continues in the new session in each case. Call `LockstepClient::take` to retake the ticks in the same session after a decline with reason `ncp.lockstep.holder`.
-The clock carries a history identity. Pass `Some(history)` to `Lockstep::restored` only when no step started after that clock was saved. Pass `None` otherwise so the owner draws a new history identity and a client that lost a step gets no verdict instead of a false "did not run". Serve read-only monitors with `lockstep.reader()`: monitors read the clock and cannot take the ticks.
+`clock()` is a monitor read, not a checkpoint. Use `try_checkpoint` to copy state and clock together between transitions. It returns `None` if busy.
+Pass `Some(history)` to `Lockstep::restored` only if the checkpoint accounts for all starts, including failed or overlapping steps, and no later step started.
+Otherwise pass `None`. A new history prevents a false negative. An exact tick and request match can still show a start. Use `lockstep.reader()` for a monitor that cannot take the ticks.
 Make `Lockstep` the outermost handler of the owner. It reserves the clock from validating a take or step until execution finishes, so an outer handler that declines after validation leaves later takes and steps waiting. The application and clock share one lock, so while a step runs, other requests to the application wait.
 `Publisher` numbers and chains stream messages under a unique stream identifier. `Subscriber` classifies each frame as accepted (with lost-message count), joined, repeat, conflict, broken chain, unknown contract, or bad frame.
 `Tap` records every sent and received frame (`with_tap` or `TappedChannel`) in a hash-chained transcript, and `transcript::verify` checks digests, sequence numbers, acknowledgements, and chain integrity.
-A tap flushes each record to the operating system before sending the frame, so the transcript keeps every record up to a crash of the recording program.
+`transcript::verify_with_openings` also returns the individual opening evidence, in first-observation order within each session. A missing nonce marks a historical file, not an accepted live opening.
+A tap submits the outgoing record before the frame. This is not a durable execution record or proof that the peer received a reply.
 
 ## Options
 

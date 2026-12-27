@@ -19,6 +19,7 @@ import time
 import unittest
 import uuid
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -58,6 +59,10 @@ def plain_config(**endpoints: list[str]) -> zenoh.Config:
     config = zenoh.Config()
     config.insert_json5("mode", '"peer"')
     config.insert_json5("scouting/multicast/enabled", "false")
+    config.insert_json5("scouting/gossip/enabled", "false")
+    # A peer without an explicit listen setting can otherwise open a wildcard
+    # listener. Tests with only a connect endpoint never need one.
+    config.insert_json5("listen/endpoints", "[]")
     for name, values in endpoints.items():
         config.insert_json5(f"{name}/endpoints", json.dumps(values))
     return config
@@ -433,6 +438,81 @@ class RoutingTests(unittest.TestCase):
     def client(self, channel) -> ncp.Client:
         return ncp.Client(channel, CONTRACT, timeout=0.2, retries=1, observer=QUIET)
 
+    def test_lost_reply_after_start_cannot_reexecute_or_become_a_decline(self) -> None:
+        for profile in ("core", "lockstep", "rounds"):
+            for conversion in ("strided", "failed"):
+                with self.subTest(profile=profile, conversion=conversion):
+                    self.check_result_retry(profile, conversion)
+
+    def check_result_retry(self, profile: str, conversion: str) -> None:
+        starts = []
+
+        class Unavailable:
+            @property
+            def __array_interface__(self):
+                raise RuntimeError("sensor view unavailable")  # not FrameError or BufferError
+
+        class World(Echo):
+            def execute(self, req):
+                starts.append(req)
+                data = memoryview(b"abcdefgh")[::2]
+                return {"sensor": ncp.Array("u8", [4], data) if conversion == "strided" else Unavailable()}
+
+        app = World()
+        features = {}
+        body = {}
+        if profile == "rounds":
+            rounds = ncp.Rounds(CONTRACT, "echo", ["a"], lambda number, inputs: {"a": app.execute(number)}, deadline=1)
+
+            def factory():
+                owner = rounds.owner()
+                owner.observer = QUIET
+                return owner
+
+            features = {ncp.rounds.FEATURE: ncp.rounds.PARAMETERS}
+            body = {"ncp.round": {"agent": "a", "round": 1}}
+        else:
+            handler = app
+            if profile == "lockstep":
+                handler = ncp.Lockstep(app, ["echo"])
+                features = {ncp.lockstep.FEATURE: ncp.lockstep.PARAMETERS}
+
+            def factory():
+                return ncp.Owner(CONTRACT, handler, observer=QUIET)
+
+        server = ncp_zenoh.Server(None, "test/retry", factory, observer=QUIET)
+        self.servers.append(server)
+        channel = Direct(server)
+        client = ncp.Client(channel, CONTRACT, features=features, retries=1, timeout=1, observer=QUIET)
+        client.open()
+        if profile == "rounds":
+            ncp.rounds.report(client)
+        call = ncp.LockstepClient(client).step if profile == "lockstep" else client.call
+        channel.lose_reply_of = client.state.seq + 1
+        if conversion == "strided":
+            self.assertEqual(call("echo", body).body["sensor"].tolist(), [97, 99, 101, 103])
+        else:
+            with self.assertRaises(ncp.Ended) as caught:
+                call("echo", body)
+            self.assertEqual(
+                (caught.exception.code, caught.exception.executed), ("owner_failure", ncp.Executed.UNKNOWN)
+            )
+        self.assertIsNone(channel.lose_reply_of)
+        self.assertEqual(len(starts), 1)
+        client.close()
+
+    def test_failed_terminal_encoding_forgets_the_opening_before_retry(self) -> None:
+        server = self.server()
+        channel = Direct(server)
+        client = self.client(channel)
+        client.open()
+        with patch("ncp.owner._encode_reply", side_effect=RuntimeError("encoder unavailable")):
+            with self.assertRaises(ncp.Ended) as caught:
+                client.call("echo", {"k": 1})
+        self.assertEqual((caught.exception.code, caught.exception.executed), ("session_expired", ncp.Executed.UNKNOWN))
+        self.assertEqual(self.counts, {1: 1})
+        self.assertNotIn(client.session, server.workers)
+
     def test_after_a_restart_an_executed_request_is_possibly_executed(self) -> None:
         channel = Direct(self.server())
         client = self.client(channel)
@@ -582,6 +662,99 @@ class RoundsAndTimeoutRoutingTests(unittest.TestCase):
         ch_long = ncp_zenoh.ZenohChannel(FakeSession(), "svc", timeout=30.0)
         ch_long.send(b"frame")
         self.assertEqual(seen_timeouts, [ncp_zenoh.QUERY_TIMEOUT_S, 30.0])
+
+
+class ResponseBudgetTests(unittest.TestCase):
+    def test_ignored_reply_consumes_the_attempt_and_only_a_resend_restarts_it(self) -> None:
+        for delay, expected_sends in ((0.75, 1), (1.0, 2)):
+            with self.subTest(delay=delay):
+                self._check_delay(delay, expected_sends)
+
+    def _check_delay(self, delay: float, expected_sends: int) -> None:
+        from unittest.mock import Mock, patch
+
+        with patch.object(ncp_zenoh, "time") as clock:
+            clock.monotonic.return_value = 100.0
+            counts: dict = {}
+            owner = ncp.Owner(CONTRACT, Counting(counts), observer=QUIET)
+            session = Mock()
+            session.is_closed.return_value = False
+            tap = Mock()
+            channel = ncp_zenoh.ZenohChannel(session, "svc", timeout=1.0, tap=tap)
+            sent = []
+
+            def send(key, callback, *, payload, timeout):
+                sent.append(payload)
+                channel._replies.put_nowait(owner.handle(payload))
+
+            session.get.side_effect = send
+            client = ncp.Client(channel, CONTRACT, retries=1, observer=QUIET)
+            client.open()
+            prior = owner.handle(sent.pop())
+            channel._replies.put_nowait(prior)
+
+            def record(direction, frame):
+                if frame == prior:
+                    clock.monotonic.return_value += delay
+
+            tap.record.side_effect = record
+            self.assertEqual(client.call("echo", {"k": 1}).body, {"k": 1})
+            self.assertEqual(len(sent), expected_sends)
+            self.assertEqual(sent[0], sent[-1])
+            self.assertEqual(counts, {1: 1})
+
+    def test_explicit_wait_cannot_extend_the_query_or_a_previous_wait(self) -> None:
+        from unittest.mock import Mock, patch
+
+        with patch.object(ncp_zenoh, "time") as clock:
+            clock.monotonic.return_value = 100.0
+            session = Mock()
+            session.is_closed.return_value = False
+            channel = ncp_zenoh.ZenohChannel(session, "svc", timeout=1.0)
+            channel.send(b"request")
+            channel._replies.put_nowait(b"prior")
+            channel._replies.put_nowait(b"late")
+            clock.monotonic.return_value += 2.0
+            self.assertEqual(channel.receive(F.MAX_BOUND, 30.0), b"prior")
+            clock.monotonic.return_value = 100.0 + ncp_zenoh.QUERY_TIMEOUT_S
+            with self.assertRaises(TimeoutError):
+                channel.receive(F.MAX_BOUND, 30.0)
+            channel.send(b"retry")
+            self.assertEqual(channel.receive(F.MAX_BOUND, 0.5), b"late")
+            channel._replies.put_nowait(b"later")
+            clock.monotonic.return_value += 0.5
+            with self.assertRaises(TimeoutError):
+                channel.receive(F.MAX_BOUND, 1.0)
+
+    def test_call_all_does_not_restart_a_delayed_channels_budget_on_first_read(self) -> None:
+        from unittest.mock import Mock, patch
+
+        with patch.object(ncp_zenoh, "time") as clock:
+            clock.monotonic.return_value = 100.0
+            clients = []
+            for name in ("first", "second"):
+                owner = ncp.Owner(CONTRACT, Counting({}), observer=QUIET)
+                session = Mock()
+                session.is_closed.return_value = False
+                channel = ncp_zenoh.ZenohChannel(session, name, timeout=1.0)
+
+                def send(key, callback, *, payload, timeout, receiver=channel, handler=owner):
+                    receiver._replies.put_nowait(handler.handle(payload))
+
+                session.get.side_effect = send
+                client = ncp.Client(channel, CONTRACT, retries=0, observer=QUIET)
+                client.open()
+                clients.append(client)
+
+            def record(direction, frame):
+                if direction == ncp_zenoh.RECEIVED:
+                    clock.monotonic.return_value += 1.0
+
+            clients[0].channel.tap = Mock(record=record)
+            first, second = ncp.call_all(clients, "echo", [{"k": 1}, {"k": 2}])
+            self.assertEqual(first.body, {"k": 1})
+            self.assertIsInstance(second, ncp.Ended)
+            self.assertEqual((second.code, second.executed), ("local.timeout", ncp.Executed.UNKNOWN))
 
 
 class LockstepRoutingTests(unittest.TestCase):
@@ -815,6 +988,27 @@ class KeyedRoutingTests(unittest.TestCase):
 
 
 class ExpiryTests(unittest.TestCase):
+    def test_large_frame_needs_a_live_negotiated_bound(self) -> None:
+        service = plain_service(expire_after_s=1.0)
+        self.addCleanup(service.close)
+        channel = ncp_zenoh.ZenohChannel(service.client_session, service.name, timeout=TIMEOUT_S)
+        client = ncp.Client(channel, CONTRACT, retries=0, observer=QUIET)
+        client.open()
+        body = {"k": 1, "x": "y" * F.HANDSHAKE_BOUND}
+        self.assertEqual(client.call("echo", body).body, body)
+        # Another live session's larger bound does not apply to an unknown session.
+        unknown = {"ncp": 2, "session": str(uuid.uuid4()), "seq": 1, "op": "echo", "ack": "0" * 64, "body": body}
+        self.assertEqual(service.raw(F.encode(unknown)), [])
+        deadline = time.monotonic() + 5.0
+        while service.server.sessions and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(service.server.sessions, 0)
+        with self.assertRaises(ncp.Ended) as caught:
+            client.call("echo", {**body, "k": 2})
+        self.assertEqual((caught.exception.code, caught.exception.executed), ("local.timeout", ncp.Executed.UNKNOWN))
+        self.assertTrue(service.answers())  # small unknown-session probe still receives a reply
+        self.assertEqual(service.counts, {1: 1})
+
     def test_a_forgotten_session_ends_with_session_expired(self) -> None:
         service = plain_service(expire_after_s=0.3)
         try:
@@ -999,6 +1193,25 @@ def client_access_control(config: zenoh.Config, service: str, owner: str) -> zen
     }
     config.insert_json5("access_control", json.dumps(rules))
     return config
+
+
+class ConfigTests(unittest.TestCase):
+    def test_secure_config_disables_compression_independently_of_wheel_defaults(self) -> None:
+        from unittest.mock import patch
+
+        defaults = zenoh.Config()
+        keys = [f"transport/{kind}/compression/enabled" for kind in ("unicast", "multicast")]
+        for key in keys:
+            defaults.insert_json5(key, "true")
+        with patch.object(zenoh, "Config", return_value=defaults):
+            config = ncp_zenoh.secure_config(
+                root_ca_certificate="ca.pem",
+                certificate="cert.pem",
+                private_key="key.pem",
+                listen=["tls/localhost:7447"],
+            )
+        for key in keys:
+            self.assertIs(json.loads(config.get_json(key)), False, key)
 
 
 @unittest.skipUnless(shutil.which("openssl"), "needs the openssl command")

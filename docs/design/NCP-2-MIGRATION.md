@@ -1,10 +1,33 @@
 # Moving the consumers to NCP 2
 
-Status: plan of 26 October 2026, from a read-only inventory of each consumer's `main` branch, updated through 15 December 2026.
-This plan refines the order in section 9 of the [design record](NCP-2-DESIGN.md#9-migration), which governs. Each step leaves every project working.
-NCP 1 stays available until the last consumer moves. NCP 1 code leaves this repository only after that move finishes.
+The initial plan dates from 26 October 2026. NCP 1 left `main` on 26 December. The original Git objects and the tags `v0.8.0`, `sdk-v1.0.0` and `sdk-v1.0.1` remain available. This is not evidence that every consumer has moved.
 
-## 1. Where each consumer uses NCP 1 today
+## Current consumer inventory
+
+On 27 December 2026, the following components selected NCP 2 at `51de40f4ba00d39da3d9f55898903bb7bde256dd` (Python `2.0.0rc7`, Rust `2.0.0-rc.7`). These are source observations **before** the revision 8 update, not deployment claims. A project can have more than one NCP family in independent packages.
+
+| Consumer revision | Component selecting NCP 2 | Separate paths, not covered by that selection |
+| --- | --- | --- |
+| [CREBAIN `4fd1979`](https://github.com/sepahead/crebain/tree/4fd1979359bce692c37ec8e39d22e6282d778383/src-tauri/crates/ncp-simulation) | The Rust body and closed-loop host pin the core. The NEST controller loads a Python SDK supplied by the caller. Check that source separately. | Desktop and headless features retain wire 1.0; the city and ground-sensor integrations retain `ncp-local`. |
+| Engram `6f631b6c` | `packages/ncp2-nest`, a standalone Python NEST owner, has its own exact source roster. | The vendored workspace, `backend/neurocontrol`, older local package and Host API are not this NCP 2 adapter. |
+| [Galadriel `e0f6cee`](https://github.com/sepahead/galadriel/tree/e0f6ceee8b2e5d81b32687395dec7f627f20ce99/crates/galadriel-local-adapter) | The independent adapter selects the core with `ncp-loop`. Its default library does not link it. | The root workspace's `ncp` and `ncp-live` use wire 1.0. A record-only assessment has no command authority. |
+| [Prisoma `5ec5260`](https://github.com/sepahead/prisoma/tree/5ec526038355c8dcf3582fa33ba18662bb59a501/crates/ncp-loop-capture) | The loop importer verifies recorded runs. It does not control them. | The older observer is a wire-1.0 program. The sensor bridge and modular transcript use `ncp-local`. |
+
+[Haldir `221c045`](https://github.com/sepahead/haldir/tree/221c0455bc732854ff0e5279b221bb83bfc44152) selected the wire-1.0 candidate. Its [experimental NCP 2 branch](https://github.com/sepahead/haldir/pull/35) at `93c3373` did not establish an NCP 2 dependency on `main`, a lineage transition or actuator authority. Cortexel listed a planned integration, not a runtime adapter. `pid-rs` can analyse a recorded experiment without acting as an NCP peer.
+
+### From revision 7 to revision 8
+
+Keep the full Git revision in the application. Resolve the actual feature graph using the application's own manifest and lockfile. Check the loaded module or the executable from that build, not a developer's default installation. Verify the implementation names **and** the application and contract in the opening records. A stale executable can still answer a wire-2 request.
+
+- Do not restore an opening. A monitor sample is not a checkpoint. See [Lockstep rule 5.7](../../spec/NCP-2-LOCKSTEP.md).
+- The Rust body-only `Rounds` callback rejects inputs with attachments. Use `rounds::with_frames` for typed commands. The request's own bytes, not another request's indices, define its arrays.
+- In both SDKs inspect the pending identity and verdict after a split call is abandoned. A missing answer is not a local refusal.
+- A session identifier need not identify one opening. Inspect `verify_with_openings` for individual chains. NCPT file versions 1 and 2 can both contain NCP 2 frames. Only the historical single-opening version 1 case can lack an opening nonce.
+- [Checked calls](checked-calls.md) need explicit agreement. Under [pre-opening selection](../../bindings/iceoryx2/README.md), failure does not transfer a pending exchange to another route.
+
+## 1. Original inventory of NCP 1
+
+The following inventory is historical. It explains why the work was split by component. Read the [current consumer inventory](#current-consumer-inventory) for later pins.
 
 NCP 1 has two surfaces that consumers use: the released local SDK `ncp-local` (1.0.0 and 1.0.1, under `local/`) and the unreleased wire-1.0 candidate (`ncp-core`, `ncp-zenoh`, and TypeScript `@sepahead/ncp`, at commit `2819dae`).
 The counts list source references on `main` without vendored copies or documentation. They estimate scope rather than effort.
@@ -285,10 +308,10 @@ Revision 7 (17 November 2026) closes the findings of the design record, [section
 
 ### Open work after revision 7
 
-These items remain, in the order of the advisory design review of revision 6:
+This list records the revision 7 plan. For the current decision and actual results use the [release record](../release/NCP-2.0.0.md#gates-for-the-tag).
 
-1. Before the tag, the owner decides which parts to freeze. Status lines, READMEs, and API documentation then mark provisional modules clearly so no consumer hits an unexpected break. Revision 7 already includes the forward-compatibility rules requested before a freeze.
-2. Both gates pass in hosted CI at the tagged commit, and another author implements a decoder, owner, and client for the frozen core. On commits `c07127c`, `9ae9aa6`, and `93fa84a` (15–16 December 2026), NCP 2 passed every single-host benchmark, model-check, and fault campaign: comparison protocol 6, equivalent-semantics baseline, Zenoh benchmark, speed bisection run 3, fault protocols 10 (Unix/TCP), 11 (Zenoh), and 12 (pipes + 6.6M soak calls), NEST content protocol 5, NEST step-timing protocol 6, multi-agent protocol 2 (including Rust `Rounds`), and the 2-fault Lockstep model check (13.6M worlds). If the SDKs change again before the tag, those campaigns and the speed bisection must run again.
+1. The earlier proposal was a partial freeze. The current target is the full feature set together. Revision 7 already includes the forward-compatibility rules requested before a freeze.
+2. Both gates pass in hosted CI at the tagged commit, and another author implements a decoder, owner, and client for the frozen core. On commits `c07127c`, `9ae9aa6`, and `93fa84a` (15–16 December 2026), the following single-host studies ran; some of their targets failed, including H5, R1 and G3: comparison protocol 6, equivalent-semantics baseline, Zenoh benchmark, speed bisection run 3, fault protocols 10 (Unix/TCP), 11 (Zenoh), and 12 (pipes + 6.6M soak calls), NEST content protocol 5, NEST step-timing protocol 6, multi-agent protocol 2 (including Rust `Rounds`), and the 2-fault Lockstep model check (13.6M worlds). If the SDKs change again before the tag, those campaigns and the speed bisection must run again.
 3. CREBAIN's world as the first consumer of lockstep revision 5. It already checks a tick and state digest in its own contract without a holder or recovery.
 4. A stream profile for sensors and advisories, first for Galadriel and CREBAIN's world.
 5. An authority profile for commands with a lease and a term. First users are CREBAIN's application and Haldir (epoch 22, an owner action).

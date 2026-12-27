@@ -68,7 +68,7 @@ def build(work: Path) -> dict[str, Path]:
         locked=(HERE / "harness" / "rust" / "Cargo.lock").exists(),
     )
     cargo_build(
-        ROOT / "benchmarks" / "nest-campaign" / "harness" / "ncp2-rust7" / "Cargo.toml",
+        ROOT / "benchmarks" / "qualification" / "nest-host" / "Cargo.toml",
         work / "probe-target",
         examples=False,
         locked=True,

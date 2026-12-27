@@ -38,11 +38,73 @@ jobs:
           python -I scripts/check_markdown_links.py
           python -I scripts/check_agent_index.py
           python -I scripts/gen_diagrams.py --check
+          python -IB scripts/test_ncp2_consumers.py
+          python -OIB scripts/test_ncp2_consumers.py
+
+  exchange:
+    name: Go witness and local shared-memory exchange
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.89.0"
+          components: rustfmt, clippy
+      - name: Test the separate Go reader and cross-language exchanges
+        run: python -IB scripts/check_ncp2_go.py
+      - name: Test source-only IPC exchange and selector
+        run: |
+          python -m pip install --only-binary=:all: --disable-pip-version-check iceoryx2==0.11.0 flatbuffers==25.12.19
+          PYTHON=python bindings/iceoryx2/check.sh
+          cargo build --locked --manifest-path benchmarks/matched/rust/Cargo.toml
+          cargo build --locked --manifest-path benchmarks/qualification/nest-host/Cargo.toml --bins --examples
+
+  nest:
+    name: Python and Rust NEST owners (pilot)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11.13"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.88.0"
+          components: rustfmt, clippy
+      - name: Exercise the compiled owner, both networks and failure controls
+        working-directory: benchmarks/nest-campaign/rust-owner
+        env:
+          MPLBACKEND: Agg
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: nest-simulator==3.11.0 numpy==2.4.6 cython==3.3.2
+          export PYO3_PYTHON="$(command -v python)" CARGO_TARGET_DIR="$RUNNER_TEMP/nest-target"
+          cargo fmt --check
+          cargo test --locked
+          PYO3_BUILD_EXTENSION_MODULE=1 cargo clippy --locked --all-targets --all-features -- -D warnings
+          PYO3_BUILD_EXTENSION_MODULE=1 cargo build --locked
+          lib="$CARGO_TARGET_DIR/debug/libnest_owner.so"
+          python -IB run.py pilot "$RUNNER_TEMP/pilot" --lib "$lib" --nest-version 3.11.0
+          python -OIB run.py check-pilot "$RUNNER_TEMP/pilot" --lib "$lib" --nest-version 3.11.0
+          python -IB controls.py "$RUNNER_TEMP/pilot" --lib "$lib" --nest-version 3.11.0
+          python -OIB controls.py "$RUNNER_TEMP/pilot" --lib "$lib" --nest-version 3.11.0
 
   gate:
     name: ${{ matrix.os }}, Python ${{ matrix.python }}, Rust ${{ matrix.rust }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -74,13 +136,36 @@ jobs:
 
       - name: Install elan, which installs the Lean version in formal/lean-toolchain
         run: |
-          # elan v4.2.4 (commit 227caca); downloaded to a file so that a failed download stops the step
-          curl -sSfL -o "$RUNNER_TEMP/elan-init.sh" \
-            https://raw.githubusercontent.com/leanprover/elan/227caca133724d5516bee25c2aeb3e609478f2d8/elan-init.sh
-          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          # The upstream bootstrap script downloads the latest binary even at a pinned commit.
+          # Pin the binary instead. Lean itself is selected by formal/lean-toolchain.
+          case "$RUNNER_OS/$RUNNER_ARCH" in
+            Linux/X64) target=x86_64-unknown-linux-gnu; digest=797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4 ;;
+            macOS/ARM64) target=aarch64-apple-darwin; digest=168e74a381e01c4d6d322f04dc72ab08fec416cbfb3aaa7805f209231f61acf6 ;;
+            macOS/X64) target=x86_64-apple-darwin; digest=bc2d0b6e303237480fe03080469f758748775a3f84d84c979e6ecce0517f425e ;;
+            *) echo "No pinned elan for $RUNNER_OS/$RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o elan.tar.gz "https://github.com/leanprover/elan/releases/download/v4.5.0/elan-$target.tar.gz"
+          echo "$digest  elan.tar.gz" | shasum -a 256 -c -
+          tar xzf elan.tar.gz elan-init
+          ./elan-init -y --default-toolchain none --no-modify-path
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: NCP 2 gate
         env:
           PYTHON: python
         run: scripts/check_ncp2.sh
+
+      - name: Rebuild archives and test the installed wheels outside the checkout
+        if: runner.os == 'Linux' && matrix.rust == 'stable'
+        run: |
+          cd "$RUNNER_TEMP"
+          python -m venv builder
+          builder/bin/python -m pip install --disable-pip-version-check build==1.6.1
+          python -I "$GITHUB_WORKSPACE/scripts/build_ncp2_release.py" dist --python builder/bin/python --rust-sbom
+          (cd dist && sha256sum -c SHA256SUMS)
+          python -m venv consumer
+          consumer/bin/python -m pip install --disable-pip-version-check dist/*.whl eclipse-zenoh==1.10.2
+          consumer/bin/python -m pip check
+          consumer/bin/python -I -c 'import ncp_zenoh'
+          consumer/bin/python -I -m ncp conformance

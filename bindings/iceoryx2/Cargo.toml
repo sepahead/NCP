@@ -1,0 +1,43 @@
+[package]
+name = "sepahead-ncp-iceoryx2"
+version = "2.0.0-rc.8"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+description = "An optional same-host exchange channel for NCP 2"
+repository = "https://github.com/sepahead/NCP"
+publish = false
+
+[lib]
+name = "ncp_iceoryx2"
+
+[features]
+default = ["ipc"]
+ipc = ["dep:iceoryx2"]
+# Raw timing control on a distinct service, not part of the NCP protocol.
+benchmark = ["ipc"]
+
+[dependencies]
+sepahead-ncp-core = { path = "../../rust", version = "2.0.0-rc.8" }
+iceoryx2 = { optional = true, version = "=0.11.0", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[[example]]
+name = "exchange"
+required-features = ["ipc"]
+
+[[test]]
+name = "exchange"
+required-features = ["ipc"]
+
+[workspace]

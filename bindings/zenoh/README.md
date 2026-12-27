@@ -3,21 +3,25 @@
 This directory holds the Zenoh binding of [specification section 9.2](../../spec/NCP-2.md#92-zenoh-binding) for Python ([`python/`](python), package `sepahead-ncp-zenoh`, module `ncp_zenoh`) and Rust ([`rust/`](rust), crate `sepahead-ncp-zenoh`, library `ncp_zenoh`).
 Use this binding when closed-loop programs run on separate computers or over lossy networks. On one computer, pipes and Unix domain sockets (section 9.1) have fewer dependencies and lower latency.
 
-The binding is optional. NCP 2 core packages do not depend on Zenoh: the Python SDK uses only the standard library, and the Rust SDK keeps its five direct crates. Both binding packages are tested with Zenoh 1.10.2 and accept later 1.x releases. They use TCP and TLS links only (no QUIC, no shared memory, and no compression).
-Package versions are `2.0.0rc7` (Python) and `2.0.0-rc.7` (Rust), the release candidate of revision 7. Tagging and publication are owner actions.
+The binding is optional. NCP 2 core packages do not depend on Zenoh: the Python SDK uses only the standard library, and the Rust SDK keeps its five direct crates. Both binding packages are tested with Zenoh 1.10.2 and accept later 1.x releases. The Rust binding selects TCP and TLS only. The Python package uses a separate binary distribution. It cannot constrain sessions that the application constructs. The [dependency note](../../SECURITY.md#dependency-status) explains why the version in a lockfile is not enough.
+Package versions are `2.0.0rc8` (Python) and `2.0.0-rc.8` (Rust), the release candidate of revision 8. Tagging and publication are owner actions.
 
 ## How it works
 
 - An owner serves on the Zenoh key `ncp/x/<service>`. A client sends each request frame as a Zenoh query payload to that key, and the owner replies with the response frame. Wire frames are identical to byte-stream frames.
-- Because a network can lose messages, the client channel is *lossy*. If no reply arrives within the timeout (1 s by default), the client resends the identical request frame up to three times. The owner answers repeats with its kept response (rule 7.3.5), so each request runs at most once.
+- Because a network can lose messages, the client channel is *lossy*. If no reply arrives within the timeout (1 s by default), the client resends the identical request frame up to three times. The owner repeats the saved reply for its latest admitted request (rule 7.3.5). The at-most-one-start guarantee is for a positive-sequence wire request, not an application action.
 - A receiver drops damaged frames without replying. The client retries until timeout.
-- One service serves many sessions, with one owner per session identifier. A session idle for 10 minutes after its last response expires. Any request with `seq > 0` for a forgotten or restarted session receives `ended` with `session_expired`, so the client treats it as possibly executed (rule 9.2.7). Expiry must exceed the client's full retry window (4 s by default). Above 4,096 live sessions (`max_sessions`), `open` receives `rejected` with `refused`.
+- One service serves many sessions, with one owner per session identifier. A session idle for 10 minutes after its last response expires. An otherwise valid positive-sequence request for a forgotten session can receive `ended` with `session_expired` within the handshake bound. A larger request is dropped (rule 9.2.10). Either expiry or a timeout can follow a start. Expiry must exceed the client's full retry window (4 s by default). Above 4,096 live sessions (`max_sessions`), `open` receives `rejected` with `refused`.
 - Streams travel as Zenoh publications on `ncp/s/<name>`. Subscribers verify them with core `Subscriber`, which reports lost, repeated, and changed messages.
 - Service and stream names are Zenoh keys without wildcards: segments of letters, digits, `_`, `.`, and `-`, separated by `/`.
 - The server checks each frame's digest or HMAC before parsing or routing (section 3, rule 5). Frames for unknown sessions use the 64 KiB handshake bound (rule 9.2.10). Oversize frames get no reply.
 - Each session runs in its own thread (rule 9.2.8). A slow step in one session does not block other sessions, so the [rounds profile](../../spec/NCP-2-ROUNDS.md) runs over Zenoh. Within one session, requests execute serially in arrival order. An active in-flight session never expires.
 - `stop(grace)` follows rule 9.2.9: rules 7.3.1 to 7.3.9 remain active so kept requests still receive kept replies, new `open` frames get `rejected` (`refused`), and newly admissible requests get `ended` (`shutdown`) without running. After `grace` seconds, the server undeclares the service.
 - A step slower than one client timeout is not a failure: the client retries, and the owner returns its kept response once execution finishes. Because the client stops after its last retry (4 s by default), configure a longer timeout for long steps, such as `ZenohChannel(session, service, timeout=30)` in Python or `.with_timeout(Duration::from_secs(30))` in Rust. The Zenoh query timeout scales automatically to `max(10 s, channel timeout)`.
+
+Each successful send starts one monotonic response budget. An ignored frame does **not** restart it. In `call_all`, time waiting for other channels counts too. At expiry no new dequeue starts, even if a matching reply is queued. An exact resend starts another budget and can accept a matching earlier reply. The Python client's explicit timeout can override the channel wait but cannot extend the underlying query. Set the channel timeout for long waits too.
+
+This budget does not bound submission, parsing, scheduling or application completion. Use the [checked owner](../../docs/design/checked-calls.md) for an admission lease. Neither mechanism authorizes a retry in a new opening.
 
 ## Use it
 
@@ -60,7 +64,7 @@ server.stop(std::time::Duration::from_secs(1));
 ## Networks that are not trusted
 
 Rule 9.2.6 requires TLS with client certificates and Zenoh access control on such networks.
-`secure_config` (Python) and `secure_config` with `TlsFiles` (Rust) write a configuration with TLS links only, a certificate on both sides of each link (mutual TLS), names checked on connect, and no multicast scouting.
+`secure_config` (Python) and `secure_config` with `TlsFiles` (Rust) write a configuration with TLS links only, a certificate on both sides of each link (mutual TLS), names checked on connect, and no multicast scouting or gossip. Python also explicitly disables unicast and multicast compression.
 Add access control on both sides before you open the sessions.
 On the owner's side, this example lets only the client whose certificate has the common name `host-a` use the service `lab/nest`:
 
@@ -100,12 +104,12 @@ NCP checks message integrity, while Zenoh TLS and access control decide which pe
 
 - A session with binary attachments produces a transcript that verifies offline.
 - Lost replies and lost queries retry cleanly, and every step runs once.
-- Damaged frames get no reply and the session continues. Unknown sessions return `session_expired` for `seq > 0` and `not_open` for non-`open` frames at `seq = 0`.
+- Damaged frames get no reply and the session continues. For valid frames within 65,536 bytes, unknown sessions return `session_expired` for `seq > 0` and `not_open` for non-`open` frames at `seq = 0`.
 - After an owner restart, an earlier step reports as possibly executed. Repeated declined requests receive identical answers, validation failures end only their own session, deeply nested payloads drop safely, excess sessions get `refused`, and rejected `open` frames keep no session.
 - Sessions are isolated: one slow step does not block other sessions, and a failing handler ends only its own session as possibly executed.
 - Closing a session invokes `owner.finish` immediately while retaining the cached `close` reply for retries.
 - Stopping a server answers kept requests with kept replies, later requests with `shutdown`, and new `open` frames with `refused`, then undeclares the service.
-- Forgotten sessions return `session_expired` without running the request. Active steps longer than idle expiry stay alive.
+- Forgotten sessions can return `session_expired` for a small request. A large expired request can time out instead. Active steps longer than idle expiry stay alive.
 - Subscribers accept ordered stream messages.
 - Mutual TLS admits CA-signed clients and rejects untrusted CAs. Owner access control admits only named clients, and client access control admits only the named owner (blocking same-CA impostors).
 - Cross-language interoperability (Python client to Rust owner and Rust client to Python owner) passes with lost replies.

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="985" viewBox="0 0 1600 985" role="img" aria-labelledby="ncp2-frame-title ncp2-frame-desc">
 <title id="ncp2-frame-title">One NCP 2 frame</title>
-<desc id="ncp2-frame-desc">A frame has a 12-byte header, the JSON text, binary attachments, and a 32-byte SHA-256 digest of all bytes before it. The digest is the frame's identity; a receiver checks it before parsing. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
+<desc id="ncp2-frame-desc">A frame has a 12-byte header, padded JSON, attachments and a 32-byte digest or authentication code. Verify the digest before parsing the message. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
 <marker id="ncp2-frame-arrow-muted" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#595751"/></marker>
@@ -84,6 +84,6 @@
 <text x="1224" y="693" class="r" font-size="25" fill="#111110">reply by this identity.</text>
 <text x="84" y="820" class="s" font-size="24" fill="#595751" font-weight="600">WHY ONE FINGERPRINT</text>
 <text x="84" y="858" class="r" font-size="25" fill="#111110">Check the digest before parsing the text. A mismatch stops the frame. The argument assumes that all changes are detected. Only</text>
-<text x="84" y="891" class="r" font-size="25" fill="#111110">an unauthenticated, protected pipe or Unix socket may omit the comparison. The limit at opening ranges from 64 KiB to 64 MiB,</text>
-<text x="84" y="924" class="r" font-size="25" fill="#111110">with 1 MiB as the default.</text>
+<text x="84" y="891" class="r" font-size="25" fill="#111110">an unauthenticated, protected pipe or Unix socket may omit the comparison. The handshake limit is 64 KiB. The session limit is</text>
+<text x="84" y="924" class="r" font-size="25" fill="#111110">64 KiB to 64 MiB. The default is 1 MiB.</text>
 </svg>

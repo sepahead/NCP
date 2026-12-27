@@ -5,7 +5,7 @@ It uses only the Python standard library.
 
 - Distribution name: `sepahead-ncp`. Import name: `ncp`.
 - Python 3.11 or later. NumPy is optional: the SDK sends NumPy arrays as typed attachments when NumPy is installed.
-- Version `2.0.0rc7`: the release candidate of revision 7 of the specification. `ncp.IMPLEMENTATION` names it in every `open` response and transcript header.
+- Version `2.0.0rc8`: the release candidate of revision 8 of the specification. `ncp.IMPLEMENTATION` names it in every `open` response and transcript header.
 
 Install it from a checkout of this repository:
 
@@ -66,7 +66,9 @@ with ncp.Client(ncp.spawn([sys.executable, "owner.py"]), contract) as client:
 
 `validate` must not change state: a declined request leaves the application unchanged.
 To decline a valid request that current state does not permit, raise `ncp.Declined("busy", code="conflict", reason="world.busy")`. A reason is a machine-readable name. List each operation's allowed reasons in its contract under `"ncp.reasons": ["world.busy"]`, and the owner returns no other application reason for that operation. Act on `code` and `reason`, never on `detail` (which is for human readers).
-`execute` runs each admitted request at most once, even when the client sends a request again after a lost response.
+`execute` starts at most once for each exact positive-sequence request under the [exchange assumptions](https://github.com/sepahead/NCP/blob/main/spec/NCP-2.md#77-properties).
+The owner serializes its transition. A terminal result is kept for duplicates. If the owner cannot retain a reply it retires the opening.
+Use one `Owner` per opening. Synchronize access to every shared mutable kernel separately. Do not call back into the same owner from a handler.
 The `with` block opens and closes the session. Closing the channel returned by `spawn` terminates the child process.
 
 ## Outcomes
@@ -82,6 +84,8 @@ The `with` block opens and closes the session. Closing the channel returned by `
 
 A request is possibly executed (`UNKNOWN`) only when the client cannot know: a time limit passed, the connection closed, the owner failed or forgot the session, or the owner lost the session and a delayed copy of `open` opened it again (rule 7.6.4).
 At most one request of a session is possibly executed, and it is the last one.
+For a split call, retain the token from `start`. Closing before `finish` cannot undo a send. An abandoned call keeps its request identity and has an unknown outcome.
+A successful result is evidence of execution, not a durable commitment or permission to apply another action.
 
 ## Arrays
 
@@ -94,6 +98,8 @@ result = client.call("set_rates", {"rates": rates})
 ```
 
 A received array is an `ncp.Array` whose `data` is a view of the frame, without a copy.
+A noncontiguous input is packed once in logical C order. Do not mutate a borrowed buffer during use.
+An empty array can have a nonempty shape, such as `[3, 0]`.
 `tolist()` gives a list, and `to_numpy()` a NumPy array.
 The types are `u8`, `i8`, `u16`, `i16`, `u32`, `i32`, `u64`, `i64`, `f32`, and `f64`, little-endian.
 
@@ -103,6 +109,12 @@ A contract can give each operation a `request` and a `result` schema, and each s
 The owner declines a request whose body does not match its schema with `body_invalid`, before it calls `validate`.
 `python -m ncp id contract.json` checks a contract and prints its identity.
 An owner can serve several contracts of one application, for example two versions during an upgrade: `ncp.Owner([old, new], handler)`.
+
+## Checked calls and shared simulations
+
+- `from ncp.calls import CallStream, CheckedOwner` selects the optional [typed call mode](https://github.com/sepahead/NCP/blob/main/docs/design/checked-calls.md). Both ends must agree. Base exchanges check request schemas but do not impose result checks on clients. The driver checks each reply and bounds queued and active work by count and bytes. Its owner-issued lease bounds an admission decision, not completion.
+- `from ncp.topology import Owner, Port, Route, Topology` selects the [local scheduler](https://github.com/sepahead/NCP/blob/main/python/examples/topology.md). This `Owner` is a scheduling registration, not the exchange handler `ncp.Owner`. Combine all routes for one mutable kernel or world before registering it.
+- Use the optional [local shared-memory adapter](https://github.com/sepahead/NCP/blob/main/bindings/iceoryx2/README.md) for a trusted Python client and a Rust owner. Select a transport before `open`. Do not switch it to recover an outstanding call.
 
 ## Connections
 
@@ -141,9 +153,14 @@ result = client.call("act", {"ncp.round": {"agent": "drone-1", "round": k}, "thr
 record = ncp.RoundRecord.of(result, "drone-1")  # checks that the round applied this request
 ```
 
-For one simulation that steps through ticks, `ncp.Lockstep` and `ncp.LockstepClient` implement revision 5 of the [lockstep profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-LOCKSTEP.md). Each step names its target tick, and one opening at a time holds the ticks. After a lost session, a new session takes the ticks with `ncp.lockstep.take`, whose response tells the client whether its last step ran. A delayed copy of that step can no longer run, and a copy of an old `open` takes nothing.
+Use `ncp.rounds.RequestStep(callback)` when the application needs the original request identities and typed inputs as well as the member names. Each valid receipt refers to its own opening and batch. A missed member is excluded from later rounds in revision 3.
+For a [separate receipt contract](https://github.com/sepahead/NCP/blob/main/docs/NCP-2-ROUND-RECEIPTS.md), import `ncp.receipts` and pin the member on the owner side with `owner_for`. A query does not repeat the step. Evidence is bounded and does not survive an owner restart.
+
+For one simulation that steps through ticks, `ncp.Lockstep` and `ncp.LockstepClient` implement revision 5 of the [lockstep profile](https://github.com/sepahead/NCP/blob/main/spec/NCP-2-LOCKSTEP.md). Each step names its target tick, and one opening at a time holds the ticks. After a lost session, a new session takes the ticks with `ncp.lockstep.take`, whose response can resolve some uncertain starts. A delayed copy of that step can no longer run, and a copy of an old `open` takes nothing.
 Open the client with `features={ncp.lockstep.FEATURE: ncp.lockstep.PARAMETERS}`. `LockstepClient.recover` returns `Executed.YES`, `NO`, or `UNKNOWN`, and continues in the new session in each case. Call `LockstepClient.take()` to take the ticks again in the same session after a decline with reason `ncp.lockstep.holder`.
-The clock has a history identity. To restore a saved clock after a restart, pass `tick=`, `state=`, `request=`, and `term=`. Pass `history=` only when no step started after that clock was saved (for example, when the application records step start first). Otherwise, the owner draws a new history identity so a client that lost a step gets no verdict rather than a false "did not run". Serve read-only monitors with `lockstep.reader()`, for example on a second socket: monitors read the clock and cannot take the ticks.
+`clock()` is a monitor read. `try_checkpoint(copy_state)` returns a clock and a matching snapshot only between transitions. It returns `None` when busy.
+On restore, supply the matching tick, state digest and last request identity. Reuse `history=` only when the saved prefix accounts for **every** start, including failed and in-flight work, and there was no later start. Otherwise draw a new history. The new history prevents a false negative. Even then an exact tick and request match can show a start.
+Serve read-only monitors with `lockstep.reader()`. They cannot take the ticks.
 Make `Lockstep` the outermost handler of the owner. It holds a lock from validating a take or step until execution finishes, so an outer handler that declines after validation leaves later takes and steps waiting. Other operations and the application's `open` run without that lock.
 
 ## Streams
@@ -171,7 +188,9 @@ report = ncp.verify_transcript("run-17.ncpt")  # report.ok, report.sessions, rep
 ```
 
 `python -m ncp verify run-17.ncpt` does the same from the command line, and `python -m ncp inspect` prints a transcript.
-A tap gives each record to the operating system before the frame is sent, so the transcript keeps every record up to a crash of the recording program.
+Use `ncp.transcript.verify_with_openings(path)` or `python -m ncp verify --json FILE` for per-opening evidence.
+The owner has a closure obligation for each observed opening; a client follows only its selected chain.
+A tap gives an outgoing record to the operating system before sending. This is not a durable start log or proof of peer delivery.
 `Tap(path, buffered=True)` collects records in a buffer of 1 MiB instead: one system call fewer for each frame, but a crash loses the records in the buffer.
 With `key=`, the chain is an HMAC, and only a holder of the key can verify or extend it.
 

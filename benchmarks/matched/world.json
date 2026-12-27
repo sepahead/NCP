@@ -1,0 +1,1 @@
+{"ncp_contract":1,"application":"world","version":"1","operations":{"step":{"ncp.schema":{"request":{"type":"array","items":{"type":"integer"}},"result":{"type":"array","items":{"type":"integer"}}}}},"streams":{}}

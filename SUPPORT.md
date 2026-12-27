@@ -1,7 +1,7 @@
 # Support
 
 NCP is research software maintained by **Sepehr Mahmoudian** (**@sepahead**).
-Repository HEAD is the NCP 2 release candidate (revision 7); it is not tagged or
+Repository HEAD is the NCP 2 release candidate (revision 8); it is not tagged or
 published. Do not use support responses as security, safety, interoperability, or
 release certification.
 

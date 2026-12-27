@@ -50,13 +50,22 @@ def _show(message: dict[str, Any], limit: int) -> str:
 
 
 def verify(arguments: argparse.Namespace) -> int:
-    report = T.verify(arguments.file, key=_key(arguments.key_file))
+    report, openings = T.verify_with_openings(arguments.file, key=_key(arguments.key_file))
     if arguments.json:
-        print(json.dumps(K.transcript_summary(report) | {"problems": report.problems}, indent=1))
+        evidence = [
+            {"session": item.session, "root": item.root, "nonce": item.nonce, "kept": item.kept,
+             "high": item.high, "status": item.status, "end_code": item.end_code}
+            for item in openings
+        ]
+        print(json.dumps(K.transcript_summary(report) | {"problems": report.problems, "openings": evidence}, indent=1))
         return 0 if report.ok else 1
     print(f"transcript version {report.version}, {report.records} records, "
           f"{'closed' if report.closed else 'not closed'}, chain "
           f"{ {True: 'verified', False: 'BROKEN', None: 'not checked'}[report.chain_ok] }")
+    for item in openings:
+        nonce = (f"nonce {item.nonce}" if item.nonce is not None
+                 else "historical opening without nonce; distinct restarts cannot be verified")
+        print(f"opening {item.root}: {item.status}, high {item.high}, {nonce}")
     for problem in report.problems:
         print(f"  problem: {problem}")
     for session in report.sessions.values():

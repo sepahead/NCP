@@ -45,10 +45,10 @@ index names, update the index and run `python3 scripts/check_agent_index.py`.
 This repository holds NCP 2 only. Historical NCP 1 code and evidence remain in
 Git history and under the `v0.8.0`, `sdk-v1.0.0`, and `sdk-v1.0.1` tags.
 
-NCP 2 is a release candidate: revision 7 of [`spec/NCP-2.md`](spec/NCP-2.md),
+NCP 2 is a release candidate: revision 8 of [`spec/NCP-2.md`](spec/NCP-2.md),
 with the profiles [`spec/NCP-2-ROUNDS.md`](spec/NCP-2-ROUNDS.md) and
 [`spec/NCP-2-LOCKSTEP.md`](spec/NCP-2-LOCKSTEP.md), and packages of the release
-candidate version `2.0.0rc7` (Python) and `2.0.0-rc.7` (Rust). It is not tagged
+candidate version `2.0.0rc8` (Python) and `2.0.0-rc.8` (Rust). It is not tagged
 and not published. Do not state that the candidate is published, signed,
 production-ready, or externally certified.
 
@@ -135,6 +135,8 @@ Run focused checks while you edit, and run the complete local gates before pushi
 
 - `scripts/check_ncp2.sh` — rules, requirements, generated vectors, measurements, Rust core (`fmt`, `clippy`, `test`, `examples`), Python SDK, conformance scenarios, exhaustive model checks, Lean 4 proofs & mutant sensitivity, Lean-to-SDK oracles, and 200,000 differential fuzz frames.
 - `scripts/check_ncp2_zenoh.sh` — Rust and Python Zenoh bindings, cross-language tests, mTLS, and ACL tests.
+- `bindings/iceoryx2/check.sh` — local process exchanges with the [optional binding](bindings/iceoryx2/README.md) and the pre-opening selector.
+- `python3 -IB scripts/check_ncp2_go.py` — the [Go witness](conformance/go/README.md), its race checks, shared corpus and Go and Rust pipe exchanges. Use a supported 64-bit Go toolchain.
 - `scripts/check_ncp2_advisories.sh` — `cargo-deny` RustSec advisories, licenses, sources, and banned features (with compression-ban self-test).
 - `python3 scripts/check_markdown_links.py --self-test && python3 scripts/check_markdown_links.py` — Markdown links and wording policy.
 - `python3 scripts/gen_diagrams.py --check` — NCP 2 SVG diagram parity and accessibility contract.

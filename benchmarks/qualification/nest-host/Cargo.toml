@@ -1,0 +1,28 @@
+# Candidate builds use the original NEST sources, not their frozen resolver graph.
+[package]
+name = "ncp2-nest-host7"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ncp = { package = "sepahead-ncp-core", path = "../../../rust" }
+serde_json = "=1.0.157"
+
+[[bin]]
+name = "clock-probe"
+path = "../../nest-campaign/harness/ncp2-rust7/src/bin/clock-probe.rs"
+
+[[bin]]
+name = "ncp2-nest-host7"
+path = "../../nest-campaign/harness/ncp2-rust7/src/main.rs"
+
+[[bin]]
+name = "ncp2-nest-host6"
+path = "../../nest-campaign/harness/ncp2-rust7/src/bin/ncp2-nest-host6.rs"
+
+[[example]]
+name = "by_reply"
+path = "../../nest-campaign/harness/ncp2-rust7/examples/by_reply.rs"
+
+[workspace]

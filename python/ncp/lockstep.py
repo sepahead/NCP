@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import secrets
 import threading
-from collections.abc import Iterable
-from typing import Any
+from collections.abc import Callable, Iterable
+from functools import wraps
+from typing import Any, Concatenate, ParamSpec, TypeVar
 
 from . import frame as F
 from .client import Client, Ended, Result, UsageError
@@ -37,6 +38,7 @@ TAKE_ATTEMPTS = 3
 MAX_TERM = MAX_TICK = F.MAX_INTEGER
 # The default state digest of a new Lockstep: the application's digest of its state now.
 _INITIAL: Any = object()
+_Snapshot = TypeVar("_Snapshot")
 
 # The reasons of the declines of the profile (profile, rule 5.8; specification, section 7.5).
 TERM_MOVED = "ncp.lockstep.term"  # conflict; facts {"term": E}
@@ -100,11 +102,11 @@ class Lockstep:
     socket for monitors (profile, rule 3.5).
 
     `tick`, `state`, `request`, `term`, and `history` restore a clock that the application saved
-    (profile, rule 5.7). Pass `history` only if no step started after that clock was saved: then
-    a client that lost a step learns that it did not run. Otherwise, and by default, the owner draws
-    a new history identity, and such a client gets no verdict instead of a false one. Without
-    `state`, the clock starts with the application's digest of its state now, from `state()`, or
-    None if the application has no `state`.
+    (profile, rule 5.7). Pass `history` only with evidence that the saved clock and state include
+    every start, including failures and any step already in flight, and no later start was possible.
+    Otherwise omit `history`. The default is a fresh identity, which prevents a false negative.
+    Without `state`, the clock starts with the digest from the application's `state()` method,
+    or None if the application has no `state`.
 
     Only the opening whose take succeeded last can step (profile, rule 5.3): `holder` is the
     nonce of that opening, and `term` counts the takes. A session identifier does not name one
@@ -157,8 +159,8 @@ class Lockstep:
         self._local = threading.local()
 
     def clock(self) -> dict[str, Any]:
-        """The tick, the state digest, the request that produced the tick, the term, and the history
-        identity."""
+        """A monitor report, not a checkpoint. It can still show the prior tick while
+        application code runs. Use `try_checkpoint` for a matching state and clock."""
         with self._clock:
             return {
                 "tick": self.tick,
@@ -167,6 +169,21 @@ class Lockstep:
                 "term": self.term,
                 "history": self.history,
             }
+
+    def try_checkpoint(self, snapshot: Callable[[Any], _Snapshot]) -> tuple[dict[str, Any], _Snapshot] | None:
+        """Copy the clock and state between steps or return None if the clock is busy.
+
+        `snapshot(handler)` must return an independent copy without calling back into the
+        stepper. The cut is in memory. It neither saves durably nor prevents later starts.
+        Restore the history only with evidence that every start through restart, including
+        failed steps, is in that cut. Otherwise omit `history` when restoring the clock.
+        """
+        if not self._lock.acquire(blocking=False):
+            return None
+        try:
+            return self.clock(), snapshot(self.handler)
+        finally:
+            self._lock.release()
 
     def reader(self) -> _Reader:
         """A handler that serves this clock to openings that may only read it (profile, rule 3.5)."""
@@ -280,8 +297,10 @@ class Lockstep:
                 failure = error
             try:
                 state = getattr(self.handler, "state", lambda: None)()
-            except Exception as error:  # noqa: BLE001 - the digest is then unknown
-                state, failure = None, failure or error
+            except BaseException as error:  # the digest is then unknown, but the step started
+                state = None
+                if failure is None or not isinstance(error, Exception):
+                    failure = error
             valid = _state_ok(state)
             with self._clock:
                 self.tick += 1
@@ -331,6 +350,27 @@ class _Reader:
         self.lockstep.close(reason)
 
 
+_P = ParamSpec("_P")
+_T = TypeVar("_T")
+
+
+def _exclusive(
+    operation: Callable[Concatenate[LockstepClient, _P], _T],
+) -> Callable[Concatenate[LockstepClient, _P], _T]:
+    # The core exchange can finish before its caller has checked and published the tick.
+    # A concurrent take or recovery must not replace the clock in that interval.
+    @wraps(operation)
+    def run(self: LockstepClient, /, *args: _P.args, **kwargs: _P.kwargs) -> _T:
+        if not self._busy.acquire(blocking=False):
+            raise UsageError("a lockstep operation is in progress")
+        try:
+            return operation(self, *args, **kwargs)
+        finally:
+            self._busy.release()
+
+    return run
+
+
 class LockstepClient:
     """A client of a lockstep owner: it takes the ticks, adds the tick and the state to each step,
     and learns after a lost session whether its last step ran.
@@ -338,18 +378,22 @@ class LockstepClient:
     Open `client` with the feature:
     `ncp.Client(channel, contract, features={ncp.lockstep.FEATURE: ncp.lockstep.PARAMETERS})`.
     The constructor opens the session if it is not open yet, and takes the ticks.
+    Do not use the wrapped client separately. An overlapping `take`, `step` or `recover`
+    on this wrapper raises `UsageError` before sending anything.
     """
 
     def __init__(self, client: Client) -> None:
         if not client.opened:
             client.open()
         self.client = client
+        self._busy = threading.Lock()
         # The clock as the client knows it, and the term that the owner told last in this session
         # (rule 4.1).
         (self.tick, self.state, self.request, self.history), self.term = take(client)
         # The tick and the request identity of a step that is possibly executed.
         self.uncertain: tuple[int, str | None] | None = None
 
+    @_exclusive
     def take(self) -> None:
         """Take the ticks again in this session, with the term that the owner told last: for
         example after a step that was declined with the reason `ncp.lockstep.holder` (rule 6.4)."""
@@ -364,6 +408,7 @@ class LockstepClient:
                     self.term = told
             raise
 
+    @_exclusive
     def step(self, op: str, body: dict[str, Any]) -> Result:
         """Send one lockstep step. If the call ends with the step possibly executed, `uncertain`
         holds its tick and request identity; call `recover` with a new client."""
@@ -413,6 +458,7 @@ class LockstepClient:
         self.tick, self.state, self.request = member["tick"], member["state"], member["request"]
         return result
 
+    @_exclusive
     def recover(self, client: Client) -> Executed:
         """Continue with `client`, a new session to the same owner, after a step that is possibly
         executed. Return YES if that step ran, and NO if it did not and never will. Return UNKNOWN

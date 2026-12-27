@@ -116,7 +116,7 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "sepahead-ncp-core"
-version = "2.0.0-rc.7"
+version = "2.0.0-rc.8"
 dependencies = [
  "getrandom",
  "serde",

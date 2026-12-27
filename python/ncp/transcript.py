@@ -17,7 +17,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, Literal
 
 from . import frame as F
 from .frame import FrameError
@@ -290,13 +290,13 @@ def read(path: str | os.PathLike[str], *, key: bytes | None = None) -> Transcrip
 @dataclass
 class SessionReport:
     session: str
-    role: str  # "client" or "owner", from the direction of the open request
-    requests: int = 0  # admitted requests: ok, declined, or ended with a request named
+    role: str  # "client" or "owner", from the direction of the first exchange record
+    requests: int = 0  # distinct admissions, excluding late client observations
     declined: int = 0
     rejected: int = 0
     repeats: int = 0  # copies of a request, and copies of a response
     complete: bool = False
-    ended: str | None = None
+    ended: str | None = None  # no single ending code across multiple owner openings
     problems: list[str] = field(default_factory=list)
 
 
@@ -336,18 +336,75 @@ class Report:
 
 
 @dataclass(slots=True)
-class _SessionState:
-    """Mutable verification state for one exchange session."""
+class OpeningReport:
+    """Evidence for one distinct successful open, not a claim about a live connection.
 
-    # request_id -> (seq, op, in_order) for every request still awaiting a response
-    pending: dict[str, tuple[int, str, bool]] = field(default_factory=dict)
-    last_pending: str | None = None
-    last: str | None = None
-    next_seq: int = 0
-    seen: set[str] = field(default_factory=set)
-    terminal: bool = False
-    has_open: bool = False
-    has_close_ok: bool = False
+    `status` is open (no end observed), closed (ok to close), ended, or unselected
+    (a different opening observed by a client after it left the open exchange).
+    `kept` is the last admitted response identity on this recorded chain.
+    A missing `nonce` marks a historical version 1 recording. It gives no
+    evidence that openings across restarts were distinct.
+    """
+
+    session: str
+    root: str
+    kept: str
+    high: int = 0
+    status: Literal["open", "closed", "ended", "unselected"] = "open"
+    end_code: str | None = None  # includes a positive-sequence rejection at the client
+    nonce: str | None = None
+
+    def _end(self, code: str) -> None:
+        if self.status == "open":
+            self.status, self.end_code = "ended", code
+
+
+@dataclass(slots=True)
+class _Request:
+    seq: int
+    op: str
+    ack: str | None
+    foreign: bool
+    owed: int = 0
+    eligible: int = 0
+    answered: bool = False  # positive-sequence admitted answer, never a rejection
+    shutdown: bool = False
+
+    def consume(self, needs_predecessor: bool) -> bool:
+        # Copies can arrive on different connections. A non-admission can account for
+        # an early copy; preserve later eligible copies for a possible admission.
+        self.owed -= 1
+        available = self.eligible > 0
+        if needs_predecessor and available:
+            self.eligible -= 1
+        else:
+            self.eligible = min(self.eligible, self.owed)
+        return available
+
+
+@dataclass(slots=True)
+class _SessionState:
+    requests: dict[str, _Request] = field(default_factory=dict)
+    openings: list[OpeningReport] = field(default_factory=list)
+    # Each selected opening has exactly one current response. A new admission
+    # consumes its predecessor. Replays do not put a spent predecessor back.
+    tips: dict[str, OpeningReport] = field(default_factory=dict)
+    stopping: set[str] = field(default_factory=set)
+    client_pending: str | None = None
+    client_done: bool = False
+
+    def follows(self, request: _Request, *, shutdown: bool = False) -> bool:
+        if request.foreign:
+            return False
+        if request.seq == 0:
+            return request.op == "open" and request.ack is None and not shutdown
+        tip = self.tips.get(request.ack or "")
+        return (
+            tip is not None
+            and (tip.status == "open" or (shutdown and tip.kept in self.stopping))
+            and request.seq == tip.high + 1
+            and request.op != "open"
+        )
 
 
 class _Verifier:
@@ -356,17 +413,15 @@ class _Verifier:
     def __init__(self, version: int, header: dict[str, Any] | None) -> None:
         self.report = Report(version, header)
         self.sessions: dict[str, _SessionState] = {}
-        self.answers: dict[str, str] = {}
-        self.open_nonces: dict[str, dict[str, str]] = {}
-        self.open_arrivals: dict[str, int] = {}
+        self.responses: set[str] = set()
+        self.nonces: set[str] = set()
         self.streams: dict[str, tuple[int, str, bool]] = {}
 
-    def _session(self, session: str) -> _SessionState:
-        state = self.sessions.get(session)
-        if state is None:
-            state = _SessionState()
-            self.sessions[session] = state
-        return state
+    def _session(self, session: str, role: str) -> tuple[SessionReport, _SessionState]:
+        if session not in self.sessions:
+            self.sessions[session] = _SessionState()
+            self.report.sessions[session] = SessionReport(session, role)
+        return self.report.sessions[session], self.sessions[session]
 
     @staticmethod
     def _check_response_direction(entry: SessionReport, index: int, record: Record) -> None:
@@ -375,198 +430,189 @@ class _Verifier:
             entry.problems.append(f"record {index}: a response in the direction of the other role")
 
     def request(self, index: int, record: Record, decoded: F.Decoded) -> None:
-        message = decoded.message
-        session, seq = message["session"], message["seq"]
-        if seq == 0 and message.get("op") == "open":
-            self.open_arrivals[decoded.identity] = self.open_arrivals.get(decoded.identity, 0) + 1
+        message, identity = decoded.message, decoded.identity
         role = "client" if record.kind == SENT else "owner"
-        entry = self.report.sessions.get(session)
-        if entry is None:
-            entry = self.report.sessions[session] = SessionReport(session, role)
+        entry, state = self._session(message["session"], role)
         if role != entry.role:
             entry.problems.append(f"record {index}: a request in the direction of the other role")
-        state = self._session(session)
-        if decoded.identity in state.pending:
-            entry.repeats += 1
             return
-        if any(p_seq == seq for p_seq, _, _ in state.pending.values()):
-            entry.problems.append(f"seq {seq}: two different requests outstanding")
-            return
-        if decoded.identity in state.seen:
-            entry.repeats += 1  # a delayed copy of an earlier request (or repeated open on another opening)
-            return
-        disorder = []
-        if message["ncp"] != PROTOCOL:
-            disorder.append(f"seq {seq}: protocol version {message['ncp']} is not {PROTOCOL}")
-        elif state.terminal:
-            disorder.append(f"seq {seq}: request after the session ended")
+        seq = message["seq"]
+        request = state.requests.get(identity)
+        if request is None:
+            # Section 6.1 puts no constraints on op or ack in a foreign request.
+            request = state.requests[identity] = (
+                _Request(seq, "", None, True) if message["ncp"] != PROTOCOL
+                else _Request(seq, message["op"], message["ack"], False)
+            )
         else:
-            if seq != state.next_seq:
-                disorder.append(f"seq {seq}: expected {state.next_seq}")
-            if seq == 0:
-                if message["op"] != "open" or message["ack"] is not None:
-                    disorder.append("seq 0 is not an open without ack")
-            elif message["ack"] != state.last:
-                disorder.append(f"seq {seq}: ack does not name the previous response")
+            entry.repeats += 1
         if role == "client":
-            entry.problems.extend(disorder)  # the recorder's own request
-        # An owner receives what a client sends; it must not admit a request out of order, and
-        # response() checks that.
-        state.seen.add(decoded.identity)
-        op = message["op"] if type(message.get("op")) is str else ""
-        state.pending[decoded.identity] = (seq, op, not disorder)
-        state.last_pending = decoded.identity
+            if state.client_pending == identity:
+                return  # one answer suffices for all retries while this request waits
+            if state.client_pending is not None:
+                entry.problems.append(f"seq {seq}: two different requests outstanding")
+                return
+            if state.client_done or (seq == 0 and state.tips) or not state.follows(request):
+                entry.problems.append(f"seq {seq}: the client sent a request out of order")
+            state.client_pending = identity
+        request.owed += 1
+        if request.answered or state.follows(request, shutdown=seq > 0):
+            request.eligible += 1
 
     def _nameless_response(self, index: int, record: Record, message: dict[str, Any]) -> None:
-        """Handle a response that names no request: bad_frame or shutdown (section 6.2)."""
-        code = message["code"]
-        body = message["body"]
-        has_session = "session" in body
-        has_kept = "kept" in body
-        if has_session or has_kept:
-            bound_session = body.get("session")
-            bound_kept = body.get("kept")
-            if not (has_session and has_kept and is_session(bound_session) and is_identity(bound_kept)):
-                self.report.problems.append(f"record {index}: a {code} response has an invalid session binding")
-                return
-            entry = self.report.sessions.get(bound_session)
-            if entry is None:
-                self.report.problems.append(f"record {index}: a {code} response names an unknown session")
-                return
-            self._check_response_direction(entry, index, record)
-            state = self._session(bound_session)
-            if state.last != bound_kept:
-                entry.problems.append(f"record {index}: a {code} response does not name the last kept response")
-            if state.last_pending is not None:
-                state.pending.pop(state.last_pending, None)
-            state.terminal = True
-            entry.ended = code
+        code, body = message["code"], message["body"]
+        if code not in ("bad_frame", "shutdown"):
+            self.report.problems.append(f"record {index}: invalid nameless response")
             return
-        outstanding = [session for session, state in self.sessions.items() if state.pending]
-        if len(outstanding) == 1:
-            owner = outstanding[0]
-            entry = self.report.sessions[owner]
-            state = self.sessions[owner]
-            self._check_response_direction(entry, index, record)
-            if state.last is not None:
-                entry.problems.append(f"record {index}: a {code} response does not bind to the open session")
-            if state.last_pending is not None:
-                state.pending.pop(state.last_pending, None)
-            state.terminal = True
-            entry.ended = code
-            return
-        if not outstanding:
-            active = [
-                session
-                for session, state in self.sessions.items()
-                if state.last is not None and not state.has_close_ok and not state.terminal
-            ]
-            if active:
+        if not body:
+            # No session or connection identifier: never use this to clear a request.
+            if any(t.status == "open" for s in self.sessions.values() for t in s.tips.values()):
                 self.report.problems.append(f"record {index}: an unbound {code} response while a session is open")
-                return
-            if len(self.report.sessions) == 1:
-                entry = next(iter(self.report.sessions.values()))
-                self._check_response_direction(entry, index, record)
+            elif len(self.report.sessions) == 1:
+                self._check_response_direction(next(iter(self.report.sessions.values())), index, record)
             return
-        self.report.problems.append(f"record {index}: a {code} response that no single session awaits")
+        session, kept = body.get("session"), body.get("kept")
+        if not (is_session(session) and is_identity(kept)):
+            self.report.problems.append(f"record {index}: a {code} response has an invalid session binding")
+            return
+        entry = self.report.sessions.get(session)
+        if entry is None:
+            self.report.problems.append(f"record {index}: a {code} response names an unknown session")
+            return
+        self._check_response_direction(entry, index, record)
+        state = self.sessions[session]
+        tip = state.tips.get(kept)
+        if tip is None:
+            entry.problems.append(f"record {index}: a {code} response does not name a current kept response")
+            return
+        if entry.role == "client":
+            if state.client_pending is not None:
+                pending = state.requests[state.client_pending]
+                if pending.ack != kept:
+                    entry.problems.append(f"record {index}: a {code} response does not bind to the request")
+                    return
+                pending.consume(False)
+                state.client_pending = None
+            state.client_done = True
+        # A byte-stream owner must have answered every valid request it read (9.1.9).
+        # A nameless response is not evidence that it answered another pending arrival.
+        tip._end(code)
+        del state.tips[kept]  # the byte-stream connection closes
+        entry.ended = code
 
     def response(self, index: int, record: Record, decoded: F.Decoded) -> None:
-        message = decoded.message
+        message, identity = decoded.message, decoded.identity
         session = message["session"]
         if session is None:
             self._nameless_response(index, record, message)
             return
-        entry = self.report.sessions.get(session)
-        if entry is None:
-            role = "client" if record.kind == RECEIVED else "owner"
-            entry = self.report.sessions[session] = SessionReport(session, role)
-            entry.problems.append(f"record {index}: a response before any request of the session")
-            return
+        entry, state = self._session(session, "client" if record.kind == RECEIVED else "owner")
         self._check_response_direction(entry, index, record)
-        state = self._session(session)
-        admits = _admits(message)
-        req_id = message["request"]
-        outcome = message["outcome"]
-        is_open_ok = message["seq"] == 0 and outcome == "ok"
-        body = message.get("body")
-        nonce = body.get("nonce") if type(body) is dict else None
-        if admits and is_open_ok:
-            if not is_nonce(nonce):
-                earlier = self.answers.get(req_id)
-                if earlier is not None and earlier != decoded.identity:
-                    entry.problems.append("seq 0: two different responses to one admitted request")
+        seq, req_id = message["seq"], message["request"]
+        request = state.requests.get(req_id)
+        owner = entry.role == "owner"
+        if request is None or (owner and not request.owed):
+            entry.problems.append(f"seq {seq}: response without request")
+            return
+        if request.seq != seq:
+            entry.problems.append(f"seq {seq}: response names another request")
+            return
+        outcome, code = message["outcome"], message["code"]
+        if request.foreign != (outcome == "rejected" and code == "wrong_protocol"):
+            entry.problems.append(f"seq {seq}: wrong protocol rejection does not match the request")
+            return
+        if (outcome == "ended" and (code == "bad_frame" or seq == 0)) or (
+            request.op == "close" and outcome == "declined"
+        ):
+            entry.problems.append(f"seq {seq}: outcome does not match the request")
+            return
+        duplicate = identity in self.responses
+        self.responses.add(identity)
+        if duplicate:
+            entry.repeats += 1
+        waiting = request.owed > 0
+        admitted = _admits(message)
+        shutdown = outcome == "ended" and code == "shutdown"
+        eligible = waiting and request.consume(admitted or shutdown)
+        if not owner and waiting:
+            state.client_pending = None
+        if not admitted:
+            if outcome == "rejected":
+                entry.rejected += 1
+            if shutdown:
+                if request.answered or (owner and (not eligible or not state.follows(request, shutdown=True))):
+                    entry.problems.append(f"seq {seq}: shutdown does not match an admissible request")
                     return
-            else:
-                known_nonces = self.open_nonces.setdefault(req_id, {})
-                earlier_for_nonce = known_nonces.get(nonce)
-                if earlier_for_nonce is not None and earlier_for_nonce != decoded.identity:
-                    entry.problems.append("seq 0: two different responses to one admitted request")
-                    return
-                if earlier_for_nonce is None and known_nonces:
-                    # Rule 7.1.8: a distinct valid nonce for the same open request starts another opening,
-                    # provided the owner actually observed another arrival of that open request.
-                    if entry.role == "owner" and len(known_nonces) >= self.open_arrivals.get(req_id, 0):
-                        entry.problems.append("seq 0: response without request")
-                        return
-                    known_nonces[nonce] = decoded.identity
-                    state.pending.pop(req_id, None)
-                    if entry.role == "owner":
+                request.shutdown = True
+                if owner and request.ack is not None:
+                    state.tips[request.ack]._end(code)
+                    state.stopping.add(request.ack)
+                    entry.ended = code
+            if not owner and waiting and (outcome == "ended" or seq > 0):
+                state.client_done = True
+                for tip in state.tips.values():
+                    tip._end(code)
+                if outcome == "ended":
+                    entry.ended = code
+            return  # neither rejection nor expiry identifies an owner opening to retire
+
+        if duplicate:
+            if owner and (not eligible or identity not in state.tips):
+                entry.problems.append(f"seq {seq}: replay of a response that is not kept")
+            elif not owner and waiting and seq == 0:
+                # A refused open can be sent again. A previously ignored reply
+                # can then be the first matching answer to the new attempt.
+                for tip in state.openings:
+                    if tip.root == identity and tip.status == "unselected":
+                        tip.status = "open"
+                        state.tips[identity] = tip
                         entry.requests += 1
-                        entry.ended = None
-                        state.has_open = True
-                        state.has_close_ok = False
-                        state.terminal = False
-                        state.last = decoded.identity
-                        state.next_seq = 1
-                    else:
-                        entry.repeats += 1
-                    return
-        else:
-            earlier = self.answers.get(req_id)
-            if admits and earlier is not None and earlier != decoded.identity:
-                # The owner sends a kept response again byte for byte (rule 7.3.5).
-                entry.problems.append(f"seq {message['seq']}: two different responses to one admitted request")
+                        break
+            return
+        if seq == 0:
+            body = message["body"]
+            if outcome != "ok" or not state.follows(request) or type(body) is not dict:
+                entry.problems.append("seq 0: invalid opening")
                 return
-        if req_id not in state.pending:
-            if state.last == decoded.identity or req_id in state.seen:
-                entry.repeats += 1  # a copy of a kept response, or a response to a copy of a request
-            else:
-                entry.problems.append(f"seq {message['seq']}: response without request")
+            # Some version 1 files predate nonces. A missing member is not null.
+            # Exact copies already returned above. Never mix roots with this exception.
+            nonce = body.get("nonce")
+            historical = "nonce" not in body and self.report.version == 1 and not state.openings
+            if not historical:
+                previous_legacy = state.openings and state.openings[0].nonce is None
+                if previous_legacy or not is_nonce(nonce) or nonce in self.nonces:
+                    entry.problems.append("seq 0: invalid opening or reused nonce")
+                    return
+                self.nonces.add(nonce)
+            tip = OpeningReport(session, identity, identity, nonce=nonce)
+            state.openings.append(tip)
+            if not waiting:
+                tip.status = "unselected"
+                return  # a late reply never changes the client's chosen opening
+            state.tips[identity] = tip
+            entry.requests += 1
             return
-        seq, op, in_order = state.pending[req_id]
-        if message["seq"] != seq:
-            entry.problems.append(f"seq {message['seq']}: response names another request")
+        if request.answered or request.shutdown:
+            entry.problems.append(f"seq {seq}: two different responses to one admitted request")
             return
-        del state.pending[req_id]
-        if admits and not in_order and entry.role == "owner":
-            entry.problems.append(f"seq {seq}: the owner admitted a request out of order")
-        if admits:
-            if is_open_ok and is_nonce(nonce):
-                self.open_nonces.setdefault(req_id, {})[nonce] = decoded.identity
-            else:
-                self.answers[req_id] = decoded.identity
-        if outcome == "rejected":
-            entry.rejected += 1
-            state.seen.discard(req_id)  # a corrected request may follow with the same seq
-            if entry.role == "client" and seq > 0:
-                state.terminal = True  # rule 7.6.4: rejection of a non-open request ends the session
-            return
+        request.answered = True
+        if not waiting:
+            return  # delayed client observation, not the answer it accepted
         entry.requests += 1
-        if admits:
-            state.last = decoded.identity
-            state.next_seq = seq + 1
-            if op == "open" and outcome == "ok":
-                state.has_open = True
-                state.has_close_ok = False
-                state.terminal = False
-        if outcome == "declined":
-            entry.declined += 1
-        elif outcome == "ended":
-            entry.ended = message["code"]
-            state.terminal = True
-        elif op == "close":
-            state.has_close_ok = True
-            state.terminal = True
+        entry.declined += int(outcome == "declined")
+        if not eligible or not state.follows(request) or request.ack is None:
+            entry.problems.append(f"seq {seq}: admission out of order")
+            return
+        tip = state.tips.pop(request.ack)
+        tip.kept, tip.high = identity, seq
+        state.tips[identity] = tip
+        if outcome == "ended":
+            tip._end(code)
+            entry.ended = code
+        elif request.op == "close" and outcome == "ok":
+            tip.status = "closed"
+        if not owner and tip.status != "open":
+            state.client_done = True
 
     def stream(self, decoded: F.Decoded) -> None:
         message = decoded.message
@@ -595,7 +641,7 @@ class _Verifier:
         entry.ended = end
         self.streams[name] = (seq, decoded.identity, end)
 
-    def finalize(self, out: Transcript) -> Report:
+    def finalize(self, out: Transcript) -> None:
         report = self.report
         report.closed, report.truncated_at, report.chain_ok = out.closed, out.truncated_at, out.chain_ok
         report.problems.extend(out.problems)
@@ -604,19 +650,39 @@ class _Verifier:
         if out.truncated_at is not None:
             report.problems.append(f"the transcript is truncated at offset {out.truncated_at}")
         for session, entry in report.sessions.items():
-            state = self.sessions.get(session)
-            unanswered = state.pending if state is not None else {}
-            for seq, _, _ in unanswered.values():
-                entry.problems.append(f"seq {seq}: no response")
-            entry.complete = bool(
-                state is not None and state.has_open and state.has_close_ok and not unanswered and not entry.problems
+            state = self.sessions[session]
+            for request in state.requests.values():
+                if request.owed:
+                    entry.problems.extend([f"seq {request.seq}: no response"] * request.owed)
+            if entry.role == "owner" and len(state.openings) > 1:
+                entry.ended = None  # do not describe one opening's end as the end of all of them
+            entry.complete = (
+                not entry.problems
+                and any(tip.status == "closed" for tip in state.openings)
+                and all(tip.status in ("closed", "unselected") for tip in state.openings)
             )
-        return report
 
 
 def verify(path: str | os.PathLike[str], *, key: bytes | None = None) -> Report:
     """Verify every exchange session and stream of a transcript (section 10.3). With `key`, the
     transcript must be authenticated with it."""
+    return _verify(path, key).report
+
+
+def verify_with_openings(
+    path: str | os.PathLike[str], *, key: bytes | None = None
+) -> tuple[Report, list[OpeningReport]]:
+    """Verify and return opening evidence in session order, then open-response order.
+
+    Session completeness requires every owner opening to close but only the
+    client's selected opening. A late reply alone cannot change that selection.
+    Check `report.ok` separately: this file records neither connections nor starts.
+    """
+    verifier = _verify(path, key)
+    return verifier.report, [tip for state in verifier.sessions.values() for tip in state.openings]
+
+
+def _verify(path: str | os.PathLike[str], key: bytes | None) -> _Verifier:
     out, records = iterate(path, key=key)
     verifier = _Verifier(out.version, out.header)
     report = verifier.report
@@ -636,19 +702,23 @@ def verify(path: str | os.PathLike[str], *, key: bytes | None = None) -> Report:
             report.problems.append(f"record {index}: bad frame: {error}")
             continue
         message = decoded.message
+        if foreign(message):
+            verifier.request(index, record, decoded)
+            continue
         what = message_kind(message)
-        is_foreign = what == "other" and foreign(message)
         try:
             if what == "request":
                 check_request(message)
             elif what == "response":
                 check_response(message)
+                if message["ncp"] != PROTOCOL:
+                    raise FrameError("response protocol version")
             elif what == "stream":
                 check_stream_message(message)
         except FrameError as error:
             report.problems.append(f"record {index}: {error}")
             continue
-        if what == "request" or is_foreign:
+        if what == "request":
             verifier.request(index, record, decoded)
         elif what == "response":
             verifier.response(index, record, decoded)
@@ -656,7 +726,8 @@ def verify(path: str | os.PathLike[str], *, key: bytes | None = None) -> Report:
             verifier.stream(decoded)
         else:
             report.problems.append(f"record {index}: not an NCP message")
-    return verifier.finalize(out)
+    verifier.finalize(out)
+    return verifier
 
 
 def _keyed(out: Transcript) -> bool:

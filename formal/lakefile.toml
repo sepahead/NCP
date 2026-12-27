@@ -1,7 +1,7 @@
 # Machine-checked model of the NCP 2 owner (see README.md). Lean 4 core only.
 name = "ncp2_formal"
 version = "0.1.0"
-defaultTargets = ["NCP2", "Statements", "Audit", "ncp2-oracle"]
+defaultTargets = ["NCP2", "Statements", "Audit", "SafetyAudit", "SafetyControls", "ReceiptControls", "ncp2-oracle"]
 
 # The model and its proofs.
 [[lean_lib]]
@@ -11,9 +11,28 @@ name = "NCP2"
 [[lean_lib]]
 name = "Statements"
 
+# The executable projection is also used in the staged Lockstep proofs.
+[[lean_lib]]
+name = "Projection"
+
 # Each claim proved from the library, with its axioms.
 [[lean_lib]]
 name = "Audit"
+
+[[lean_lib]]
+name = "Supplement"
+
+[[lean_lib]]
+name = "SafetyAudit"
+
+[[lean_lib]]
+name = "SafetyControls"
+
+[[lean_lib]]
+name = "ReceiptControls"
+
+[[lean_lib]]
+name = "SafetyOracle"
 
 [[lean_exe]]
 name = "ncp2-oracle"

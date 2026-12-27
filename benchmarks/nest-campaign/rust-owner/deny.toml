@@ -1,0 +1,20 @@
+# For the PyO3 experiment only. Does not apply to the SDK.
+[advisories]
+db-path = "${HOME}/.cargo/advisory-dbs"
+yanked = "deny"
+
+[licenses]
+confidence-threshold = 0.9
+allow = ["MIT", "Apache-2.0"]
+exceptions = [
+  { crate = "target-lexicon@=0.13.5", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "unicode-ident@=1.0.27", allow = ["Unicode-3.0"] },
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

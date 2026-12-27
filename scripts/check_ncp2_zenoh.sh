@@ -18,10 +18,23 @@ if [ -z "${PYTHON:-}" ]; then
     "$work/venv/bin/pip" install --quiet --disable-pip-version-check "eclipse-zenoh==1.10.2"
     PYTHON="$work/venv/bin/python"
 fi
-"$PYTHON" -I -c 'import importlib.metadata as m
+# The Python wheel has its own compiled dependencies. The Rust binding's feature
+# bans cannot enforce the defaults of sessions created with eclipse-zenoh.
+"$PYTHON" -I - <<'PY'
+import importlib.metadata as m
+import json
+
+import zenoh
+
 v = m.version("eclipse-zenoh")
 if v != "1.10.2":
-    raise SystemExit(f"expected eclipse-zenoh 1.10.2, found {v}")'
+    raise SystemExit(f"expected eclipse-zenoh 1.10.2, found {v}")
+config = zenoh.Config()
+for kind in ("unicast", "multicast"):
+    key = f"transport/{kind}/compression/enabled"
+    if json.loads(config.get_json(key)) is not False:
+        raise SystemExit(f"expected eclipse-zenoh {v} to default {key} to false")
+PY
 export RUST_LOG="${RUST_LOG:-error}"
 
 echo "== Rust binding: format, lint, examples"
@@ -38,6 +51,7 @@ echo "== Rust binding tests, with the Python owner"
 (cd bindings/zenoh/rust && NCP_ZENOH_PYTHON="$PYTHON" cargo test --locked)
 
 echo "== Python binding tests, with the Rust owner"
-NCP_ZENOH_RUST_EXAMPLES="$target/debug/examples" "$PYTHON" -I bindings/zenoh/python/tests/test_zenoh.py
+NCP_ZENOH_RUST_EXAMPLES="$target/debug/examples" "$PYTHON" -IB bindings/zenoh/python/tests/test_zenoh.py
+NCP_ZENOH_RUST_EXAMPLES="$target/debug/examples" "$PYTHON" -OIB bindings/zenoh/python/tests/test_zenoh.py
 
 echo "NCP 2 Zenoh gate passed"

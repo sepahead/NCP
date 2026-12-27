@@ -1,16 +1,19 @@
 //! The rounds profile, revision 3 (spec/NCP-2-ROUNDS.md): one owner applies the requests of many
 //! agents in rounds, in a fixed member order, and returns the exact round record to each agent.
 
+pub mod receipts;
+
 use crate::client::{Channel, Client, Error};
 use crate::contract::Contract;
 use crate::frame::{self, Array, Decoded, Dtype, Key, DEFAULT_BOUND};
-use crate::messages::is_nonce;
+use crate::messages::{is_nonce, Executed};
 use crate::owner::{
     conflict, declined, AppError, Decline, DeclineCode, Handler, Invalid, OpenInfo, Owner, Reply,
     Request,
 };
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -126,18 +129,26 @@ pub struct Report {
     pub history: String,
 }
 
-/// Read and validate the rounds profile report from an opened [`Client`].
+/// Read the rounds report. An absent grant means that no round call is permitted.
+/// On a malformed grant, `local.protocol` describes the acknowledged `open`, not a
+/// round. The caller must end that session; this function only inspects the client.
 pub fn report<C: Channel>(client: &Client<C>) -> Result<Report, Error> {
-    let bad = || {
-        Error::Usage(format!(
-            "the owner did not enable {FEATURE} (revision {REVISION} of the profile)"
-        ))
+    let grant = client
+        .owner()
+        .and_then(|body| body["features"].get(FEATURE))
+        .ok_or_else(|| {
+            Error::Usage(format!("{FEATURE} was not negotiated; do not send a round"))
+        })?;
+    let bad = || Error::Ended {
+        code: "local.protocol".into(),
+        executed: Executed::Yes,
+        detail: format!(
+            "open succeeded with an invalid {FEATURE} report (expected revision {REVISION})"
+        ),
+        body: grant.clone(),
+        request: None,
     };
-    let enabled = client.enabled();
-    let granted = enabled
-        .get(FEATURE)
-        .and_then(Value::as_object)
-        .ok_or_else(bad)?;
+    let granted = grant.as_object().ok_or_else(bad)?;
     let rev = granted.get("rev").and_then(Value::as_u64).ok_or_else(bad)?;
     if rev != REVISION {
         return Err(bad());
@@ -174,17 +185,43 @@ pub struct RoundRecord {
 
 impl RoundRecord {
     /// Read and validate the round record from an `ok` response, verifying that it lists
-    /// `decoded`'s request identity for `agent`.
+    /// `decoded`'s request identity for `agent`. If the record is invalid, stop using
+    /// the session. `local.protocol` does not undo the `ok` or permit a new attempt.
     pub fn of(
         decoded: &Decoded,
         agent: &str,
         expected_round: Option<u64>,
     ) -> Result<RoundRecord, Error> {
-        let bad = |msg: &str| Error::Usage(msg.to_owned());
-        let record = decoded
-            .message
-            .get("body")
-            .and_then(Value::as_object)
+        if decoded.message.get("outcome").and_then(Value::as_str) != Some("ok") {
+            return Err(Error::Usage(
+                "RoundRecord::of needs an acknowledged ok response".into(),
+            ));
+        }
+        Self::check(
+            decoded,
+            &decoded.message["body"],
+            decoded.message["request"].as_str().unwrap_or_default(),
+            agent,
+            expected_round,
+        )
+    }
+
+    fn check(
+        decoded: &Decoded,
+        body: &Value,
+        req_id: &str,
+        agent: &str,
+        expected_round: Option<u64>,
+    ) -> Result<RoundRecord, Error> {
+        let bad = |msg: &str| Error::Ended {
+            code: "local.protocol".into(),
+            executed: Executed::Yes,
+            detail: msg.to_owned(),
+            body: decoded.message["body"].clone(),
+            request: decoded.message["request"].as_str().map(str::to_owned),
+        };
+        let record = body
+            .as_object()
             .and_then(|b| b.get(RECORD))
             .and_then(Value::as_object)
             .ok_or_else(|| bad("the response has no round record"))?;
@@ -252,6 +289,13 @@ impl RoundRecord {
             .get("att")
             .and_then(Value::as_u64)
             .ok_or_else(|| bad("bad round record"))? as usize;
+        let array = decoded
+            .arrays
+            .get(att_idx)
+            .ok_or_else(|| bad("bad round record"))?;
+        if array.dtype != Dtype::U8 || array.shape != [agents.len() as u64, 32] {
+            return Err(bad("bad round record"));
+        }
         let bytes = decoded
             .array_bytes(att_idx)
             .ok_or_else(|| bad("bad round record"))?;
@@ -264,11 +308,6 @@ impl RoundRecord {
             .iter()
             .map(|chunk| frame::hex(chunk))
             .collect();
-        let req_id = decoded
-            .message
-            .get("request")
-            .and_then(Value::as_str)
-            .ok_or_else(|| bad("bad round record"))?;
         let pos = agents
             .iter()
             .position(|a| a == agent)
@@ -287,7 +326,15 @@ impl RoundRecord {
     }
 }
 
+/// A callback for typed commands. Each [`Decoded`] retains its own attachment indices,
+/// body, request identity and shared frame bytes, even after the deadline passes.
+pub type FrameCallback<'a> = dyn Fn(u64, &[(String, Decoded)]) -> Result<HashMap<String, Reply>, AppError>
+    + Send
+    + Sync
+    + 'a;
+
 /// Application callback that computes one round's results from the ordered member inputs.
+/// A JSON callback cannot consume attachment references. Use [`with_frames`] for arrays.
 pub trait RoundStep: Send + Sync {
     /// Apply the requests of `round` in declared member order and return one [`Reply`] per agent.
     fn step(
@@ -295,6 +342,34 @@ pub trait RoundStep: Send + Sync {
         round: u64,
         inputs: &[(String, Value)],
     ) -> Result<HashMap<String, Reply>, AppError>;
+
+    /// Select the full-frame callback instead of the JSON callback for **all** commands.
+    fn frame_step(&self) -> Option<&FrameCallback<'_>> {
+        None
+    }
+}
+
+/// Adapt a frame-aware callback for [`Rounds::new`] or [`Rounds::with_clock`].
+/// Read each `input.message["body"]` and use `input.array_bytes(index)` or the typed
+/// accessors of [`Decoded`]. Each index refers only to that member's request.
+pub fn with_frames<F>(step: F) -> impl RoundStep
+where
+    F: Fn(u64, &[(String, Decoded)]) -> Result<HashMap<String, Reply>, AppError> + Send + Sync,
+{
+    struct Frames<F>(F);
+    impl<F> RoundStep for Frames<F>
+    where
+        F: Fn(u64, &[(String, Decoded)]) -> Result<HashMap<String, Reply>, AppError> + Send + Sync,
+    {
+        fn step(&self, _: u64, _: &[(String, Value)]) -> Result<HashMap<String, Reply>, AppError> {
+            Err("this callback requires complete request frames".into())
+        }
+
+        fn frame_step(&self) -> Option<&FrameCallback<'_>> {
+            Some(&self.0)
+        }
+    }
+    Frames(step)
 }
 
 impl<F> RoundStep for F
@@ -316,9 +391,14 @@ struct SlotOutcome {
     error: Option<String>,
 }
 
+enum Input {
+    Json(Value),
+    Frame(Decoded),
+}
+
 struct Slot {
     request_id: String,
-    body: Mutex<Option<Value>>,
+    input: Mutex<Option<Input>>,
     outcome: Mutex<SlotOutcome>,
     cond: Condvar,
 }
@@ -327,7 +407,7 @@ impl Slot {
     fn new(request_id: String) -> Arc<Slot> {
         Arc::new(Slot {
             request_id,
-            body: Mutex::new(None),
+            input: Mutex::new(None),
             outcome: Mutex::new(SlotOutcome {
                 done: false,
                 result: None,
@@ -352,17 +432,22 @@ impl Slot {
     }
 }
 
+type Completed = (Vec<(Arc<Slot>, Reply)>, receipts::Rows);
+
 struct RoundsState {
+    journal: receipts::Journal,
     closed: u64,
     excluded: HashMap<String, u64>,
     error: Option<String>,
     sessions: HashMap<String, u64>,
     slots: HashMap<String, Arc<Slot>>,
     pending: usize,
+    applying: bool,
     opened: Option<Duration>,
 }
 
 struct RoundsInner<S> {
+    policy: Option<receipts::Policy>,
     contract: Contract,
     op: String,
     members: Vec<String>,
@@ -457,6 +542,7 @@ impl<S: RoundStep> Rounds<S> {
         }
         Ok(Rounds {
             inner: Arc::new(RoundsInner {
+                policy: None,
                 contract,
                 op,
                 members,
@@ -470,12 +556,14 @@ impl<S: RoundStep> Rounds<S> {
                 clock: Box::new(clock),
                 next_handler_id: AtomicU64::new(1),
                 state: Mutex::new(RoundsState {
+                    journal: receipts::Journal::default(),
                     closed: 0,
                     excluded: HashMap::new(),
                     error: None,
                     sessions: HashMap::new(),
                     slots: HashMap::new(),
                     pending: 0,
+                    applying: false,
                     opened: None,
                 }),
                 cond: Condvar::new(),
@@ -483,27 +571,67 @@ impl<S: RoundStep> Rounds<S> {
         })
     }
 
-    /// Return a new handle whose owners use `max_bound` (must be called before cloning/serving).
+    /// Configure the bound for all owners.
+    ///
+    /// # Panics
+    /// If another handle already shares this coordinator. Configure before cloning or serving.
     pub fn with_max_bound(mut self, max_bound: usize) -> Rounds<S> {
-        if let Some(inner) = Arc::get_mut(&mut self.inner) {
-            inner.max_bound = max_bound;
-        }
+        Arc::get_mut(&mut self.inner)
+            .expect("set the bound before sharing Rounds")
+            .max_bound = max_bound;
         self
     }
 
-    /// Return a new handle whose owners authenticate frames with `key` (before cloning/serving).
+    /// Configure authentication for all owners.
+    ///
+    /// # Panics
+    /// If another handle already shares this coordinator. Never silently serve without the key.
     pub fn with_key(mut self, key: Key) -> Rounds<S> {
-        if let Some(inner) = Arc::get_mut(&mut self.inner) {
-            inner.key = Some(key);
-        }
+        Arc::get_mut(&mut self.inner)
+            .expect("set the key before sharing Rounds")
+            .key = Some(key);
         self
     }
 
-    /// Create a fresh [`Owner`] for one agent's session.
+    /// Enable bounded receipts on a dedicated contract before cloning or serving.
+    /// All sessions must then use [`Self::owner_for`] with a trusted member mapping.
+    pub fn with_receipts(mut self, policy: receipts::Policy) -> Result<Self, String> {
+        let inner =
+            Arc::get_mut(&mut self.inner).ok_or("configure receipts before sharing Rounds")?;
+        if inner.next_handler_id.load(Ordering::Relaxed) != 1 || inner.policy.is_some() {
+            return Err("configure receipts once before creating any session".into());
+        }
+        policy.check(&inner.contract, &inner.op, inner.members.len())?;
+        inner.policy = Some(policy);
+        Ok(self)
+    }
+
+    /// Create a fresh [`Owner`] for an ordinary, unpinned session.
+    ///
+    /// # Panics
+    /// When receipts are enabled, use [`Self::owner_for`] instead.
     pub fn owner(&self) -> Owner<AgentHandler<S>> {
+        assert!(
+            self.inner.policy.is_none(),
+            "receipt sessions require owner_for(member)"
+        );
+        self.make_owner(None)
+    }
+
+    /// Create a receipt session for a member identified by the server's trusted
+    /// channel mapping. Never take this name from the client's request.
+    pub fn owner_for(&self, member: &str) -> Result<Owner<AgentHandler<S>>, String> {
+        if self.inner.policy.is_none() || !self.inner.member_set.contains(member) {
+            return Err("owner_for needs a receipt policy and an assigned roster member".into());
+        }
+        Ok(self.make_owner(Some(member.into())))
+    }
+
+    fn make_owner(&self, pin: Option<String>) -> Owner<AgentHandler<S>> {
         let id = self.inner.next_handler_id.fetch_add(1, Ordering::Relaxed);
         let handler = AgentHandler {
             rounds: self.clone(),
+            pin,
             id,
             agent: None,
         };
@@ -555,7 +683,11 @@ impl<S: RoundStep> Rounds<S> {
         }))
     }
 
-    fn close_round_locked(&self, guard: &mut RoundsState, number: u64) {
+    fn close_round_locked<'a>(
+        &'a self,
+        mut guard: MutexGuard<'a, RoundsState>,
+        number: u64,
+    ) -> MutexGuard<'a, RoundsState> {
         let mut applied: Vec<(String, Arc<Slot>)> = Vec::with_capacity(guard.slots.len());
         let mut missing: Vec<String> = Vec::new();
         for member in &self.inner.members {
@@ -568,19 +700,38 @@ impl<S: RoundStep> Rounds<S> {
         for member in &missing {
             guard.excluded.insert(member.clone(), number);
         }
-        let inputs: Vec<(String, Value)> = applied
-            .iter()
-            .map(|(agent, slot)| {
-                let body = lock(&slot.body).take().unwrap_or(Value::Null);
-                (agent.clone(), body)
-            })
-            .collect();
-        let step_outcome: Result<Vec<(Arc<Slot>, Reply)>, String> = (|| {
-            let mut results = self
-                .inner
-                .step
-                .step(number, &inputs)
-                .map_err(|e| e.to_string())?;
+        // Seal the inputs before calling application code. Reports and disconnects can
+        // proceed during the callback, but no subsequent round may start until it returns.
+        guard.applying = true;
+        guard.closed = number;
+        guard.slots.clear();
+        guard.opened = None;
+        drop(guard);
+        let step_outcome: Result<Completed, String> = catch_unwind(AssertUnwindSafe(|| {
+            let mut results = if let Some(step) = self.inner.step.frame_step() {
+                let inputs = applied
+                    .iter()
+                    .map(|(agent, slot)| {
+                        let Some(Input::Frame(input)) = lock(&slot.input).take() else {
+                            return Err("missing round frame".to_owned());
+                        };
+                        Ok((agent.clone(), input))
+                    })
+                    .collect::<Result<Vec<_>, String>>()?;
+                step(number, &inputs)
+            } else {
+                let inputs = applied
+                    .iter()
+                    .map(|(agent, slot)| {
+                        let Some(Input::Json(body)) = lock(&slot.input).take() else {
+                            return Err("missing JSON round input".to_owned());
+                        };
+                        Ok((agent.clone(), body))
+                    })
+                    .collect::<Result<Vec<_>, String>>()?;
+                self.inner.step.step(number, &inputs)
+            }
+            .map_err(|e| e.to_string())?;
             if results.len() != applied.len()
                 || !applied.iter().all(|(a, _)| results.contains_key(a))
             {
@@ -601,6 +752,7 @@ impl<S: RoundStep> Rounds<S> {
             let missing_val = Value::Array(missing.into_iter().map(Value::String).collect());
             let req_array = Array::new(Dtype::U8, vec![applied.len() as u64, 32], req_bytes)
                 .map_err(|e| e.to_string())?;
+            let mut rows = receipts::Rows::new();
             let mut out = Vec::with_capacity(applied.len());
             for (agent, slot) in &applied {
                 let mut reply = results.remove(agent).expect("agent present");
@@ -618,20 +770,37 @@ impl<S: RoundStep> Rounds<S> {
                 record.insert("missing".into(), missing_val.clone());
                 obj.insert(RECORD.to_owned(), Value::Object(record));
                 reply.arrays.push(req_array.clone());
+                if let Some(policy) = self.inner.policy {
+                    if let Some(problem) = self
+                        .inner
+                        .contract
+                        .check_result(&self.inner.op, &reply.body)
+                    {
+                        return Err(format!("result for {agent}: {problem}"));
+                    }
+                    rows.insert(
+                        agent.clone(),
+                        (slot.request_id.clone(), policy.snapshot(&reply)?),
+                    );
+                }
                 out.push((slot.clone(), reply));
             }
-            Ok(out)
-        })();
-        guard.closed = number;
-        guard.slots.clear();
-        guard.opened = None;
+            Ok((out, rows))
+        }))
+        .unwrap_or_else(|_| Err("the round callback panicked".to_owned()));
+        let mut guard = lock(&self.inner.state);
+        guard.applying = false;
         match step_outcome {
-            Ok(pairs) => {
+            Ok((pairs, rows)) => {
+                if let Some(policy) = self.inner.policy {
+                    guard.journal.publish(number, rows, policy);
+                }
                 for (slot, reply) in pairs {
                     slot.finish_ok(reply);
                 }
             }
             Err(err) => {
+                guard.journal.pending.clear();
                 guard.error = Some(err.clone());
                 for (_, slot) in applied {
                     slot.finish_err(err.clone());
@@ -639,18 +808,25 @@ impl<S: RoundStep> Rounds<S> {
             }
         }
         self.inner.cond.notify_all();
+        guard
     }
 
-    fn close_if_ready_locked(&self, guard: &mut RoundsState, number: u64) {
+    fn close_if_ready_locked<'a>(
+        &'a self,
+        guard: MutexGuard<'a, RoundsState>,
+        number: u64,
+    ) -> MutexGuard<'a, RoundsState> {
         if guard.pending == 0
             && guard.closed + 1 == number
             && !guard.slots.is_empty()
             && (guard.slots.len() + guard.excluded.len() == self.inner.members.len()
-                || guard
-                    .opened
-                    .is_some_and(|open| (self.inner.clock)() >= open + self.inner.deadline))
+                || guard.opened.is_some_and(|open| {
+                    (self.inner.clock)().saturating_sub(open) >= self.inner.deadline
+                }))
         {
-            self.close_round_locked(guard, number);
+            self.close_round_locked(guard, number)
+        } else {
+            guard
         }
     }
 
@@ -696,14 +872,14 @@ impl<S: RoundStep> Rounds<S> {
             return Err(body_invalid_reason(UNKNOWN_MEMBER, "member: unknown agent"));
         }
         let mut guard = lock(&self.inner.state);
-        while !guard.slots.is_empty()
-            && guard
-                .opened
-                .is_some_and(|open| (self.inner.clock)() >= open + self.inner.deadline)
+        while guard.applying
+            || guard.opened.is_some_and(|open| {
+                (self.inner.clock)().saturating_sub(open) >= self.inner.deadline
+            })
         {
-            if guard.pending == 0 {
+            if !guard.applying && guard.pending == 0 {
                 let num = guard.closed + 1;
-                self.close_round_locked(&mut guard, num);
+                guard = self.close_round_locked(guard, num);
             } else {
                 guard = self
                     .inner
@@ -762,57 +938,75 @@ impl<S: RoundStep> Rounds<S> {
                 None,
             ));
         }
-        guard.sessions.insert(agent.to_owned(), handler_id);
-        *bound_agent = Some(agent.to_owned());
+        // Refuse before binding, reserving or starting the deadline. A descriptor without
+        // its associated bytes is not an application command, even for an empty array.
+        if !request.decoded.arrays.is_empty() && self.inner.step.frame_step().is_none() {
+            return Err(declined("attached commands require rounds::with_frames"));
+        }
         if guard.slots.is_empty() {
             guard.opened = Some((self.inner.clock)());
         }
+        guard.sessions.insert(agent.to_owned(), handler_id);
+        *bound_agent = Some(agent.to_owned());
         guard
             .slots
             .insert(agent.to_owned(), Slot::new(request.identity.to_owned()));
+        if self.inner.policy.is_some() {
+            guard
+                .journal
+                .pending
+                .insert(agent.to_owned(), (number, request.identity.to_owned()));
+        }
         guard.pending += 1;
         Ok(())
     }
 
-    fn wait(&self, agent: &str, body: Value) -> Result<Reply, AppError> {
-        let (number, slot, deadline) = {
+    fn wait(&self, agent: &str, request: &Request<'_>) -> Result<Reply, AppError> {
+        // A waiting member may outlive this stack frame. Clone only metadata for the
+        // typed path (Decoded shares the original frame), only the JSON body otherwise.
+        let input = if self.inner.step.frame_step().is_some() {
+            Input::Frame(request.decoded.clone())
+        } else if request.decoded.arrays.is_empty() {
+            Input::Json(request.body.clone())
+        } else {
+            return Err("the JSON callback cannot consume attachments".into());
+        };
+        let (number, slot, opened) = {
             let mut guard = lock(&self.inner.state);
             let number = guard.closed + 1;
             let slot = guard
                 .slots
                 .get(agent)
-                .expect("validated request has reserved slot")
+                .ok_or("the round was interrupted before all inputs were added")?
                 .clone();
-            *lock(&slot.body) = Some(body);
+            if request.identity != slot.request_id {
+                return Err("request does not match the reserved slot".into());
+            }
+            *lock(&slot.input) = Some(input);
             guard.pending -= 1;
-            self.close_if_ready_locked(&mut guard, number);
+            let guard = self.close_if_ready_locked(guard, number);
             if guard.pending == 0 {
                 self.inner.cond.notify_all();
             }
-            let deadline = guard
-                .opened
-                .map(|o| o + self.inner.deadline)
-                .unwrap_or_else(|| (self.inner.clock)());
-            (number, slot, deadline)
+            (number, slot, guard.opened.unwrap_or_default())
         };
         let mut outcome = lock(&slot.outcome);
         while !outcome.done {
-            let now = (self.inner.clock)();
-            if let Some(remaining) = deadline.checked_sub(now) {
-                if !remaining.is_zero() {
-                    let (next, _) = slot
-                        .cond
-                        .wait_timeout(outcome, remaining)
-                        .unwrap_or_else(PoisonError::into_inner);
-                    outcome = next;
-                    continue;
-                }
+            let elapsed = (self.inner.clock)().saturating_sub(opened);
+            let remaining = self.inner.deadline.saturating_sub(elapsed);
+            if !remaining.is_zero() {
+                // The absolute deadline may not fit the platform's timeout type. Wake
+                // periodically for very long waits and re-read the same monotonic clock.
+                let interval = remaining.min(Duration::from_secs(86400));
+                let (next, _) = slot
+                    .cond
+                    .wait_timeout(outcome, interval)
+                    .unwrap_or_else(PoisonError::into_inner);
+                outcome = next;
+                continue;
             }
             drop(outcome);
-            {
-                let mut guard = lock(&self.inner.state);
-                self.close_if_ready_locked(&mut guard, number);
-            }
+            drop(self.close_if_ready_locked(lock(&self.inner.state), number));
             outcome = lock(&slot.outcome);
             if !outcome.done {
                 outcome = slot
@@ -832,6 +1026,20 @@ impl<S: RoundStep> Rounds<S> {
             let mut guard = lock(&self.inner.state);
             if guard.sessions.get(agent) == Some(&handler_id) {
                 guard.sessions.remove(agent);
+                if guard.slots.contains_key(agent) {
+                    // A server unwound between reserve and completion. Never run a
+                    // partial batch or leave a waiter asleep behind an orphaned slot.
+                    let error = "a round participant was interrupted".to_owned();
+                    guard.closed += 1;
+                    guard.error = Some(error.clone());
+                    guard.opened = None;
+                    guard.pending = 0;
+                    guard.journal.pending.clear();
+                    for (_, slot) in guard.slots.drain() {
+                        slot.finish_err(error.clone());
+                    }
+                    self.inner.cond.notify_all();
+                }
             }
         }
     }
@@ -839,15 +1047,16 @@ impl<S: RoundStep> Rounds<S> {
     /// Force-evaluate deadline closure when using a manual clock in tests/model checking.
     #[doc(hidden)]
     pub fn poll_deadline(&self) {
-        let mut guard = lock(&self.inner.state);
+        let guard = lock(&self.inner.state);
         let number = guard.closed + 1;
-        self.close_if_ready_locked(&mut guard, number);
+        drop(self.close_if_ready_locked(guard, number));
     }
 }
 
 /// Per-session [`Handler`] returned by [`Rounds::owner`].
 pub struct AgentHandler<S> {
     rounds: Rounds<S>,
+    pin: Option<String>,
     id: u64,
     agent: Option<String>,
 }
@@ -867,19 +1076,55 @@ impl<S: RoundStep> Handler for AgentHandler<S> {
         if let Some(report) = self.rounds.report_open(info) {
             granted.insert(FEATURE.to_owned(), report);
         }
+        if let Some(policy) = self.rounds.inner.policy {
+            let pin = self
+                .pin
+                .as_deref()
+                .filter(|_| granted.contains_key(FEATURE))
+                .ok_or_else(|| {
+                    crate::Refused::new("receipt sessions require a channel member and Rounds 3")
+                })?;
+            granted.insert(
+                receipts::FEATURE.into(),
+                policy.grant(info, pin, &self.rounds.inner.op)?,
+            );
+        }
         Ok(granted)
     }
 
     fn validate(&mut self, request: &Request<'_>) -> Result<(), Invalid> {
+        if let Some(pin) = self.pin.as_deref() {
+            if !request.features.contains_key(FEATURE)
+                || !request.features.contains_key(receipts::FEATURE)
+            {
+                return Err(declined("receipt features were not negotiated"));
+            }
+            if request.op == receipts::OP {
+                return receipts::validate(request.body, pin);
+            }
+            if request.op == self.rounds.inner.op
+                && parse_round_member(request.body).is_some_and(|(agent, _)| agent != pin)
+            {
+                return Err(declined("this channel serves another member"));
+            }
+        }
         self.rounds.accept(self.id, &mut self.agent, request)
     }
 
     fn execute(&mut self, request: &Request<'_>) -> Result<Reply, AppError> {
+        if let Some(pin) = self.pin.as_deref().filter(|_| request.op == receipts::OP) {
+            let evidence = lock(&self.rounds.inner.state).journal.read(
+                &self.rounds.inner.history,
+                pin,
+                request.body,
+            );
+            return receipts::answer(evidence);
+        }
         let agent = self
             .agent
             .as_deref()
             .expect("validate binds agent before execute");
-        self.rounds.wait(agent, request.body.clone())
+        self.rounds.wait(agent, request)
     }
 
     fn close(&mut self, _reason: &str) {

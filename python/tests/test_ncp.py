@@ -19,6 +19,8 @@ import threading
 import time
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -257,6 +259,15 @@ class FrameTests(unittest.TestCase):
         value = numpy.arange(12, dtype=">i4").reshape(3, 4)[:, ::2]
         decoded = F.decode(F.encode({"v": value}), F.HANDSHAKE_BOUND)
         numpy.testing.assert_array_equal(decoded.message["v"].to_numpy(), value)
+        for shape in ((3, 0), (0, 3, 2), (), (3, 2)):
+            with self.subTest(shape=shape):
+                source = numpy.zeros(shape, dtype="<f4")
+                array_value = F.Array("f32", shape, memoryview(source).toreadonly())
+                result = F.decode(F.encode({"v": array_value}), F.HANDSHAKE_BOUND).message["v"]
+                self.assertEqual(result.shape, shape)
+                self.assertEqual(bytes(result.data), source.tobytes())
+        with self.assertRaises(F.FrameError):
+            F.Array("f32", (1,), memoryview(numpy.zeros((3, 0), dtype="<f4")))
 
     def test_bad_frames(self) -> None:
         good = F.encode({"a": 1})
@@ -588,6 +599,116 @@ class OwnerTests(unittest.TestCase):
         self.assertEqual(self.owner.handle(request(self.session, 2, "close", F.identity(ping), {})), closed)
         self.assertEqual(self.call(3, "echo", F.identity(closed))["code"], "session_ended")
 
+    def test_strided_result_is_packed_in_logical_order(self) -> None:
+        raw = bytearray(b"abcdefgh")
+        item = ncp.Array("u8", [4], memoryview(raw)[::-2])
+        raw[:] = b"xxxxxxxx"
+        self.assertEqual(item.tolist(), [104, 102, 100, 98])
+        self.assertEqual(F.encode({"a": item}), F.encode({"a": ncp.Array("u8", [4], b"hfdb")}))
+        empty = ncp.Array("u8", [0], memoryview(raw)[0:0:2])
+        self.assertEqual(empty.tolist(), [])
+
+    def test_failed_result_conversion_keeps_the_terminal_reply(self) -> None:
+        starts = []
+
+        class Broken:
+            @property
+            def __array_interface__(self):
+                raise RuntimeError("cannot get this view")
+
+        class App(Echo):
+            def execute(self, req):
+                starts.append(req.identity)
+                return {"view": Broken()}
+
+        self.owner = ncp.Owner(CONTRACT, App(), observer=_Recorder())
+        frame = request(self.session, 1, "echo", self.opened(), {})
+        reply = self.owner.handle(frame)
+        self.owner.finish()
+        self.assertEqual(response_of(reply)["code"], "owner_failure")
+        self.assertEqual(self.owner.handle(frame), reply)
+        self.assertTrue(self.owner.ended)
+        self.assertFalse(self.owner.retired)
+        self.assertEqual(starts, [F.identity(frame)])
+
+    def test_lost_commit_retires_the_opening_even_for_frame_error(self) -> None:
+        starts = []
+
+        class App(Echo):
+            def execute(self, req):
+                starts.append(req.identity)
+                return {}
+
+        self.owner = ncp.Owner(CONTRACT, App())
+        frame = request(self.session, 1, "echo", self.opened(), {})
+        with patch("ncp.owner._encode_reply", side_effect=F.FrameError("cannot encode even the fallback")):
+            with self.assertRaises(RuntimeError):
+                self.owner.handle(frame)
+        self.assertTrue(self.owner.retired)
+        self.owner.stop()
+        with self.assertRaises(RuntimeError):
+            self.owner.handle_decoded(self.owner.decode(frame))
+        self.assertEqual(starts, [F.identity(frame)])
+
+    def test_overlapping_duplicate_and_stop_do_not_undo_admission(self) -> None:
+        entered, release, copying = (threading.Event() for _ in range(3))
+        starts = []
+
+        class App(Echo):
+            def execute(self, req):
+                starts.append(req.identity)
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError
+                return {}
+
+        self.owner = ncp.Owner(CONTRACT, App())
+        frame = request(self.session, 1, "echo", self.opened(), {})
+        decoded = self.owner.decode(frame)
+
+        def duplicate():
+            copying.set()
+            return self.owner.handle_decoded(decoded)
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            first = pool.submit(self.owner.handle, frame)
+            try:
+                self.assertTrue(entered.wait(2))
+                second = pool.submit(duplicate)
+                self.assertTrue(copying.wait(2))
+                pool.submit(self.owner.stop).result(2)  # cannot depend on the handler's return
+                other = pool.submit(make_owner().handle, open_request(str(uuid.uuid4())))
+                self.assertEqual(response_of(other.result(2))["outcome"], "ok")
+            finally:
+                release.set()
+            reply = first.result(2)
+            self.assertEqual(reply, second.result(2))
+        self.assertEqual(response_of(reply)["outcome"], "ok")
+        self.assertEqual(starts, [F.identity(frame)])
+        self.assertEqual(self.owner.handle(frame), reply)
+        self.assertEqual(self.call(2, "echo", F.identity(reply), {})["code"], "shutdown")
+
+    def test_callback_cannot_reenter_owner_or_lose_its_stop(self) -> None:
+        nested = []
+
+        class App(Echo):
+            def execute(self, req):
+                if not nested:
+                    nested.append(req.identity)
+                    owner.stop()
+                    try:
+                        owner.handle(frame)
+                    except RuntimeError:
+                        return {"blocked": True}
+                return {}
+
+        self.owner = owner = ncp.Owner(CONTRACT, App())
+        frame = request(self.session, 1, "echo", self.opened(), {})
+        reply = owner.handle(frame)
+        self.assertEqual(response_of(reply)["body"], {"blocked": True})
+        self.assertEqual(owner.handle(frame), reply)
+        self.assertEqual(self.call(2, "echo", F.identity(reply), {})["code"], "shutdown")
+
     def test_a_stopping_owner_admits_nothing_new(self) -> None:
         ack = self.opened()
         first = self.owner.handle(request(self.session, 1, "echo", ack, {"n": 1}))
@@ -713,6 +834,66 @@ class _Lossless(_MemoryChannel):
 
 
 class ClientTests(unittest.TestCase):
+    def test_lost_commit_on_direct_channel_is_unknown_not_a_bad_frame(self) -> None:
+        owner = make_owner()
+        client = ncp.Client(_Lossless(owner), CONTRACT)
+        client.open()
+        with patch("ncp.owner._encode_reply", side_effect=F.FrameError("unavailable")):
+            with self.assertRaises(ncp.Ended) as caught:
+                client.call("echo", {})
+        self.assertTrue(owner.retired)
+        self.assertTrue(client.ended)
+        self.assertIsNotNone(caught.exception.request)
+        self.assertEqual((caught.exception.code, caught.exception.executed), ("local.closed", ncp.Executed.UNKNOWN))
+
+    def test_split_call_close_preserves_unknown_for_sent_request(self) -> None:
+        for channel in (_MemoryChannel, _Lossless):
+            client = ncp.Client(channel(make_owner()), CONTRACT)
+            client.open()
+            pending = client.start("echo", {})
+            with self.assertRaises(ncp.UsageError):
+                client.start("echo", {})  # this second request was never sent
+            with self.assertRaises(ncp.Ended) as closed:
+                client.close()
+            with self.assertRaises(ncp.Ended) as finished:
+                client.finish(pending)
+            for error in (closed.exception, finished.exception):
+                self.assertEqual((error.code, error.executed, error.request),
+                                 ("local.closed", ncp.Executed.UNKNOWN, pending.identity))
+            self.assertTrue(client.ended)
+            self.assertIsNone(client.state.pending)
+            client.close()
+
+    def test_split_call_exception_exit_preserves_original_error_and_unknown(self) -> None:
+        with self.assertRaisesRegex(ValueError, "unrelated"):
+            with ncp.Client(_Lossless(make_owner()), CONTRACT) as client:
+                pending = client.start("echo", {})
+                raise ValueError("unrelated")
+        with self.assertRaises(ncp.Ended) as caught:
+            client.finish(pending)
+        self.assertEqual(
+            (caught.exception.executed, caught.exception.request), (ncp.Executed.UNKNOWN, pending.identity)
+        )
+
+    def test_foreign_nameless_reply_cannot_certify_non_execution(self) -> None:
+        for channel in (_MemoryChannel, _Lossless):
+            for code in ("shutdown", "bad_frame"):
+                link = channel(make_owner())
+                client = ncp.Client(link, CONTRACT)
+                client.open()
+                pending = client.start("echo", {})
+                link.queue.insert(0, F.encode({
+                    "ncp": 3, "session": None, "seq": None, "request": None, "outcome": "ended", "code": code,
+                    "body": {"session": client.session, "kept": client.state.ack},
+                }))
+                if link.lossy:
+                    self.assertEqual(client.finish(pending).body, {})
+                else:
+                    with self.assertRaises(ncp.Ended) as caught:
+                        client.finish(pending)
+                    self.assertEqual((caught.exception.code, caught.exception.executed),
+                                     ("local.protocol", ncp.Executed.UNKNOWN))
+
     def test_lossy_channel_retries_without_reexecution(self) -> None:
         executed = []
 

@@ -4,6 +4,7 @@ See the [corrections and current checks](../NCP-2-EVIDENCE.md) before using a nu
 
 Status: decided on 23 October 2026 by the owner (option B of the council review). Revision 3 of the specification, of 13 November 2026, adds the decisions of section 12, revision 4 of the same day those of section 13, revision 5, of 14 November 2026, those of section 14, and revision 6, of 15 November 2026, those of section 15.
 The normative rules are in the [specification](../../spec/NCP-2.md). This record explains why.
+The [revision 8 decisions](#18-revision-8) supersede earlier plans where the scope changed.
 The advisory reviews that led to the decisions of sections 13 to 15 are kept in [`reviews/ncp2-advisory/`](../../reviews/ncp2-advisory/README.md), with their probes and prototypes.
 
 ## 1. The problem
@@ -344,3 +345,38 @@ An independent review rejected proposals that would weaken load-bearing core inv
 | 72 | The rounds profile lacked an exhaustive model check, and `RoundRecord.of` did not enforce unique non-empty names or disjoint active/missing sets. | Added exhaustive model checker `model/rounds.py` (invariants `R1` to `R9`, 1,862 reachable worlds and 3,603 transitions up to two faults, 12 of 12 injected mutants caught) wired into `scripts/check_ncp2.sh`, and tightened `RoundRecord.of`. | `model/rounds.py` and `model/rounds.py --self-test` in `scripts/check_ncp2.sh` |
 | 73 | Revision 3's Python small-call latency regression remained only partly recovered (`54.9 µs` vs pre-rev-1 `39.0 µs` in bisection). | Added zero-semantics-change fast paths in Python (`frame.py`, `messages.py`, `contract.py`, `owner.py`, `client.py`): pre-built plain JSON codecs, single-pass `_encode_with_digest`, fast `bytes` decoding, precomputed schema tables, and context-aware `known_*` checks. Python calls per exchange dropped from 292 (rev 7) / 248 (Nov opt) to **162** (`35.6 µs` in bisection run 3, `34.5 µs` in comparison protocol 6) while keeping pure immutable state machines. | 200,000 differential fuzz frames (`0` diffs vs Rust), `model/simulate.py`, `model/lockstep.py`, speed bisection run 3, comparison protocol 6 |
 | 74 | Prose in sections 1 and 7.7.1 could be read as durable exactly-once execution rather than opening-scoped admission for `seq > 0` where "executed" means execution began; `spec/NCP-2-ROUNDS.md` did not explicitly call out `32 * n^2` digest scaling or mixed-bound agreement limits. | Narrowed specification prose and competitive positioning (`NCP-2-COMPARISON.md`) to exact proven boundaries and documented deliberate trade-offs, core-vs-provisional maturity, and non-goals. | Specification, `conformance/requirements.json`, and `docs/design/NCP-2-COMPARISON.md` |
+
+
+## 18. Revision 8
+
+An acknowledgement links two messages. It does not serialize two threads and cannot record what a simulator did after a crash.
+On 27 December we separated the following decisions. The [failure example](../NCP-2-EVIDENCE.md#the-result-can-fail-after-the-step-starts) explains why testing only successful frames missed an execution error.
+
+### Start, retain or retire
+
+There are three different events: reservation of a request, entry to execution and publication of an immutable response.
+A concurrent duplicate must not enter during that interval. A handler can fail, return an invalid object or return a result that does not fit.
+A failure after entry cannot become a decline. A usable terminal reply prevents a second start when a client repeats its request.
+If the worker cannot keep even a terminal reply, abandon that opening. Never let another request see the old admission state.
+
+One lock for the whole server would also serialize unrelated kernels. Instead, serialize each opening and let the application order writes to shared state.
+For a shared simulation clock use one coordinator, not one world per connection. A separate monitor read may see the last published clock during a step. It cannot certify that the step has not started. A checkpoint must copy state and the matching clock between transitions. Reusing history also needs evidence about **all** intervening starts, including failed steps.
+
+### Which bytes and which opening?
+
+An array descriptor in one request is not its data. Another member can also use attachment zero for different bytes.
+In a typed round, keep each request and its own attachments in member order. Refuse an incompatible body before reserving membership.
+Release an ending member before the terminal response is visible. Keep the response, not the live binding, for a duplicate. A late cleanup belongs to that old opening only.
+
+A recorder can observe two successful opens with one session identifier. Keep a current response for each chain. A repeated request arrival in an owner record needs an answer, while one matching response can satisfy all outstanding copies at the client. The recording does not reveal an underlying connection or who started an operation. The [Go witness](../../conformance/go/README.md) tests this distinction with interleavings, without using either SDK.
+
+### Keep the optional mechanisms separate
+
+| Design choice | Reason | Counterexample to a stronger claim |
+| --- | --- | --- |
+| [Opening lease and checked calls](checked-calls.md) | Agree before application traffic. Compare time only on the owner. Bound waiting and active tickets together. | A driver can be descheduled after checking the clock. No finish-time guarantee follows. |
+| [Ordered simulation routes](../../python/examples/topology.md) | One admission for a kernel with many outputs. Consume in plan order, not completion order. | Two aliases of a mutable kernel can hide a second writer. A failed world cannot roll another world back. |
+| [Select one route before opening](../../bindings/iceoryx2/README.md) | Prefer an eligible local link or routed service without changing the negotiated integrity mode. | Switching after a timeout can resubmit a logical action. Fail over only after separate reconciliation. |
+| [Extra operational claims](../../formal/COVERAGE.md) | Relate the staged owner and checkpoints to the earlier abstract transitions. | A total response function cannot demonstrate exception safety of a particular implementation. |
+
+These additions leave the frame magic, protocol integer, code vocabulary and profile revisions alone. Earlier SDKs need not implement optional application agreements. Test mixed pairs and refuse unsupported work, rather than silently selecting another mode.
