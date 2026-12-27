@@ -563,35 +563,29 @@ class RustOracleTests(OracleCase):
             stdout=subprocess.PIPE,
             text=True,
         )
-        executables = [
-            Path(entry["executable"])
-            for entry in map(json.loads, build.stdout.splitlines())
-            if entry["reason"] == "compiler-artifact"
-            and entry["target"]["name"] == "oracle_probe"
-            and entry.get("executable")
-        ]
-        libraries = [
-            Path(name)
-            for entry in map(json.loads, build.stdout.splitlines())
-            if entry["reason"] == "compiler-artifact" and entry["target"]["name"] == "ncp"
-            for name in entry["filenames"] if name.endswith(".rlib")
-        ]
-        cls.probe, = executables
-        cls.receipts, = [
-            Path(entry["executable"])
-            for entry in map(json.loads, build.stdout.splitlines())
-            if entry["reason"] == "compiler-artifact"
-            and entry["target"]["name"] == "round_receipts"
-            and entry.get("executable")
-        ]
-        library, = libraries
+        artifacts = [entry for entry in map(json.loads, build.stdout.splitlines())
+                     if entry["reason"] == "compiler-artifact"]
+
+        def executable(target):
+            path, = [entry["executable"] for entry in artifacts
+                     if entry["target"]["name"] == target and entry.get("executable")]
+            return Path(path)
+
+        cls.probe = executable("oracle_probe")
+        cls.receipts = executable("round_receipts")
+        library, = [name for entry in artifacts if entry["target"]["name"] == "ncp"
+                    for name in entry["filenames"] if name.endswith(".rlib")]
+        # Cargo can place each crate in its own directory. Keep the SDK exact
+        # and discover its transitive dependencies from this locked build only.
+        directories = {Path(name).parent for entry in artifacts for name in entry["filenames"]
+                       if name.endswith((".rlib", ".rmeta", ".dylib", ".so", ".dll"))}
+        search = [f"-Ldependency={directory}" for directory in sorted(directories)]
         temp = tempfile.TemporaryDirectory(dir=HERE / ".lake")
         cls.addClassCleanup(temp.cleanup)
         cls.ledger_probe = Path(temp.name) / "ledger_probe"
-        # Use Cargo's just-built, locked SDK, not another copy from a search path.
         subprocess.run(["rustc", "--edition=2021", "-Dwarnings", HERE / "ledger_probe.rs",
-                        "--extern", f"ncp={library}", "-L", f"dependency={library.parent}",
-                        "-o", cls.ledger_probe], cwd=HERE.parent / "rust", check=True, timeout=60)
+                        "--extern", f"ncp={library}", *search, "-o", cls.ledger_probe],
+                       cwd=HERE.parent / "rust", check=True, timeout=60)
 
     def test_receipts_in_both_directions(self):
         fields = ("before", "during", "after", "wrong_id", "after_next", "after_failure",

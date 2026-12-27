@@ -88,7 +88,8 @@ Protection numbers 0 through 2 mean private local, mutual TLS and mutual TLS wit
 Selection does not contact a peer. The transport comparison uses the Python selector without loading a transport library.
 
 The [Rust ledger adapter](ledger_probe.rs) and Python verifier read the same ten generated owner recordings.
-The test locates the locked SDK library in Cargo's JSON build output and compiles the adapter with `rustc` in the same directory.
+The test reads the SDK library path and its dependency directories from the same locked Cargo build.
+It passes the exact SDK path to `rustc`. The libraries need not share a directory.
 Run Cargo and `rustc` with the same toolchain. These fixtures are separate from the conformance vector roster.
 They cover nonce-bearing opens, kept copies, interleaved closes and unanswered arrivals. They omit version 1 compatibility and nonadmission responses.
 

@@ -230,39 +230,6 @@ impl Channel for ZenohChannel {
     }
 }
 
-#[cfg(test)]
-mod channel_tests {
-    use super::*;
-
-    #[test]
-    fn an_expired_attempt_does_not_consume_a_queued_reply() {
-        let mut config = Config::default();
-        config
-            .insert_json5("scouting/multicast/enabled", "false")
-            .unwrap();
-        config.insert_json5("listen/endpoints", "[]").unwrap();
-        let session = zenoh::open(config).wait().unwrap();
-        let mut channel = ZenohChannel::new(&session, "test/budget").unwrap();
-        channel.send(b"request").unwrap();
-        channel.sender.try_send(b"prior".to_vec()).unwrap();
-        channel.sender.try_send(b"matching".to_vec()).unwrap();
-        // Move the send time instead of sleeping. Reading an old reply consumes
-        // the remaining budget and does not reset it, even with a queued match.
-        let start = Instant::now() - DEFAULT_TIMEOUT / 4;
-        channel.attempt_started = Some(start);
-        assert_eq!(channel.receive(HANDSHAKE_BOUND).unwrap(), b"prior");
-        assert_eq!(channel.attempt_started, Some(start));
-        channel.attempt_started = Some(Instant::now() - DEFAULT_TIMEOUT);
-        assert!(matches!(
-            channel.receive(HANDSHAKE_BOUND),
-            Err(ChannelError::Timeout)
-        ));
-        channel.send(b"request").unwrap();
-        assert_eq!(channel.receive(HANDSHAKE_BOUND).unwrap(), b"matching");
-        session.close().wait().unwrap();
-    }
-}
-
 /// Options of a [`Server`].
 #[derive(Debug, Clone)]
 pub struct ServeOptions {
@@ -765,4 +732,37 @@ pub fn secure_config(
     set(&format!("{link}/enable_mtls"), json!(true))?;
     set(&format!("{link}/verify_name_on_connect"), json!(true))?;
     Ok(config)
+}
+
+#[cfg(test)]
+mod channel_tests {
+    use super::*;
+
+    #[test]
+    fn an_expired_attempt_does_not_consume_a_queued_reply() {
+        let mut config = Config::default();
+        config
+            .insert_json5("scouting/multicast/enabled", "false")
+            .unwrap();
+        config.insert_json5("listen/endpoints", "[]").unwrap();
+        let session = zenoh::open(config).wait().unwrap();
+        let mut channel = ZenohChannel::new(&session, "test/budget").unwrap();
+        channel.send(b"request").unwrap();
+        channel.sender.try_send(b"prior".to_vec()).unwrap();
+        channel.sender.try_send(b"matching".to_vec()).unwrap();
+        // Move the send time instead of sleeping. Reading an old reply consumes
+        // the remaining budget and does not reset it, even with a queued match.
+        let start = Instant::now() - DEFAULT_TIMEOUT / 4;
+        channel.attempt_started = Some(start);
+        assert_eq!(channel.receive(HANDSHAKE_BOUND).unwrap(), b"prior");
+        assert_eq!(channel.attempt_started, Some(start));
+        channel.attempt_started = Some(Instant::now() - DEFAULT_TIMEOUT);
+        assert!(matches!(
+            channel.receive(HANDSHAKE_BOUND),
+            Err(ChannelError::Timeout)
+        ));
+        channel.send(b"request").unwrap();
+        assert_eq!(channel.receive(HANDSHAKE_BOUND).unwrap(), b"matching");
+        session.close().wait().unwrap();
+    }
 }
