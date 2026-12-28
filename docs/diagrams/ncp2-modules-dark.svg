@@ -3,92 +3,92 @@
 <desc id="ncp2-modules-desc">Two kernels send checked observations to a host. It combines inputs in route order, then steps two worlds. The next tick needs both replies. A recorder cannot release a command. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
-<marker id="ncp2-modules-arrow-bronze" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#EBB949"/></marker>
-<marker id="ncp2-modules-arrow-turquoise" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#34CEB7"/></marker>
-<pattern id="ncp2-modules-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#F47E4E" stroke-width="3"/></pattern>
+<marker id="ncp2-modules-arrow-bronze" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#E5BA48"/></marker>
+<marker id="ncp2-modules-arrow-turquoise" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#4EC6C2"/></marker>
+<pattern id="ncp2-modules-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#E5BA48" stroke-width="3"/></pattern>
 </defs>
-<rect width="1600" height="1116" fill="#1A1A19"/>
-<path d="M52 66 L1548 66" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<path d="M52 66 L260 66" stroke="#F47E4E" stroke-width="7" fill="none" stroke-linecap="butt"/>
-<rect x="578" y="156" width="444" height="512" rx="14" fill="#1F2A38" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M578 170 L578 170 Q578 156 592 156 L1008 156 Q1022 156 1022 170 L1022 170 Z" fill="#5DA3FF"/>
-<path d="M604 268 L996 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="156" width="410" height="238" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
-<path d="M52 170 L52 170 Q52 156 66 156 L448 156 Q462 156 462 170 L462 170 Z" fill="#34CEB7"/>
-<path d="M78 268 L436 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="1138" y="156" width="410" height="238" rx="14" fill="#232321" stroke="#EBB949" stroke-width="3"/>
-<path d="M1138 170 L1138 170 Q1138 156 1152 156 L1534 156 Q1548 156 1548 170 L1548 170 Z" fill="#EBB949"/>
-<path d="M1164 268 L1522 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="430" width="410" height="238" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
-<path d="M52 444 L52 444 Q52 430 66 430 L448 430 Q462 430 462 444 L462 444 Z" fill="#34CEB7"/>
-<path d="M78 542 L436 542" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="1138" y="430" width="410" height="238" rx="14" fill="#232321" stroke="#EBB949" stroke-width="3"/>
-<path d="M1138 444 L1138 444 Q1138 430 1152 430 L1534 430 Q1548 430 1548 444 L1548 444 Z" fill="#EBB949"/>
-<path d="M1164 542 L1522 542" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="708" width="477.3" height="206" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M52 722 L52 722 Q52 708 66 708 L515.3 708 Q529.3 708 529.3 722 L529.3 722 Z" fill="#5DA3FF"/>
-<path d="M78 788 L503.3 788" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="561.3" y="708" width="477.3" height="206" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
-<path d="M561.3 722 L561.3 722 Q561.3 708 575.3 708 L1024.7 708 Q1038.7 708 1038.7 722 L1038.7 722 Z" fill="#34CEB7"/>
-<path d="M587.3 788 L1012.7 788" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="1070.7" y="708" width="477.3" height="206" rx="14" fill="#232321" stroke="#EBB949" stroke-width="3" stroke-dasharray="12 8"/>
-<path d="M1096.7 788 L1522 788" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="946" width="1496" height="130" rx="10" fill="#272724"/>
-<rect x="52" y="946" width="10" height="130" rx="5" fill="#F47E4E"/>
-<path d="M462 275 L578 275" fill="none" stroke="#34CEB7" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-modules-arrow-turquoise)"/>
-<path d="M1022 275 L1138 275" fill="none" stroke="#EBB949" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-modules-arrow-bronze)"/>
-<path d="M462 549 L578 549" fill="none" stroke="#34CEB7" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-modules-arrow-turquoise)"/>
-<path d="M1022 549 L1138 549" fill="none" stroke="#EBB949" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-modules-arrow-bronze)"/>
-<text x="52" y="46" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">NCP 2   /   MODULES</text>
-<text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">Two kernels drive two worlds, one checked tick at a time</text>
-<text x="604" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Loop host</text>
-<text x="604" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">One barrier before the worlds</text>
-<text x="604" y="306" class="r" font-size="25" fill="#F2F1ED">1. Require the right tick, sender</text>
-<text x="604" y="339" class="r" font-size="25" fill="#F2F1ED">and complete time window from</text>
-<text x="604" y="372" class="r" font-size="25" fill="#F2F1ED">both kernels.</text>
-<text x="604" y="405" class="r" font-size="25" fill="#F2F1ED">2. Apply the gains in plan order.</text>
-<text x="604" y="438" class="r" font-size="25" fill="#F2F1ED">Use the same reply for every route</text>
-<text x="604" y="471" class="r" font-size="25" fill="#F2F1ED">from a kernel.</text>
-<text x="604" y="504" class="r" font-size="25" fill="#F2F1ED">3. Step each world once. Wait for</text>
-<text x="604" y="537" class="r" font-size="25" fill="#F2F1ED">both results before using their</text>
-<text x="604" y="570" class="r" font-size="25" fill="#F2F1ED">feedback.</text>
-<text x="78" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Kernel A</text>
-<text x="78" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">NEST · drive</text>
-<text x="78" y="306" class="r" font-size="25" fill="#F2F1ED">Read one neuron and its</text>
-<text x="78" y="339" class="r" font-size="25" fill="#F2F1ED">population once. Both worlds</text>
-<text x="78" y="372" class="r" font-size="25" fill="#F2F1ED">use this observation.</text>
-<text x="1164" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">East world</text>
-<text x="1164" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">CREBAIN · one drone</text>
-<text x="1164" y="306" class="r" font-size="25" fill="#F2F1ED">Combine drive and brake. The</text>
-<text x="1164" y="339" class="r" font-size="25" fill="#F2F1ED">wrist label names an axis, not a</text>
-<text x="1164" y="372" class="r" font-size="25" fill="#F2F1ED">mechanical joint.</text>
-<text x="520" y="255" class="s" font-size="24" fill="#ABA9A0" font-weight="600" text-anchor="middle">counts</text>
-<text x="1080" y="255" class="s" font-size="24" fill="#ABA9A0" font-weight="600" text-anchor="middle">intent</text>
-<text x="78" y="490" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Kernel B</text>
-<text x="78" y="522" class="s" font-size="25" fill="#34CEB7" font-weight="600">NEST · brake and trim</text>
-<text x="78" y="580" class="r" font-size="25" fill="#F2F1ED">Run a second process. It can</text>
-<text x="78" y="613" class="r" font-size="25" fill="#F2F1ED">advance at the same time as</text>
-<text x="78" y="646" class="r" font-size="25" fill="#F2F1ED">kernel A.</text>
-<text x="1164" y="490" class="s" font-size="28" fill="#F2F1ED" font-weight="700">West world</text>
-<text x="1164" y="522" class="s" font-size="25" fill="#34CEB7" font-weight="600">CREBAIN · two drones</text>
-<text x="1164" y="580" class="r" font-size="25" fill="#F2F1ED">Apply all requested axes in one</text>
-<text x="1164" y="613" class="r" font-size="25" fill="#F2F1ED">step. The world checks its own</text>
-<text x="1164" y="646" class="r" font-size="25" fill="#F2F1ED">state first.</text>
-<text x="520" y="529" class="s" font-size="24" fill="#ABA9A0" font-weight="600" text-anchor="middle">counts</text>
-<text x="1080" y="529" class="s" font-size="24" fill="#ABA9A0" font-weight="600" text-anchor="middle">intent</text>
-<text x="78" y="768" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Each exchange</text>
-<text x="78" y="826" class="r" font-size="25" fill="#F2F1ED">The client tracks one pending request.</text>
-<text x="78" y="859" class="r" font-size="25" fill="#F2F1ED">The owner keeps its last admitted</text>
-<text x="78" y="892" class="r" font-size="25" fill="#F2F1ED">reply.</text>
-<text x="587.3" y="768" class="s" font-size="28" fill="#F2F1ED" font-weight="700">One selected link</text>
-<text x="587.3" y="826" class="r" font-size="25" fill="#F2F1ED">Choose a link before opening. A</text>
-<text x="587.3" y="859" class="r" font-size="25" fill="#F2F1ED">timeout does not move a pending call</text>
-<text x="587.3" y="892" class="r" font-size="25" fill="#F2F1ED">to another link.</text>
-<text x="1096.7" y="768" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Optional observers</text>
-<text x="1096.7" y="826" class="r" font-size="25" fill="#F2F1ED">Recorders copy frames. An offline</text>
-<text x="1096.7" y="859" class="r" font-size="25" fill="#F2F1ED">analysis can check a report but cannot</text>
-<text x="1096.7" y="892" class="r" font-size="25" fill="#F2F1ED">issue commands.</text>
-<text x="84" y="984" class="s" font-size="24" fill="#ABA9A0" font-weight="600">IF A REQUIRED RESULT IS MISSING</text>
-<text x="84" y="1022" class="r" font-size="25" fill="#F2F1ED">Stop dispatch. A peer in the same wave may already have started. Keep the evidence. A new opening does not undo that start.</text>
-<text x="84" y="1055" class="r" font-size="25" fill="#F2F1ED">The application must exclude other writers.</text>
+<rect width="1600" height="1116" fill="#0D1826"/>
+<path d="M52 66 L1548 66" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<path d="M52 66 L260 66" stroke="#E5BA48" stroke-width="7" fill="none" stroke-linecap="butt"/>
+<rect x="578" y="156" width="444" height="512" rx="14" fill="#172B42" stroke="#6FA8DC" stroke-width="3"/>
+<path d="M578 170 L578 170 Q578 156 592 156 L1008 156 Q1022 156 1022 170 L1022 170 Z" fill="#6FA8DC"/>
+<path d="M604 268 L996 268" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="156" width="410" height="238" rx="14" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<path d="M52 170 L52 170 Q52 156 66 156 L448 156 Q462 156 462 170 L462 170 Z" fill="#4EC6C2"/>
+<path d="M78 268 L436 268" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="1138" y="156" width="410" height="238" rx="14" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<path d="M1138 170 L1138 170 Q1138 156 1152 156 L1534 156 Q1548 156 1548 170 L1548 170 Z" fill="#E5BA48"/>
+<path d="M1164 268 L1522 268" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="430" width="410" height="238" rx="14" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<path d="M52 444 L52 444 Q52 430 66 430 L448 430 Q462 430 462 444 L462 444 Z" fill="#4EC6C2"/>
+<path d="M78 542 L436 542" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="1138" y="430" width="410" height="238" rx="14" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<path d="M1138 444 L1138 444 Q1138 430 1152 430 L1534 430 Q1548 430 1548 444 L1548 444 Z" fill="#E5BA48"/>
+<path d="M1164 542 L1522 542" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="708" width="477.3" height="206" rx="14" fill="#142336" stroke="#6FA8DC" stroke-width="3"/>
+<path d="M52 722 L52 722 Q52 708 66 708 L515.3 708 Q529.3 708 529.3 722 L529.3 722 Z" fill="#6FA8DC"/>
+<path d="M78 788 L503.3 788" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="561.3" y="708" width="477.3" height="206" rx="14" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<path d="M561.3 722 L561.3 722 Q561.3 708 575.3 708 L1024.7 708 Q1038.7 708 1038.7 722 L1038.7 722 Z" fill="#4EC6C2"/>
+<path d="M587.3 788 L1012.7 788" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="1070.7" y="708" width="477.3" height="206" rx="14" fill="#142336" stroke="#E5BA48" stroke-width="3" stroke-dasharray="12 8"/>
+<path d="M1096.7 788 L1522 788" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="946" width="1496" height="130" rx="10" fill="#1B2E43" stroke="#2C435D" stroke-width="2"/>
+<path d="M80 946 L228 946" stroke="#E5BA48" stroke-width="5" fill="none" stroke-linecap="butt"/>
+<path d="M462 275 L578 275" fill="none" stroke="#4EC6C2" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-modules-arrow-turquoise)"/>
+<path d="M1022 275 L1138 275" fill="none" stroke="#E5BA48" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-modules-arrow-bronze)"/>
+<path d="M462 549 L578 549" fill="none" stroke="#4EC6C2" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-modules-arrow-turquoise)"/>
+<path d="M1022 549 L1138 549" fill="none" stroke="#E5BA48" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-modules-arrow-bronze)"/>
+<text x="52" y="46" class="s" font-size="24" fill="#9DB0C0" font-weight="700" letter-spacing="2">NCP 2   /   MODULES</text>
+<text x="52" y="114" class="s" font-size="38" fill="#6FA8DC" font-weight="700">Two kernels drive two worlds, one checked tick at a time</text>
+<text x="604" y="216" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Loop host</text>
+<text x="604" y="248" class="s" font-size="25" fill="#4EC6C2" font-weight="600">One barrier before the worlds</text>
+<text x="604" y="306" class="r" font-size="25" fill="#FAF8F2">1. Require the right tick, sender</text>
+<text x="604" y="339" class="r" font-size="25" fill="#FAF8F2">and complete time window from</text>
+<text x="604" y="372" class="r" font-size="25" fill="#FAF8F2">both kernels.</text>
+<text x="604" y="405" class="r" font-size="25" fill="#FAF8F2">2. Apply the gains in plan order.</text>
+<text x="604" y="438" class="r" font-size="25" fill="#FAF8F2">Use the same reply for every route</text>
+<text x="604" y="471" class="r" font-size="25" fill="#FAF8F2">from a kernel.</text>
+<text x="604" y="504" class="r" font-size="25" fill="#FAF8F2">3. Step each world once. Wait for</text>
+<text x="604" y="537" class="r" font-size="25" fill="#FAF8F2">both results before using their</text>
+<text x="604" y="570" class="r" font-size="25" fill="#FAF8F2">feedback.</text>
+<text x="78" y="216" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Kernel A</text>
+<text x="78" y="248" class="s" font-size="25" fill="#4EC6C2" font-weight="600">NEST · drive</text>
+<text x="78" y="306" class="r" font-size="25" fill="#FAF8F2">Read one neuron and its</text>
+<text x="78" y="339" class="r" font-size="25" fill="#FAF8F2">population once. Both worlds</text>
+<text x="78" y="372" class="r" font-size="25" fill="#FAF8F2">use this observation.</text>
+<text x="1164" y="216" class="s" font-size="28" fill="#FAF8F2" font-weight="700">East world</text>
+<text x="1164" y="248" class="s" font-size="25" fill="#4EC6C2" font-weight="600">CREBAIN · one drone</text>
+<text x="1164" y="306" class="r" font-size="25" fill="#FAF8F2">Combine drive and brake. The</text>
+<text x="1164" y="339" class="r" font-size="25" fill="#FAF8F2">wrist label names an axis, not a</text>
+<text x="1164" y="372" class="r" font-size="25" fill="#FAF8F2">mechanical joint.</text>
+<text x="520" y="255" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">counts</text>
+<text x="1080" y="255" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">intent</text>
+<text x="78" y="490" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Kernel B</text>
+<text x="78" y="522" class="s" font-size="25" fill="#4EC6C2" font-weight="600">NEST · brake and trim</text>
+<text x="78" y="580" class="r" font-size="25" fill="#FAF8F2">Run a second process. It can</text>
+<text x="78" y="613" class="r" font-size="25" fill="#FAF8F2">advance at the same time as</text>
+<text x="78" y="646" class="r" font-size="25" fill="#FAF8F2">kernel A.</text>
+<text x="1164" y="490" class="s" font-size="28" fill="#FAF8F2" font-weight="700">West world</text>
+<text x="1164" y="522" class="s" font-size="25" fill="#4EC6C2" font-weight="600">CREBAIN · two drones</text>
+<text x="1164" y="580" class="r" font-size="25" fill="#FAF8F2">Apply all requested axes in one</text>
+<text x="1164" y="613" class="r" font-size="25" fill="#FAF8F2">step. The world checks its own</text>
+<text x="1164" y="646" class="r" font-size="25" fill="#FAF8F2">state first.</text>
+<text x="520" y="529" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">counts</text>
+<text x="1080" y="529" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">intent</text>
+<text x="78" y="768" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Each exchange</text>
+<text x="78" y="826" class="r" font-size="25" fill="#FAF8F2">The client tracks one pending request.</text>
+<text x="78" y="859" class="r" font-size="25" fill="#FAF8F2">The owner keeps its last admitted</text>
+<text x="78" y="892" class="r" font-size="25" fill="#FAF8F2">reply.</text>
+<text x="587.3" y="768" class="s" font-size="28" fill="#FAF8F2" font-weight="700">One selected link</text>
+<text x="587.3" y="826" class="r" font-size="25" fill="#FAF8F2">Choose a link before opening. A</text>
+<text x="587.3" y="859" class="r" font-size="25" fill="#FAF8F2">timeout does not move a pending call</text>
+<text x="587.3" y="892" class="r" font-size="25" fill="#FAF8F2">to another link.</text>
+<text x="1096.7" y="768" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Optional observers</text>
+<text x="1096.7" y="826" class="r" font-size="25" fill="#FAF8F2">Recorders copy frames. An offline</text>
+<text x="1096.7" y="859" class="r" font-size="25" fill="#FAF8F2">analysis can check a report but cannot</text>
+<text x="1096.7" y="892" class="r" font-size="25" fill="#FAF8F2">issue commands.</text>
+<text x="84" y="984" class="s" font-size="24" fill="#9DB0C0" font-weight="600">IF A REQUIRED RESULT IS MISSING</text>
+<text x="84" y="1022" class="r" font-size="25" fill="#FAF8F2">Stop dispatch. A peer in the same wave may already have started. Keep the evidence. A new opening does not undo that start.</text>
+<text x="84" y="1055" class="r" font-size="25" fill="#FAF8F2">The application must exclude other writers.</text>
 </svg>

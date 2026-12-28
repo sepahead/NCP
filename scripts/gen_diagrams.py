@@ -259,39 +259,39 @@ def font_extent(role: str, size: float) -> tuple[float, float]:
 
 NCP2_LIGHT = {
     "name": "light",
-    "sheet": "#FCFCFB",
-    "card": "#FFFFFF",
-    "tint": "#EEF4FC",
-    "note": "#F0EFE9",
-    "ink": "#111110",
-    "muted": "#595751",
-    "lapis": "#1F64BF",
-    "turquoise": "#0B7365",
-    "mineral": "#DFDDD4",
-    "rule": "#D6D4CA",
-    "saffron": "#D95724",
-    "bronze": "#9A5B06",
-    "pomegranate": "#B52E2E",
-    "on_accent": "#FCFCFB",
-    "hatch": "#D95724",
+    "sheet": "#F7F3E9",
+    "card": "#FCFBF7",
+    "tint": "#E4EDEE",
+    "note": "#EFE9DB",
+    "ink": "#2C3E50",
+    "muted": "#4D5C64",
+    "lapis": "#1F3F60",
+    "turquoise": "#1F6968",
+    "mineral": "#D2E0E2",
+    "rule": "#C8D5D8",
+    "saffron": "#B28218",
+    "bronze": "#7A5500",
+    "pomegranate": "#743E37",
+    "on_accent": "#FAF8F2",
+    "hatch": "#B28218",
 }
 NCP2_DARK = {
     "name": "dark",
-    "sheet": "#1A1A19",
-    "card": "#232321",
-    "tint": "#1F2A38",
-    "note": "#272724",
-    "ink": "#F2F1ED",
-    "muted": "#ABA9A0",
-    "lapis": "#5DA3FF",
-    "turquoise": "#34CEB7",
-    "mineral": "#383834",
-    "rule": "#42423D",
-    "saffron": "#F47E4E",
-    "bronze": "#EBB949",
-    "pomegranate": "#F57676",
-    "on_accent": "#111110",
-    "hatch": "#F47E4E",
+    "sheet": "#0D1826",
+    "card": "#142336",
+    "tint": "#172B42",
+    "note": "#1B2E43",
+    "ink": "#FAF8F2",
+    "muted": "#9DB0C0",
+    "lapis": "#6FA8DC",
+    "turquoise": "#4EC6C2",
+    "mineral": "#2C435D",
+    "rule": "#2C435D",
+    "saffron": "#E5BA48",
+    "bronze": "#E5BA48",
+    "pomegranate": "#E0867B",
+    "on_accent": "#0D1826",
+    "hatch": "#E5BA48",
 }
 NCP2_THEMES = (NCP2_LIGHT, NCP2_DARK)
 
@@ -1110,8 +1110,12 @@ def note(
         lines.extend(wrap(paragraph, style, w - 64))
     h = 58 + len(lines) * LINE + 6
     box = c.node(name, Box(x, y, w, h))
-    c.shape("rect", x=x, y=y, w=w, h=h, rx=10, fill="note")
-    c.shape("rect", x=x, y=y, w=10, h=h, rx=5, fill="saffron")
+    c.shape(
+        "rect", x=x, y=y, w=w, h=h, rx=10, fill="note", stroke="rule", stroke_width=2
+    )
+    c.shape(
+        "line", x1=x + 28, y1=y, x2=x + 176, y2=y, stroke="saffron", width=5
+    )
     c.text(x + 32, y + 38, label, SMALL, container=name)
     for index, line in enumerate(lines):
         c.text(x + 32, y + 76 + index * LINE, line, style, container=name)

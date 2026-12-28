@@ -3,103 +3,103 @@
 <desc id="ncp2-bindings-desc">Choose a carrier before opening: pipes, Unix sockets, TCP, Zenoh or Rust shared memory. Streams report gaps. Rounds, checked calls and local scheduling solve different coordination problems. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
-<pattern id="ncp2-bindings-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#F47E4E" stroke-width="3"/></pattern>
+<pattern id="ncp2-bindings-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#E5BA48" stroke-width="3"/></pattern>
 </defs>
-<rect width="1600" height="1319" fill="#1A1A19"/>
-<path d="M52 66 L1548 66" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<path d="M52 66 L260 66" stroke="#F47E4E" stroke-width="7" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="156" width="350" height="370" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M52 170 L52 170 Q52 156 66 156 L388 156 Q402 156 402 170 L402 170 Z" fill="#5DA3FF"/>
-<path d="M78 268 L376 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="434" y="156" width="350" height="370" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M434 170 L434 170 Q434 156 448 156 L770 156 Q784 156 784 170 L784 170 Z" fill="#5DA3FF"/>
-<path d="M460 268 L758 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="816" y="156" width="350" height="370" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M816 170 L816 170 Q816 156 830 156 L1152 156 Q1166 156 1166 170 L1166 170 Z" fill="#5DA3FF"/>
-<path d="M842 268 L1140 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="1198" y="156" width="350" height="370" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
-<path d="M1198 170 L1198 170 Q1198 156 1212 156 L1534 156 Q1548 156 1548 170 L1548 170 Z" fill="#34CEB7"/>
-<path d="M1224 268 L1522 268" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="566" width="732" height="238" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
-<path d="M52 580 L52 580 Q52 566 66 566 L770 566 Q784 566 784 580 L784 580 Z" fill="#34CEB7"/>
-<path d="M78 678 L758 678" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="816" y="566" width="732" height="238" rx="14" fill="#232321" stroke="#EBB949" stroke-width="3"/>
-<path d="M816 580 L816 580 Q816 566 830 566 L1534 566 Q1548 566 1548 580 L1548 580 Z" fill="#EBB949"/>
-<path d="M842 678 L1522 678" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="844" width="477.3" height="271" rx="14" fill="#232321" stroke="#5DA3FF" stroke-width="3"/>
-<path d="M52 858 L52 858 Q52 844 66 844 L515.3 844 Q529.3 844 529.3 858 L529.3 858 Z" fill="#5DA3FF"/>
-<path d="M78 956 L503.3 956" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="561.3" y="844" width="477.3" height="271" rx="14" fill="#232321" stroke="#34CEB7" stroke-width="3"/>
-<path d="M561.3 858 L561.3 858 Q561.3 844 575.3 844 L1024.7 844 Q1038.7 844 1038.7 858 L1038.7 858 Z" fill="#34CEB7"/>
-<path d="M587.3 956 L1012.7 956" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="1070.7" y="844" width="477.3" height="271" rx="14" fill="#232321" stroke="#EBB949" stroke-width="3"/>
-<path d="M1070.7 858 L1070.7 858 Q1070.7 844 1084.7 844 L1534 844 Q1548 844 1548 858 L1548 858 Z" fill="#EBB949"/>
-<path d="M1096.7 956 L1522 956" stroke="#42423D" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="1149" width="1496" height="130" rx="10" fill="#272724"/>
-<rect x="52" y="1149" width="10" height="130" rx="5" fill="#F47E4E"/>
-<text x="52" y="46" class="s" font-size="24" fill="#ABA9A0" font-weight="700" letter-spacing="2">NCP 2 LINKS</text>
-<text x="52" y="114" class="s" font-size="38" fill="#5DA3FF" font-weight="700">One frame format with different delivery rules</text>
-<text x="78" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Pipe pair</text>
-<text x="78" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">Child process</text>
-<text x="78" y="306" class="r" font-size="25" fill="#F2F1ED">The owner runs as a child</text>
-<text x="78" y="339" class="r" font-size="25" fill="#F2F1ED">process and speaks on its</text>
-<text x="78" y="372" class="r" font-size="25" fill="#F2F1ED">standard input and</text>
-<text x="78" y="405" class="r" font-size="25" fill="#F2F1ED">output. The simplest local</text>
-<text x="78" y="438" class="r" font-size="25" fill="#F2F1ED">link.</text>
-<text x="460" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Unix socket</text>
-<text x="460" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">One computer</text>
-<text x="460" y="306" class="r" font-size="25" fill="#F2F1ED">One session per</text>
-<text x="460" y="339" class="r" font-size="25" fill="#F2F1ED">connection. File</text>
-<text x="460" y="372" class="r" font-size="25" fill="#F2F1ED">permissions restrict who</text>
-<text x="460" y="405" class="r" font-size="25" fill="#F2F1ED">can connect. Separate</text>
-<text x="460" y="438" class="r" font-size="25" fill="#F2F1ED">threads must not advance</text>
-<text x="460" y="471" class="r" font-size="25" fill="#F2F1ED">one world without</text>
-<text x="460" y="504" class="r" font-size="25" fill="#F2F1ED">coordination.</text>
-<text x="842" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">TCP</text>
-<text x="842" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">Trusted network</text>
-<text x="842" y="306" class="r" font-size="25" fill="#F2F1ED">Between computers on a</text>
-<text x="842" y="339" class="r" font-size="25" fill="#F2F1ED">network that you trust, or</text>
-<text x="842" y="372" class="r" font-size="25" fill="#F2F1ED">with TLS on both sides in</text>
-<text x="842" y="405" class="r" font-size="25" fill="#F2F1ED">the Python SDK. A client</text>
-<text x="842" y="438" class="r" font-size="25" fill="#F2F1ED">timeout does not cancel a</text>
-<text x="842" y="471" class="r" font-size="25" fill="#F2F1ED">remote start.</text>
-<text x="1224" y="216" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Zenoh</text>
-<text x="1224" y="248" class="s" font-size="25" fill="#34CEB7" font-weight="600">Lossy or open network</text>
-<text x="1224" y="306" class="r" font-size="25" fill="#F2F1ED">A client can repeat a</text>
-<text x="1224" y="339" class="r" font-size="25" fill="#F2F1ED">query. An owner that still</text>
-<text x="1224" y="372" class="r" font-size="25" fill="#F2F1ED">holds the kept response</text>
-<text x="1224" y="405" class="r" font-size="25" fill="#F2F1ED">returns it. Configure</text>
-<text x="1224" y="438" class="r" font-size="25" fill="#F2F1ED">mutual TLS and access</text>
-<text x="1224" y="471" class="r" font-size="25" fill="#F2F1ED">control on both sides.</text>
-<text x="78" y="626" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Streams</text>
-<text x="78" y="658" class="s" font-size="25" fill="#34CEB7" font-weight="600">Live data</text>
-<text x="78" y="716" class="r" font-size="25" fill="#F2F1ED">A publisher numbers its messages, and each names the one</text>
-<text x="78" y="749" class="r" font-size="25" fill="#F2F1ED">before. With prior state, a subscriber can detect a gap at the</text>
-<text x="78" y="782" class="r" font-size="25" fill="#F2F1ED">next message. It can miss a lost tail.</text>
-<text x="842" y="626" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Rounds</text>
-<text x="842" y="658" class="s" font-size="25" fill="#34CEB7" font-weight="600">Many agents, one world</text>
-<text x="842" y="716" class="r" font-size="25" fill="#F2F1ED">Many agents share one owner. Each round applies their</text>
-<text x="842" y="749" class="r" font-size="25" fill="#F2F1ED">requests in a fixed order. The owner makes a common round</text>
-<text x="842" y="782" class="r" font-size="25" fill="#F2F1ED">record. Delivery can still fail.</text>
-<text x="78" y="904" class="s" font-size="28" fill="#F2F1ED" font-weight="700">iceoryx2</text>
-<text x="78" y="936" class="s" font-size="25" fill="#34CEB7" font-weight="600">Shared memory in Rust</text>
-<text x="78" y="994" class="r" font-size="25" fill="#F2F1ED">Use a fresh private service for one pair</text>
-<text x="78" y="1027" class="r" font-size="25" fill="#F2F1ED">on one host. Choose an eligible route</text>
-<text x="78" y="1060" class="r" font-size="25" fill="#F2F1ED">before open. Never move a pending</text>
-<text x="78" y="1093" class="r" font-size="25" fill="#F2F1ED">call to another link.</text>
-<text x="587.3" y="904" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Checked calls</text>
-<text x="587.3" y="936" class="s" font-size="25" fill="#34CEB7" font-weight="600">One bounded queue</text>
-<text x="587.3" y="994" class="r" font-size="25" fill="#F2F1ED">Both peers must agree to the checks.</text>
-<text x="587.3" y="1027" class="r" font-size="25" fill="#F2F1ED">The owner tests its own lease before a</text>
-<text x="587.3" y="1060" class="r" font-size="25" fill="#F2F1ED">start. A lease does not bound</text>
-<text x="587.3" y="1093" class="r" font-size="25" fill="#F2F1ED">completion time.</text>
-<text x="1096.7" y="904" class="s" font-size="28" fill="#F2F1ED" font-weight="700">Local scheduling</text>
-<text x="1096.7" y="936" class="s" font-size="25" fill="#34CEB7" font-weight="600">Kernels, then worlds</text>
-<text x="1096.7" y="994" class="r" font-size="25" fill="#F2F1ED">Give each mutable simulator one</text>
-<text x="1096.7" y="1027" class="r" font-size="25" fill="#F2F1ED">owner. Wait for every kernel before</text>
-<text x="1096.7" y="1060" class="r" font-size="25" fill="#F2F1ED">advancing the worlds. A failure</text>
-<text x="1096.7" y="1093" class="r" font-size="25" fill="#F2F1ED">cannot undo earlier starts.</text>
-<text x="84" y="1187" class="s" font-size="24" fill="#ABA9A0" font-weight="600">SMALL BY DESIGN</text>
-<text x="84" y="1225" class="r" font-size="25" fill="#F2F1ED">The Python core uses only the standard library. Both SDKs provide channels in memory and a transcript tap. Zenoh is optional.</text>
-<text x="84" y="1258" class="r" font-size="25" fill="#F2F1ED">Choose a link before opening. A new link cannot recover a missing reply or prove that an earlier step did not run.</text>
+<rect width="1600" height="1319" fill="#0D1826"/>
+<path d="M52 66 L1548 66" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<path d="M52 66 L260 66" stroke="#E5BA48" stroke-width="7" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="156" width="350" height="370" rx="14" fill="#142336" stroke="#6FA8DC" stroke-width="3"/>
+<path d="M52 170 L52 170 Q52 156 66 156 L388 156 Q402 156 402 170 L402 170 Z" fill="#6FA8DC"/>
+<path d="M78 268 L376 268" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="434" y="156" width="350" height="370" rx="14" fill="#142336" stroke="#6FA8DC" stroke-width="3"/>
+<path d="M434 170 L434 170 Q434 156 448 156 L770 156 Q784 156 784 170 L784 170 Z" fill="#6FA8DC"/>
+<path d="M460 268 L758 268" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="816" y="156" width="350" height="370" rx="14" fill="#142336" stroke="#6FA8DC" stroke-width="3"/>
+<path d="M816 170 L816 170 Q816 156 830 156 L1152 156 Q1166 156 1166 170 L1166 170 Z" fill="#6FA8DC"/>
+<path d="M842 268 L1140 268" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="1198" y="156" width="350" height="370" rx="14" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<path d="M1198 170 L1198 170 Q1198 156 1212 156 L1534 156 Q1548 156 1548 170 L1548 170 Z" fill="#4EC6C2"/>
+<path d="M1224 268 L1522 268" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="566" width="732" height="238" rx="14" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<path d="M52 580 L52 580 Q52 566 66 566 L770 566 Q784 566 784 580 L784 580 Z" fill="#4EC6C2"/>
+<path d="M78 678 L758 678" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="816" y="566" width="732" height="238" rx="14" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<path d="M816 580 L816 580 Q816 566 830 566 L1534 566 Q1548 566 1548 580 L1548 580 Z" fill="#E5BA48"/>
+<path d="M842 678 L1522 678" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="844" width="477.3" height="271" rx="14" fill="#142336" stroke="#6FA8DC" stroke-width="3"/>
+<path d="M52 858 L52 858 Q52 844 66 844 L515.3 844 Q529.3 844 529.3 858 L529.3 858 Z" fill="#6FA8DC"/>
+<path d="M78 956 L503.3 956" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="561.3" y="844" width="477.3" height="271" rx="14" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<path d="M561.3 858 L561.3 858 Q561.3 844 575.3 844 L1024.7 844 Q1038.7 844 1038.7 858 L1038.7 858 Z" fill="#4EC6C2"/>
+<path d="M587.3 956 L1012.7 956" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="1070.7" y="844" width="477.3" height="271" rx="14" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<path d="M1070.7 858 L1070.7 858 Q1070.7 844 1084.7 844 L1534 844 Q1548 844 1548 858 L1548 858 Z" fill="#E5BA48"/>
+<path d="M1096.7 956 L1522 956" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="1149" width="1496" height="130" rx="10" fill="#1B2E43" stroke="#2C435D" stroke-width="2"/>
+<path d="M80 1149 L228 1149" stroke="#E5BA48" stroke-width="5" fill="none" stroke-linecap="butt"/>
+<text x="52" y="46" class="s" font-size="24" fill="#9DB0C0" font-weight="700" letter-spacing="2">NCP 2 LINKS</text>
+<text x="52" y="114" class="s" font-size="38" fill="#6FA8DC" font-weight="700">One frame format with different delivery rules</text>
+<text x="78" y="216" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Pipe pair</text>
+<text x="78" y="248" class="s" font-size="25" fill="#4EC6C2" font-weight="600">Child process</text>
+<text x="78" y="306" class="r" font-size="25" fill="#FAF8F2">The owner runs as a child</text>
+<text x="78" y="339" class="r" font-size="25" fill="#FAF8F2">process and speaks on its</text>
+<text x="78" y="372" class="r" font-size="25" fill="#FAF8F2">standard input and</text>
+<text x="78" y="405" class="r" font-size="25" fill="#FAF8F2">output. The simplest local</text>
+<text x="78" y="438" class="r" font-size="25" fill="#FAF8F2">link.</text>
+<text x="460" y="216" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Unix socket</text>
+<text x="460" y="248" class="s" font-size="25" fill="#4EC6C2" font-weight="600">One computer</text>
+<text x="460" y="306" class="r" font-size="25" fill="#FAF8F2">One session per</text>
+<text x="460" y="339" class="r" font-size="25" fill="#FAF8F2">connection. File</text>
+<text x="460" y="372" class="r" font-size="25" fill="#FAF8F2">permissions restrict who</text>
+<text x="460" y="405" class="r" font-size="25" fill="#FAF8F2">can connect. Separate</text>
+<text x="460" y="438" class="r" font-size="25" fill="#FAF8F2">threads must not advance</text>
+<text x="460" y="471" class="r" font-size="25" fill="#FAF8F2">one world without</text>
+<text x="460" y="504" class="r" font-size="25" fill="#FAF8F2">coordination.</text>
+<text x="842" y="216" class="s" font-size="28" fill="#FAF8F2" font-weight="700">TCP</text>
+<text x="842" y="248" class="s" font-size="25" fill="#4EC6C2" font-weight="600">Trusted network</text>
+<text x="842" y="306" class="r" font-size="25" fill="#FAF8F2">Between computers on a</text>
+<text x="842" y="339" class="r" font-size="25" fill="#FAF8F2">network that you trust, or</text>
+<text x="842" y="372" class="r" font-size="25" fill="#FAF8F2">with TLS on both sides in</text>
+<text x="842" y="405" class="r" font-size="25" fill="#FAF8F2">the Python SDK. A client</text>
+<text x="842" y="438" class="r" font-size="25" fill="#FAF8F2">timeout does not cancel a</text>
+<text x="842" y="471" class="r" font-size="25" fill="#FAF8F2">remote start.</text>
+<text x="1224" y="216" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Zenoh</text>
+<text x="1224" y="248" class="s" font-size="25" fill="#4EC6C2" font-weight="600">Lossy or open network</text>
+<text x="1224" y="306" class="r" font-size="25" fill="#FAF8F2">A client can repeat a</text>
+<text x="1224" y="339" class="r" font-size="25" fill="#FAF8F2">query. An owner that still</text>
+<text x="1224" y="372" class="r" font-size="25" fill="#FAF8F2">holds the kept response</text>
+<text x="1224" y="405" class="r" font-size="25" fill="#FAF8F2">returns it. Configure</text>
+<text x="1224" y="438" class="r" font-size="25" fill="#FAF8F2">mutual TLS and access</text>
+<text x="1224" y="471" class="r" font-size="25" fill="#FAF8F2">control on both sides.</text>
+<text x="78" y="626" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Streams</text>
+<text x="78" y="658" class="s" font-size="25" fill="#4EC6C2" font-weight="600">Live data</text>
+<text x="78" y="716" class="r" font-size="25" fill="#FAF8F2">A publisher numbers its messages, and each names the one</text>
+<text x="78" y="749" class="r" font-size="25" fill="#FAF8F2">before. With prior state, a subscriber can detect a gap at the</text>
+<text x="78" y="782" class="r" font-size="25" fill="#FAF8F2">next message. It can miss a lost tail.</text>
+<text x="842" y="626" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Rounds</text>
+<text x="842" y="658" class="s" font-size="25" fill="#4EC6C2" font-weight="600">Many agents, one world</text>
+<text x="842" y="716" class="r" font-size="25" fill="#FAF8F2">Many agents share one owner. Each round applies their</text>
+<text x="842" y="749" class="r" font-size="25" fill="#FAF8F2">requests in a fixed order. The owner makes a common round</text>
+<text x="842" y="782" class="r" font-size="25" fill="#FAF8F2">record. Delivery can still fail.</text>
+<text x="78" y="904" class="s" font-size="28" fill="#FAF8F2" font-weight="700">iceoryx2</text>
+<text x="78" y="936" class="s" font-size="25" fill="#4EC6C2" font-weight="600">Shared memory in Rust</text>
+<text x="78" y="994" class="r" font-size="25" fill="#FAF8F2">Use a fresh private service for one pair</text>
+<text x="78" y="1027" class="r" font-size="25" fill="#FAF8F2">on one host. Choose an eligible route</text>
+<text x="78" y="1060" class="r" font-size="25" fill="#FAF8F2">before open. Never move a pending</text>
+<text x="78" y="1093" class="r" font-size="25" fill="#FAF8F2">call to another link.</text>
+<text x="587.3" y="904" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Checked calls</text>
+<text x="587.3" y="936" class="s" font-size="25" fill="#4EC6C2" font-weight="600">One bounded queue</text>
+<text x="587.3" y="994" class="r" font-size="25" fill="#FAF8F2">Both peers must agree to the checks.</text>
+<text x="587.3" y="1027" class="r" font-size="25" fill="#FAF8F2">The owner tests its own lease before a</text>
+<text x="587.3" y="1060" class="r" font-size="25" fill="#FAF8F2">start. A lease does not bound</text>
+<text x="587.3" y="1093" class="r" font-size="25" fill="#FAF8F2">completion time.</text>
+<text x="1096.7" y="904" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Local scheduling</text>
+<text x="1096.7" y="936" class="s" font-size="25" fill="#4EC6C2" font-weight="600">Kernels, then worlds</text>
+<text x="1096.7" y="994" class="r" font-size="25" fill="#FAF8F2">Give each mutable simulator one</text>
+<text x="1096.7" y="1027" class="r" font-size="25" fill="#FAF8F2">owner. Wait for every kernel before</text>
+<text x="1096.7" y="1060" class="r" font-size="25" fill="#FAF8F2">advancing the worlds. A failure</text>
+<text x="1096.7" y="1093" class="r" font-size="25" fill="#FAF8F2">cannot undo earlier starts.</text>
+<text x="84" y="1187" class="s" font-size="24" fill="#9DB0C0" font-weight="600">SMALL BY DESIGN</text>
+<text x="84" y="1225" class="r" font-size="25" fill="#FAF8F2">The Python core uses only the standard library. Both SDKs provide channels in memory and a transcript tap. Zenoh is optional.</text>
+<text x="84" y="1258" class="r" font-size="25" fill="#FAF8F2">Choose a link before opening. A new link cannot recover a missing reply or prove that an earlier step did not run.</text>
 </svg>

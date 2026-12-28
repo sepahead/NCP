@@ -3,99 +3,99 @@
 <desc id="ncp2-why-desc">A table compares NCP 2 with gRPC, ZeroMQ, Zenoh, and HTTP/1.1. These programs ran on one machine. Different links and options can change the order. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
-<pattern id="ncp2-why-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#D95724" stroke-width="3"/></pattern>
+<pattern id="ncp2-why-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#B28218" stroke-width="3"/></pattern>
 </defs>
-<rect width="1600" height="1060" fill="#FCFCFB"/>
-<path d="M52 66 L1548 66" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<path d="M52 66 L260 66" stroke="#D95724" stroke-width="7" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="256" width="196" height="116" rx="8" fill="#F0EFE9"/>
-<rect x="248" y="256" width="250" height="116" rx="8" fill="#F0EFE9"/>
-<rect x="498" y="256" width="250" height="116" rx="8" fill="#F0EFE9"/>
-<rect x="748" y="256" width="250" height="116" rx="8" fill="#F0EFE9"/>
-<rect x="998" y="256" width="250" height="116" rx="8" fill="#F0EFE9"/>
-<rect x="1248" y="256" width="300" height="116" rx="8" fill="#F0EFE9"/>
-<rect x="52" y="380" width="196" height="64" rx="6" fill="#EEF4FC"/>
-<rect x="248" y="380" width="250" height="64" rx="6" fill="#EEF4FC"/>
-<rect x="498" y="380" width="250" height="64" rx="6" fill="#EEF4FC"/>
-<rect x="748" y="380" width="250" height="64" rx="6" fill="#EEF4FC"/>
-<rect x="998" y="380" width="250" height="64" rx="6" fill="#EEF4FC"/>
-<rect x="1248" y="380" width="300" height="64" rx="6" fill="#EEF4FC"/>
-<rect x="52" y="450" width="196" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="248" y="450" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="498" y="450" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="748" y="450" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="998" y="450" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="1248" y="450" width="300" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="52" y="520" width="196" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="248" y="520" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="498" y="520" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="748" y="520" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="998" y="520" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="1248" y="520" width="300" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="52" y="590" width="196" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="248" y="590" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="498" y="590" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="748" y="590" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="998" y="590" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="1248" y="590" width="300" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="52" y="660" width="196" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="248" y="660" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="498" y="660" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="748" y="660" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="998" y="660" width="250" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="1248" y="660" width="300" height="64" rx="6" fill="#FFFFFF"/>
-<rect x="52" y="758" width="1496" height="262" rx="10" fill="#F0EFE9"/>
-<rect x="52" y="758" width="10" height="262" rx="5" fill="#D95724"/>
-<text x="52" y="46" class="s" font-size="24" fill="#595751" font-weight="700" letter-spacing="2">WHY NCP 2</text>
-<text x="52" y="114" class="s" font-size="38" fill="#1F64BF" font-weight="700">Which checks did the test programs include?</text>
-<text x="52" y="166" class="r" font-size="25" fill="#111110">Built in means available in the tested program. Not built in describes that control only. Applications can add the same rules to another</text>
-<text x="52" y="199" class="r" font-size="25" fill="#111110">carrier. A new request can repeat an action.</text>
-<text x="66" y="322" class="s" font-size="24" fill="#1F64BF" font-weight="700">System</text>
-<text x="262" y="308" class="s" font-size="24" fill="#1F64BF" font-weight="700">At most one start</text>
-<text x="262" y="336" class="s" font-size="24" fill="#1F64BF" font-weight="700">per step request</text>
-<text x="512" y="308" class="s" font-size="24" fill="#1F64BF" font-weight="700">Reports a possible</text>
-<text x="512" y="336" class="s" font-size="24" fill="#1F64BF" font-weight="700">start after failure</text>
-<text x="762" y="308" class="s" font-size="24" fill="#1F64BF" font-weight="700">Digest on each</text>
-<text x="762" y="336" class="s" font-size="24" fill="#1F64BF" font-weight="700">frame</text>
-<text x="1012" y="308" class="s" font-size="24" fill="#1F64BF" font-weight="700">Rules for a record</text>
-<text x="1012" y="336" class="s" font-size="24" fill="#1F64BF" font-weight="700">checker</text>
-<text x="1262" y="308" class="s" font-size="24" fill="#1F64BF" font-weight="700">Small call,</text>
-<text x="1262" y="336" class="s" font-size="24" fill="#1F64BF" font-weight="700">Rust · Python</text>
-<text x="66" y="421" class="s" font-size="25" fill="#1F64BF" font-weight="700">NCP 2</text>
-<text x="262" y="421" class="s" font-size="25" fill="#0B7365" font-weight="700">Built in</text>
-<text x="512" y="421" class="s" font-size="25" fill="#0B7365" font-weight="700">Built in</text>
-<text x="762" y="421" class="s" font-size="25" fill="#0B7365" font-weight="700">Built in</text>
-<text x="1012" y="421" class="s" font-size="25" fill="#0B7365" font-weight="700">Built in</text>
-<text x="1262" y="421" class="s" font-size="25" fill="#111110" font-weight="600">9.7 µs · 34.5 µs</text>
-<text x="66" y="491" class="s" font-size="25" fill="#111110" font-weight="600">gRPC</text>
-<text x="262" y="491" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="512" y="491" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="762" y="491" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="1012" y="491" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="1262" y="491" class="s" font-size="25" fill="#111110" font-weight="600">35.1 µs · 113.9 µs</text>
-<text x="66" y="561" class="s" font-size="25" fill="#111110" font-weight="600">ZeroMQ</text>
-<text x="262" y="561" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="512" y="561" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="762" y="561" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="1012" y="561" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="1262" y="561" class="s" font-size="25" fill="#111110" font-weight="600">not measured · 56.4 µs</text>
-<text x="66" y="631" class="s" font-size="25" fill="#111110" font-weight="600">Zenoh</text>
-<text x="262" y="631" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="512" y="631" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="762" y="631" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="1012" y="631" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="1262" y="631" class="s" font-size="25" fill="#111110" font-weight="600">57.4 µs · 62.9 µs</text>
-<text x="66" y="701" class="s" font-size="25" fill="#111110" font-weight="600">HTTP/1.1</text>
-<text x="262" y="701" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="512" y="701" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="762" y="701" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="1012" y="701" class="s" font-size="25" fill="#595751" font-weight="600">Not built in</text>
-<text x="1262" y="701" class="s" font-size="25" fill="#111110" font-weight="600">not measured · 76.8 µs</text>
-<text x="84" y="796" class="s" font-size="24" fill="#595751" font-weight="600">HOW TO READ IT</text>
-<text x="84" y="834" class="r" font-size="25" fill="#111110">Comparison 6, c07127c. Median of three block medians on one laptop, no spikes. NCP 2 used a pipe, gRPC a Unix socket,</text>
-<text x="84" y="867" class="r" font-size="25" fill="#111110">ZeroMQ local IPC, Zenoh and HTTP/1.1 loopback TCP. These are not matched services.</text>
-<text x="84" y="900" class="r" font-size="25" fill="#111110">At 1,788 spikes, plain HTTP beat the Python pipe in two of three blocks. H5 required the pipe to win every block against HTTP</text>
-<text x="84" y="933" class="r" font-size="25" fill="#111110">and both gRPC links. It did not test ZeroMQ.</text>
-<text x="84" y="966" class="r" font-size="25" fill="#111110">In a separate test of NEST 3.10 and MUSIC 1.2.1, only the single-thread runs matched every recorded spike. No NCP frames</text>
-<text x="84" y="999" class="r" font-size="25" fill="#111110">traveled on that link.</text>
+<rect width="1600" height="1060" fill="#F7F3E9"/>
+<path d="M52 66 L1548 66" stroke="#C8D5D8" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<path d="M52 66 L260 66" stroke="#B28218" stroke-width="7" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="256" width="196" height="116" rx="8" fill="#EFE9DB"/>
+<rect x="248" y="256" width="250" height="116" rx="8" fill="#EFE9DB"/>
+<rect x="498" y="256" width="250" height="116" rx="8" fill="#EFE9DB"/>
+<rect x="748" y="256" width="250" height="116" rx="8" fill="#EFE9DB"/>
+<rect x="998" y="256" width="250" height="116" rx="8" fill="#EFE9DB"/>
+<rect x="1248" y="256" width="300" height="116" rx="8" fill="#EFE9DB"/>
+<rect x="52" y="380" width="196" height="64" rx="6" fill="#E4EDEE"/>
+<rect x="248" y="380" width="250" height="64" rx="6" fill="#E4EDEE"/>
+<rect x="498" y="380" width="250" height="64" rx="6" fill="#E4EDEE"/>
+<rect x="748" y="380" width="250" height="64" rx="6" fill="#E4EDEE"/>
+<rect x="998" y="380" width="250" height="64" rx="6" fill="#E4EDEE"/>
+<rect x="1248" y="380" width="300" height="64" rx="6" fill="#E4EDEE"/>
+<rect x="52" y="450" width="196" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="248" y="450" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="498" y="450" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="748" y="450" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="998" y="450" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="1248" y="450" width="300" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="52" y="520" width="196" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="248" y="520" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="498" y="520" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="748" y="520" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="998" y="520" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="1248" y="520" width="300" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="52" y="590" width="196" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="248" y="590" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="498" y="590" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="748" y="590" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="998" y="590" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="1248" y="590" width="300" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="52" y="660" width="196" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="248" y="660" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="498" y="660" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="748" y="660" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="998" y="660" width="250" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="1248" y="660" width="300" height="64" rx="6" fill="#FCFBF7"/>
+<rect x="52" y="758" width="1496" height="262" rx="10" fill="#EFE9DB" stroke="#C8D5D8" stroke-width="2"/>
+<path d="M80 758 L228 758" stroke="#B28218" stroke-width="5" fill="none" stroke-linecap="butt"/>
+<text x="52" y="46" class="s" font-size="24" fill="#4D5C64" font-weight="700" letter-spacing="2">WHY NCP 2</text>
+<text x="52" y="114" class="s" font-size="38" fill="#1F3F60" font-weight="700">Which checks did the test programs include?</text>
+<text x="52" y="166" class="r" font-size="25" fill="#2C3E50">Built in means available in the tested program. Not built in describes that control only. Applications can add the same rules to another</text>
+<text x="52" y="199" class="r" font-size="25" fill="#2C3E50">carrier. A new request can repeat an action.</text>
+<text x="66" y="322" class="s" font-size="24" fill="#1F3F60" font-weight="700">System</text>
+<text x="262" y="308" class="s" font-size="24" fill="#1F3F60" font-weight="700">At most one start</text>
+<text x="262" y="336" class="s" font-size="24" fill="#1F3F60" font-weight="700">per step request</text>
+<text x="512" y="308" class="s" font-size="24" fill="#1F3F60" font-weight="700">Reports a possible</text>
+<text x="512" y="336" class="s" font-size="24" fill="#1F3F60" font-weight="700">start after failure</text>
+<text x="762" y="308" class="s" font-size="24" fill="#1F3F60" font-weight="700">Digest on each</text>
+<text x="762" y="336" class="s" font-size="24" fill="#1F3F60" font-weight="700">frame</text>
+<text x="1012" y="308" class="s" font-size="24" fill="#1F3F60" font-weight="700">Rules for a record</text>
+<text x="1012" y="336" class="s" font-size="24" fill="#1F3F60" font-weight="700">checker</text>
+<text x="1262" y="308" class="s" font-size="24" fill="#1F3F60" font-weight="700">Small call,</text>
+<text x="1262" y="336" class="s" font-size="24" fill="#1F3F60" font-weight="700">Rust · Python</text>
+<text x="66" y="421" class="s" font-size="25" fill="#1F3F60" font-weight="700">NCP 2</text>
+<text x="262" y="421" class="s" font-size="25" fill="#1F6968" font-weight="700">Built in</text>
+<text x="512" y="421" class="s" font-size="25" fill="#1F6968" font-weight="700">Built in</text>
+<text x="762" y="421" class="s" font-size="25" fill="#1F6968" font-weight="700">Built in</text>
+<text x="1012" y="421" class="s" font-size="25" fill="#1F6968" font-weight="700">Built in</text>
+<text x="1262" y="421" class="s" font-size="25" fill="#2C3E50" font-weight="600">9.7 µs · 34.5 µs</text>
+<text x="66" y="491" class="s" font-size="25" fill="#2C3E50" font-weight="600">gRPC</text>
+<text x="262" y="491" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="512" y="491" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="762" y="491" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="1012" y="491" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="1262" y="491" class="s" font-size="25" fill="#2C3E50" font-weight="600">35.1 µs · 113.9 µs</text>
+<text x="66" y="561" class="s" font-size="25" fill="#2C3E50" font-weight="600">ZeroMQ</text>
+<text x="262" y="561" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="512" y="561" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="762" y="561" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="1012" y="561" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="1262" y="561" class="s" font-size="25" fill="#2C3E50" font-weight="600">not measured · 56.4 µs</text>
+<text x="66" y="631" class="s" font-size="25" fill="#2C3E50" font-weight="600">Zenoh</text>
+<text x="262" y="631" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="512" y="631" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="762" y="631" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="1012" y="631" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="1262" y="631" class="s" font-size="25" fill="#2C3E50" font-weight="600">57.4 µs · 62.9 µs</text>
+<text x="66" y="701" class="s" font-size="25" fill="#2C3E50" font-weight="600">HTTP/1.1</text>
+<text x="262" y="701" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="512" y="701" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="762" y="701" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="1012" y="701" class="s" font-size="25" fill="#4D5C64" font-weight="600">Not built in</text>
+<text x="1262" y="701" class="s" font-size="25" fill="#2C3E50" font-weight="600">not measured · 76.8 µs</text>
+<text x="84" y="796" class="s" font-size="24" fill="#4D5C64" font-weight="600">HOW TO READ IT</text>
+<text x="84" y="834" class="r" font-size="25" fill="#2C3E50">Comparison 6, c07127c. Median of three block medians on one laptop, no spikes. NCP 2 used a pipe, gRPC a Unix socket,</text>
+<text x="84" y="867" class="r" font-size="25" fill="#2C3E50">ZeroMQ local IPC, Zenoh and HTTP/1.1 loopback TCP. These are not matched services.</text>
+<text x="84" y="900" class="r" font-size="25" fill="#2C3E50">At 1,788 spikes, plain HTTP beat the Python pipe in two of three blocks. H5 required the pipe to win every block against HTTP</text>
+<text x="84" y="933" class="r" font-size="25" fill="#2C3E50">and both gRPC links. It did not test ZeroMQ.</text>
+<text x="84" y="966" class="r" font-size="25" fill="#2C3E50">In a separate test of NEST 3.10 and MUSIC 1.2.1, only the single-thread runs matched every recorded spike. No NCP frames</text>
+<text x="84" y="999" class="r" font-size="25" fill="#2C3E50">traveled on that link.</text>
 </svg>

@@ -16,7 +16,9 @@ import csv
 from hashlib import sha256
 import json
 import lzma
+import shutil
 from statistics import mean, median
+import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -28,6 +30,8 @@ from gen_diagrams import NOT_CERTIFICATION, accessibility_problems
 import matplotlib
 
 matplotlib.use("Agg")
+from matplotlib import font_manager
+from matplotlib.lines import Line2D
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
@@ -35,58 +39,102 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Canonical Bāgh-e Sepahr / Haft-Rang Modernism palette (matching private_CV & phd_thesis).
 THEMES = {
     "light": {
-        "surface": "#fcfcfb",
-        "card": "#f4f3ee",
-        "card_alt": "#eceae2",
-        "border": "#d6d4ca",
-        "ink": "#111110",
-        "ink2": "#454440",
-        "muted": "#62615b",
-        "grid": "#e5e3db",
-        "axis": "#bdbbb0",
-        "blue": "#1f64bf",
-        "blue_soft": "#dce9fb",
-        "orange": "#ae3d10",
-        "orange_soft": "#fde4d8",
-        "teal": "#066e60",
-        "teal_soft": "#d7f2ed",
-        "purple": "#6d48c4",
-        "purple_soft": "#ebe3fc",
-        "gold": "#855a04",
-        "gold_soft": "#f9edd0",
-        "green": "#15683f",
-        "green_soft": "#daf3e5",
-        "slate": "#5f646d",
-        "red": "#c43838",
+        "surface": "#F7F3E9",
+        "plot": "#FCFBF7",
+        "card": "#EFE9DB",
+        "card_alt": "#E6DEC9",
+        "border": "#C8D5D8",
+        "ink": "#2C3E50",
+        "ink2": "#3E5263",
+        "muted": "#596A73",
+        "title": "#1F3F60",
+        "kicker": "#916400",
+        "kicker_bar": "#B28218",
+        "grid": "#E4E8E9",
+        "axis": "#9BAEB5",
+        "blue": "#1F3F60",
+        "blue_soft": "#DCE6F0",
+        "orange": "#9A4A28",
+        "orange_soft": "#F3E1DD",
+        "teal": "#1F6968",
+        "teal_soft": "#D7ECEB",
+        "purple": "#58488A",
+        "purple_soft": "#E6E2F2",
+        "gold": "#916400",
+        "gold_soft": "#F5EBD0",
+        "saffron": "#B28218",
+        "green": "#187052",
+        "green_soft": "#D8ECE3",
+        "slate": "#596A73",
+        "red": "#743E37",
     },
     "dark": {
-        "surface": "#1a1a19",
-        "card": "#232321",
-        "card_alt": "#2b2b28",
-        "border": "#3c3c38",
-        "ink": "#f2f1ed",
-        "ink2": "#cbc9c0",
-        "muted": "#95938b",
-        "grid": "#2d2d2a",
-        "axis": "#4a4a44",
-        "blue": "#78b4ff",
-        "blue_soft": "#1b2e47",
-        "orange": "#f47e4e",
-        "orange_soft": "#3d2217",
-        "teal": "#2ec7b0",
-        "teal_soft": "#153631",
-        "purple": "#bda4ff",
-        "purple_soft": "#2c2247",
-        "gold": "#eab848",
-        "gold_soft": "#3b2f14",
-        "green": "#45c983",
-        "green_soft": "#173625",
-        "slate": "#9ba1ab",
-        "red": "#f26b6b",
+        "surface": "#0D1826",
+        "plot": "#111E2F",
+        "card": "#142336",
+        "card_alt": "#1B2E43",
+        "border": "#2C435D",
+        "ink": "#FAF8F2",
+        "ink2": "#D2DEE6",
+        "muted": "#94A8B8",
+        "title": "#FAF8F2",
+        "kicker": "#E5BA48",
+        "kicker_bar": "#E5BA48",
+        "grid": "#1D3047",
+        "axis": "#48637F",
+        "blue": "#6FA8DC",
+        "blue_soft": "#172B42",
+        "orange": "#E29268",
+        "orange_soft": "#2F1D21",
+        "teal": "#4EC6C2",
+        "teal_soft": "#122F33",
+        "purple": "#A99BE0",
+        "purple_soft": "#231F36",
+        "gold": "#E5BA48",
+        "gold_soft": "#2C2617",
+        "saffron": "#E5BA48",
+        "green": "#4BD19E",
+        "green_soft": "#132E27",
+        "slate": "#94A8B8",
+        "red": "#DE787A",
     },
 }
+
+_FONT_STACK: list[str] | None = None
+
+
+def _configure_fonts() -> list[str]:
+    """Register TeX Live Source Sans Pro when available, falling back to DejaVu Sans."""
+    global _FONT_STACK
+    if _FONT_STACK is not None:
+        return _FONT_STACK
+    families: list[str] = []
+    if shutil.which("kpsewhich"):
+        for fname in (
+            "SourceSansPro-Regular.otf",
+            "SourceSansPro-Semibold.otf",
+            "SourceSansPro-Bold.otf",
+            "SourceSansPro-RegularIt.otf",
+            "SourceSansPro-SemiboldIt.otf",
+            "SourceSansPro-BoldIt.otf",
+        ):
+            found = subprocess.run(["kpsewhich", fname], capture_output=True, text=True, check=False)
+            path = Path(found.stdout.strip())
+            if found.returncode == 0 and path.is_file():
+                font_manager.fontManager.addfont(path)
+                name = font_manager.FontProperties(fname=path).get_name()
+                if name not in families:
+                    families.append(name)
+    if "Source Sans Pro" not in families:
+        available = {f.name for f in font_manager.fontManager.ttflist}
+        if "Source Sans Pro" in available:
+            families.append("Source Sans Pro")
+    families.append("DejaVu Sans")
+    _FONT_STACK = families
+    return families
 
 
 def load_json(rel: str) -> dict:
@@ -96,12 +144,13 @@ def load_json(rel: str) -> dict:
 def apply_theme(theme: dict[str, str]) -> None:
     plt.rcParams.update(
         {
-            "font.family": "DejaVu Sans",
+            "font.family": "sans-serif",
+            "font.sans-serif": _configure_fonts(),
             "font.size": 9.0,
             "svg.fonttype": "path",
-            "svg.hashsalt": "ncp2-figures-v2",
+            "svg.hashsalt": "ncp2-figures-v3",
             "figure.facecolor": theme["surface"],
-            "axes.facecolor": theme["surface"],
+            "axes.facecolor": theme["plot"],
             "savefig.facecolor": theme["surface"],
             "text.color": theme["ink"],
             "axes.labelcolor": theme["ink2"],
@@ -109,14 +158,14 @@ def apply_theme(theme: dict[str, str]) -> None:
             "xtick.color": theme["ink2"],
             "ytick.color": theme["ink2"],
             "grid.color": theme["grid"],
-            "grid.linewidth": 0.75,
-            "axes.linewidth": 0.85,
+            "grid.linewidth": 0.7,
+            "axes.linewidth": 0.8,
         }
     )
 
 
 def style_axes(ax: plt.Axes, theme: dict[str, str], grid_axis: str = "y") -> None:
-    ax.set_facecolor(theme["surface"])
+    ax.set_facecolor(theme["plot"])
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_color(theme["axis"])
@@ -134,13 +183,25 @@ def add_header_footer(
     subtitle: str,
     footer: str,
 ) -> None:
+    w_pt = fig.get_figwidth() * 72.0
+    h_pt = fig.get_figheight() * 72.0
+    fig.add_artist(
+        mpatches.Rectangle(
+            (0.025, 0.968 - 8.6 / h_pt),
+            2.4 / w_pt,
+            8.6 / h_pt,
+            transform=fig.transFigure,
+            facecolor=theme["kicker_bar"],
+            edgecolor="none",
+        )
+    )
     fig.text(
-        0.025,
+        0.025 + 6.5 / w_pt,
         0.968,
         kicker.upper(),
         fontsize=7.8,
         fontweight="bold",
-        color=theme["blue"],
+        color=theme["kicker"],
         va="top",
         ha="left",
     )
@@ -150,7 +211,7 @@ def add_header_footer(
         title,
         fontsize=13.5,
         fontweight="bold",
-        color=theme["ink"],
+        color=theme["title"],
         va="top",
         ha="left",
     )
@@ -162,6 +223,15 @@ def add_header_footer(
         color=theme["ink2"],
         va="top",
         ha="left",
+    )
+    fig.add_artist(
+        Line2D(
+            (0.025, 0.975),
+            (0.014 + 12.2 / h_pt, 0.014 + 12.2 / h_pt),
+            transform=fig.transFigure,
+            color=theme["border"],
+            linewidth=0.7,
+        )
     )
     fig.text(
         0.025,
@@ -318,25 +388,25 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
             (1.0, y),
             98.0,
             h,
-            boxstyle="round,pad=0.35,rounding_size=1.8",
+            boxstyle="round,pad=0.35,rounding_size=1.5",
             facecolor=fill,
             edgecolor=edge,
-            linewidth=1.5,
+            linewidth=1.1,
         )
         ax_l.add_patch(rect)
-        # Left accent bar
-        bar = mpatches.FancyBboxPatch(
-            (1.0, y),
-            1.6,
-            h,
-            boxstyle="round,pad=0.0,rounding_size=0.8",
-            facecolor=edge,
-            edgecolor="none",
+        # Subtle top horizontal crown accent + geometric registration diamond (no thick left bar)
+        ax_l.plot(
+            [3.2, 22.0],
+            [y + h + 0.34, y + h + 0.34],
+            color=edge,
+            lw=2.1,
+            solid_capstyle="round",
+            zorder=4,
         )
-        ax_l.add_patch(bar)
-        ax_l.text(4.6, y + h - 2.8, heading, fontsize=8.0, fontweight="bold", color=edge, va="top")
-        ax_l.text(4.6, y + h - 8.4, line1, fontsize=7.6, fontweight="bold", color=theme["ink"], va="top")
-        ax_l.text(4.6, y + h - 13.8, line2, fontsize=7.2, color=theme["ink2"], va="top")
+        ax_l.scatter([3.9], [y + h - 4.0], marker="D", s=16, color=edge, zorder=4)
+        ax_l.text(6.0, y + h - 2.8, heading, fontsize=8.0, fontweight="bold", color=edge, va="top")
+        ax_l.text(3.6, y + h - 8.4, line1, fontsize=7.6, fontweight="bold", color=theme["ink"], va="top")
+        ax_l.text(3.6, y + h - 13.8, line2, fontsize=7.2, color=theme["ink2"], va="top")
 
     # Bidirectional connector arrows between layers
     for y_low, y_high in [(24.8, 28.2), (48.3, 51.7), (71.8, 75.2)]:
@@ -426,24 +496,25 @@ def fig_architecture(theme: dict[str, str], data: dict) -> plt.Figure:
             (1.0, y),
             98.0,
             15.6,
-            boxstyle="round,pad=0.3,rounding_size=1.6",
+            boxstyle="round,pad=0.3,rounding_size=1.4",
             facecolor=theme["card"],
             edgecolor=theme["border"],
             linewidth=1.0,
         )
         ax_r.add_patch(box)
-        pill = mpatches.FancyBboxPatch(
-            (1.0, y),
-            2.2,
-            15.6,
-            boxstyle="round,pad=0.0,rounding_size=0.8",
-            facecolor=color,
-            edgecolor="none",
+        # Subtle top horizontal crown accent + geometric registration diamond (no thick left bar)
+        ax_r.plot(
+            [3.2, 24.0],
+            [y + 15.6 + 0.29, y + 15.6 + 0.29],
+            color=color,
+            lw=2.1,
+            solid_capstyle="round",
+            zorder=4,
         )
-        ax_r.add_patch(pill)
-        ax_r.text(5.2, y + 13.6, heading, fontsize=7.6, fontweight="bold", color=color, va="top")
-        ax_r.text(5.2, y + 8.7, metric, fontsize=7.8, fontweight="bold", color=theme["ink"], va="top")
-        ax_r.text(5.2, y + 4.1, detail, fontsize=7.7, color=theme["ink2"], va="top")
+        ax_r.scatter([4.1], [y + 12.4], marker="D", s=16, color=color, zorder=4)
+        ax_r.text(6.4, y + 13.6, heading, fontsize=7.6, fontweight="bold", color=color, va="top")
+        ax_r.text(3.8, y + 8.7, metric, fontsize=7.8, fontweight="bold", color=theme["ink"], va="top")
+        ax_r.text(3.8, y + 4.1, detail, fontsize=7.7, color=theme["ink2"], va="top")
 
     ax_r.text(
         1.2,
@@ -653,7 +724,7 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
     gs_left = fig.add_gridspec(2, 1, left=0.055, right=0.565, top=0.825, bottom=0.155, hspace=0.14, height_ratios=[2.3, 1.0])
     ax_top = fig.add_subplot(gs_left[0, 0])
     ax_bot = fig.add_subplot(gs_left[1, 0], sharex=ax_top)
-    ax_r = fig.add_axes([0.675, 0.155, 0.305, 0.670])
+    ax_r = fig.add_axes([0.675, 0.175, 0.305, 0.650])
 
     s3 = data["speed3"]
     commits = list(s3["rows"].keys())
@@ -792,8 +863,8 @@ def fig_speed_evolution(theme: dict[str, str], data: dict) -> plt.Figure:
     ax_r.set_xlabel("Share of NCP 2 call time (Protocol 6)", fontsize=8.4)
     ax_r.set_title("B   Differences between pipe measurements", fontsize=9.4, fontweight="bold", loc="left", pad=9, color=theme["ink"])
     ax_r.legend(
-        loc="lower center",
-        bbox_to_anchor=(0.35, -0.22),
+        loc="upper center",
+        bbox_to_anchor=(0.38, -0.115),
         ncol=3,
         fontsize=7.0,
         frameon=True,
@@ -1026,7 +1097,7 @@ def fig_music(theme: dict[str, str], data: dict) -> plt.Figure:
         ax.set(yticks=range(8), ylim=(7.65, -.65), xlim=(0, 120), ylabel="Channel")
         for i, series in enumerate(sample[name][:8]):
             key = i if not row else sample["matches"][i]
-            color = theme["blue"] if key == 3 else theme["orange"] if key == 7 else theme["ink2"]
+            color = theme["teal"] if key == 3 else theme["orange"] if key == 7 else theme["muted"]
             points = [k / 10 for k in series if k <= 1200]
             ax.vlines(points, i - .35, i + .35, color=color, linewidth=1.65)
             ax.text(1.02, i, f"cell {key}", transform=ax.get_yaxis_transform(), color=color,
@@ -1103,7 +1174,10 @@ def fig_replies(theme: dict[str, str], data: dict) -> plt.Figure:
         c.plot([high, j+2], [j+2, j+2], lw=1, ls=":", color=theme["ink2"])
         c.scatter(j+2, j+2, marker="D", s=28, color=theme["orange"])
     c.set(xlim=(-.2, 6.4), ylim=(.5, 7.5), yticks=range(1, 7), xlabel="Simulated time (ms)", ylabel="Reply number")
-    c.text(.1, 6.94, "━  Sample times     ◆  Read time", color=theme["ink"], fontsize=8.5)
+    c.plot([0.10, 0.58], [6.94, 6.94], lw=5.5, solid_capstyle="butt", color=theme["blue"])
+    c.text(0.76, 6.94, "Sample times", color=theme["ink"], fontsize=8.5, va="center")
+    c.scatter(3.38, 6.94, marker="D", s=28, color=theme["orange"])
+    c.text(3.64, 6.94, "Read time", color=theme["ink"], fontsize=8.5, va="center")
     c.text(.12, 1, "No voltage yet", color=theme["ink2"], fontsize=8.5, va="center")
     for ax, note in zip((a, b, c), (
         f"Reply 12 had {counts[:, 11].mean():.1f} spikes on average.\nThe spread is between seeds.",

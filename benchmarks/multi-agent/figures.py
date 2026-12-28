@@ -11,6 +11,8 @@ Needs matplotlib (../comparison/requirements.txt).
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 import textwrap
 from html import escape
@@ -19,55 +21,98 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib import font_manager  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+import matplotlib.patches as mpatches  # noqa: E402
+import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.ticker import FixedLocator, FuncFormatter, LogLocator, NullFormatter  # noqa: E402
 
-# Unified NCP 2.0 publication palette (matches scripts/gen_ncp2_figures.py and benchmarks/comparison/analyze.py).
+# Canonical Bāgh-e Sepahr / Haft-Rang Modernism palette (matches scripts/gen_ncp2_figures.py and benchmarks/comparison/analyze.py).
 THEMES = {
     "light": {
-        "surface": "#fcfcfb",
-        "card": "#f4f3ee",
-        "border": "#d6d4ca",
-        "ink": "#111110",
-        "ink2": "#454440",
-        "muted": "#6e6c66",
-        "grid": "#e5e3db",
-        "axis": "#bdbbb0",
-        "blue": "#1f64bf",
-        "orange": "#d95724",
-        "teal": "#0d8574",
-        "purple": "#6d48c4",
-        "gold": "#a8740e",
-        "green": "#1b7c4a",
-        "slate": "#5f646d",
-        "red": "#c43838",
-        "accent": "#1f64bf",
-        "other": "#5f646d",
-        "floor": "#5f646d",
+        "surface": "#F7F3E9",
+        "plot": "#FCFBF7",
+        "card": "#EFE9DB",
+        "border": "#C8D5D8",
+        "ink": "#2C3E50",
+        "ink2": "#3E5263",
+        "muted": "#596A73",
+        "title": "#1F3F60",
+        "kicker": "#916400",
+        "kicker_bar": "#B28218",
+        "grid": "#E4E8E9",
+        "axis": "#9BAEB5",
+        "blue": "#1F3F60",
+        "orange": "#9A4A28",
+        "teal": "#1F6968",
+        "purple": "#58488A",
+        "gold": "#916400",
+        "green": "#187052",
+        "slate": "#596A73",
+        "red": "#743E37",
+        "accent": "#1F3F60",
+        "other": "#596A73",
+        "floor": "#596A73",
     },
     "dark": {
-        "surface": "#1a1a19",
-        "card": "#232321",
-        "border": "#3c3c38",
-        "ink": "#f2f1ed",
-        "ink2": "#cbc9c0",
-        "muted": "#95938b",
-        "grid": "#2d2d2a",
-        "axis": "#4a4a44",
-        "blue": "#549dff",
-        "orange": "#f47e4e",
-        "teal": "#2ec7b0",
-        "purple": "#ae8eff",
-        "gold": "#eab848",
-        "green": "#45c983",
-        "slate": "#9ba1ab",
-        "red": "#f26b6b",
-        "accent": "#549dff",
-        "other": "#9ba1ab",
-        "floor": "#9ba1ab",
+        "surface": "#0D1826",
+        "plot": "#111E2F",
+        "card": "#142336",
+        "border": "#2C435D",
+        "ink": "#FAF8F2",
+        "ink2": "#D2DEE6",
+        "muted": "#94A8B8",
+        "title": "#FAF8F2",
+        "kicker": "#E5BA48",
+        "kicker_bar": "#E5BA48",
+        "grid": "#1D3047",
+        "axis": "#48637F",
+        "blue": "#6FA8DC",
+        "orange": "#E29268",
+        "teal": "#4EC6C2",
+        "purple": "#A99BE0",
+        "gold": "#E5BA48",
+        "green": "#4BD19E",
+        "slate": "#94A8B8",
+        "red": "#DE787A",
+        "accent": "#6FA8DC",
+        "other": "#94A8B8",
+        "floor": "#94A8B8",
     },
 }
+
+_FONT_STACK: list[str] | None = None
+
+
+def _configure_fonts() -> list[str]:
+    """Register TeX Live Source Sans Pro when available, falling back to DejaVu Sans."""
+    global _FONT_STACK
+    if _FONT_STACK is not None:
+        return _FONT_STACK
+    families: list[str] = []
+    if shutil.which("kpsewhich"):
+        for fname in (
+            "SourceSansPro-Regular.otf",
+            "SourceSansPro-Semibold.otf",
+            "SourceSansPro-Bold.otf",
+            "SourceSansPro-RegularIt.otf",
+            "SourceSansPro-SemiboldIt.otf",
+            "SourceSansPro-BoldIt.otf",
+        ):
+            found = subprocess.run(["kpsewhich", fname], capture_output=True, text=True, check=False)
+            path = Path(found.stdout.strip())
+            if found.returncode == 0 and path.is_file():
+                font_manager.fontManager.addfont(path)
+                name = font_manager.FontProperties(fname=path).get_name()
+                if name not in families:
+                    families.append(name)
+    if "Source Sans Pro" not in families:
+        available = {f.name for f in font_manager.fontManager.ttflist}
+        if "Source Sans Pro" in available:
+            families.append("Source Sans Pro")
+    families.append("DejaVu Sans")
+    _FONT_STACK = families
+    return families
 SESSIONS = (1, 4, 16, 64, 256)
 # Mode, label, colour role, marker, filled, line style. Colour, shape, fill, and line together
 # identify a mode, so the figure does not depend on colour alone.
@@ -101,12 +146,28 @@ def finish(figure, theme: dict, title: str, geometry: tuple, handles=None, ncol:
     top, foot, legend, lines, source = geometry
     height = figure.get_figheight()
     x0 = 0.16 / WIDTH
-    figure.text(x0, 1 - 0.12 / height, KICKER.upper(), ha="left", va="top", fontsize=KICKER_SIZE,
-                fontweight="bold", color=theme["blue"])
+    w_pt = WIDTH * 72.0
+    h_pt = height * 72.0
+    figure.add_artist(
+        mpatches.Rectangle(
+            (x0, 1 - 0.12 / height - 9.0 / h_pt),
+            2.4 / w_pt,
+            9.0 / h_pt,
+            transform=figure.transFigure,
+            facecolor=theme["kicker_bar"],
+            edgecolor="none",
+        )
+    )
+    figure.text(x0 + 6.5 / w_pt, 1 - 0.12 / height, KICKER.upper(), ha="left", va="top", fontsize=KICKER_SIZE,
+                fontweight="bold", color=theme["kicker"])
     figure.text(x0, 1 - 0.34 / height, title, ha="left", va="top", fontsize=TITLE, fontweight="bold",
-                color=theme["ink"])
+                color=theme["title"])
     figure.text(x0, 1 - 0.68 / height, "\n".join(lines), ha="left", va="top", fontsize=BASE,
                 color=theme["ink2"], linespacing=1.35)
+    rule_y = (0.18 + 0.18 * len(source)) / height
+    figure.add_artist(
+        Line2D((x0, 1 - x0), (rule_y, rule_y), transform=figure.transFigure, color=theme["border"], linewidth=0.7)
+    )
     figure.text(x0, 0.10 / height, "\n".join(source), ha="left", va="bottom", fontsize=SMALL - 0.6,
                 color=theme["muted"], linespacing=1.3)
     if handles:
@@ -128,12 +189,13 @@ def finish(figure, theme: dict, title: str, geometry: tuple, handles=None, ncol:
 def style(theme: dict) -> None:
     plt.rcParams.update(
         {
-            "font.family": "DejaVu Sans",
+            "font.family": "sans-serif",
+            "font.sans-serif": _configure_fonts(),
             "font.size": BASE,
             "svg.fonttype": "path",
-            "svg.hashsalt": "ncp2-multi-agent-v2",
+            "svg.hashsalt": "ncp2-multi-agent-v3",
             "figure.facecolor": theme["surface"],
-            "axes.facecolor": theme["surface"],
+            "axes.facecolor": theme["plot"],
             "savefig.facecolor": theme["surface"],
             "text.color": theme["ink"],
             "axes.labelcolor": theme["ink2"],
@@ -146,7 +208,7 @@ def style(theme: dict) -> None:
             "axes.titlecolor": theme["ink"],
             "axes.titlesize": PANEL,
             "axes.titleweight": "bold",
-            "axes.linewidth": 0.85,
+            "axes.linewidth": 0.8,
         }
     )
 
@@ -158,7 +220,7 @@ def marker_style(theme: dict, role: str, marker: str, filled: bool) -> dict:
         "markersize": 6.8,
         "markeredgewidth": 1.5,
         "color": colour,
-        "markerfacecolor": colour if filled else theme["surface"],
+        "markerfacecolor": colour if filled else theme["plot"],
         "markeredgecolor": colour,
     }
 

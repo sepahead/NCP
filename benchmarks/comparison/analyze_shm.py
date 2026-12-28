@@ -71,7 +71,7 @@ def figure(stats: dict, theme: dict, path: Path) -> None:
                 linewidth=lw,
                 marker=mk,
                 markersize=6.2,
-                markerfacecolor=theme["surface"] if is_raw else colour,
+                markerfacecolor=theme["plot"] if is_raw else colour,
                 markeredgecolor=colour,
                 markeredgewidth=1.4,
                 capsize=0,

@@ -3,109 +3,109 @@
 <desc id="ncp2-verdicts-desc">Three columns sort every outcome, code, and local event by the client's verdict: executed, not executed, or possibly executed. The codes come from spec/ncp2-rules.json. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
 <defs>
 <style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
-<pattern id="ncp2-verdicts-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#D95724" stroke-width="3"/></pattern>
+<pattern id="ncp2-verdicts-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#B28218" stroke-width="3"/></pattern>
 </defs>
-<rect width="1600" height="1381" fill="#FCFCFB"/>
-<rect x="1369.3" y="18" width="178.7" height="38" rx="19" fill="#1F64BF"/>
-<path d="M52 66 L1548 66" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<path d="M52 66 L260 66" stroke="#D95724" stroke-width="7" fill="none" stroke-linecap="butt"/>
-<rect x="52" y="156" width="330" height="922" rx="14" fill="#FFFFFF" stroke="#0B7365" stroke-width="3"/>
-<path d="M52 170 L52 170 Q52 156 66 156 L368 156 Q382 156 382 170 L382 170 Z" fill="#0B7365"/>
-<path d="M78 268 L356 268" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="78" y="431" width="278" height="46" rx="10" fill="#EEF4FC" stroke="#0B7365" stroke-width="2"/>
-<rect x="78" y="539" width="278" height="46" rx="10" fill="#EEF4FC" stroke="#0B7365" stroke-width="2"/>
-<rect x="414" y="156" width="470" height="922" rx="14" fill="#FFFFFF" stroke="#1F64BF" stroke-width="3"/>
-<path d="M414 170 L414 170 Q414 156 428 156 L870 156 Q884 156 884 170 L884 170 Z" fill="#1F64BF"/>
-<path d="M440 268 L858 268" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="440" y="431" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="440" y="485" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="440" y="539" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="440" y="647" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="440" y="701" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="440" y="809" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="440" y="863" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="440" y="917" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="440" y="971" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="440" y="1025" width="418" height="46" rx="10" fill="#EEF4FC" stroke="#1F64BF" stroke-width="2"/>
-<rect x="916" y="156" width="632" height="922" rx="14" fill="#FFFFFF" stroke="#B52E2E" stroke-width="3"/>
-<path d="M916 170 L916 170 Q916 156 930 156 L1534 156 Q1548 156 1548 170 L1548 170 Z" fill="#B52E2E"/>
-<path d="M942 268 L1522 268" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
-<rect x="942" y="431" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="1238" y="431" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="942" y="485" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="1238" y="485" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="942" y="539" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="1238" y="539" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="942" y="593" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="1238" y="593" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="942" y="647" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="1238" y="647" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="942" y="755" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="1238" y="755" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="942" y="809" width="580" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="942" y="917" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="1238" y="917" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="942" y="971" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="1238" y="971" width="284" height="46" rx="10" fill="#EEF4FC" stroke="#B52E2E" stroke-width="2"/>
-<rect x="52" y="1112" width="1496" height="229" rx="10" fill="#F0EFE9"/>
-<rect x="52" y="1112" width="10" height="229" rx="5" fill="#D95724"/>
-<text x="1458.6" y="43.5" class="s" font-size="24" fill="#FCFCFB" font-weight="700" letter-spacing="1" text-anchor="middle">REVISION 8</text>
-<text x="52" y="46" class="s" font-size="24" fill="#595751" font-weight="700" letter-spacing="2">NCP 2 VERDICTS</text>
-<text x="52" y="114" class="s" font-size="38" fill="#1F64BF" font-weight="700">What does the client know about a start?</text>
-<text x="78" y="216" class="s" font-size="28" fill="#111110" font-weight="700">Executed</text>
-<text x="78" y="248" class="s" font-size="25" fill="#0B7365" font-weight="600">It ran once</text>
-<text x="78" y="306" class="r" font-size="25" fill="#111110">The operation started</text>
-<text x="78" y="339" class="r" font-size="25" fill="#111110">once. This does not</text>
-<text x="78" y="372" class="r" font-size="25" fill="#111110">prove durable effects.</text>
-<text x="78" y="413" class="s" font-size="24" fill="#595751" font-weight="600">ok</text>
-<text x="94" y="462" class="s" font-size="25" fill="#111110" font-weight="600">ok</text>
-<text x="78" y="521" class="s" font-size="24" fill="#595751" font-weight="600">ended</text>
-<text x="94" y="570" class="s" font-size="25" fill="#111110" font-weight="600">result_too_large</text>
-<text x="440" y="216" class="s" font-size="28" fill="#111110" font-weight="700">Not executed</text>
-<text x="440" y="248" class="s" font-size="25" fill="#0B7365" font-weight="600">It never runs</text>
-<text x="440" y="306" class="r" font-size="25" fill="#111110">The owner did not execute the</text>
-<text x="440" y="339" class="r" font-size="25" fill="#111110">request, and it never will.</text>
-<text x="440" y="413" class="s" font-size="24" fill="#595751" font-weight="600">declined</text>
-<text x="456" y="462" class="s" font-size="25" fill="#111110" font-weight="600">unknown_op</text>
-<text x="456" y="516" class="s" font-size="25" fill="#111110" font-weight="600">body_invalid</text>
-<text x="456" y="570" class="s" font-size="25" fill="#111110" font-weight="600">conflict</text>
-<text x="440" y="629" class="s" font-size="24" fill="#595751" font-weight="600">ended</text>
-<text x="456" y="678" class="s" font-size="25" fill="#111110" font-weight="600">shutdown *</text>
-<text x="456" y="732" class="s" font-size="25" fill="#111110" font-weight="600">bad_frame *</text>
-<text x="440" y="791" class="s" font-size="24" fill="#595751" font-weight="600">rejected, in reply to open</text>
-<text x="456" y="840" class="s" font-size="25" fill="#111110" font-weight="600">body_invalid</text>
-<text x="456" y="894" class="s" font-size="25" fill="#111110" font-weight="600">contract_mismatch</text>
-<text x="456" y="948" class="s" font-size="25" fill="#111110" font-weight="600">bound_unacceptable</text>
-<text x="456" y="1002" class="s" font-size="25" fill="#111110" font-weight="600">refused</text>
-<text x="456" y="1056" class="s" font-size="25" fill="#111110" font-weight="600">any other code</text>
-<text x="942" y="216" class="s" font-size="28" fill="#111110" font-weight="700">Possibly executed</text>
-<text x="942" y="248" class="s" font-size="25" fill="#0B7365" font-weight="600">The start is uncertain</text>
-<text x="942" y="306" class="r" font-size="25" fill="#111110">The client cannot know. At most one request of a</text>
-<text x="942" y="339" class="r" font-size="25" fill="#111110">session ends here, and it is the last one.</text>
-<text x="942" y="413" class="s" font-size="24" fill="#595751" font-weight="600">rejected, in reply to another request</text>
-<text x="958" y="462" class="s" font-size="25" fill="#111110" font-weight="600">wrong_protocol</text>
-<text x="1254" y="462" class="s" font-size="25" fill="#111110" font-weight="600">not_open</text>
-<text x="958" y="516" class="s" font-size="25" fill="#111110" font-weight="600">wrong_session</text>
-<text x="1254" y="516" class="s" font-size="25" fill="#111110" font-weight="600">seq_conflict</text>
-<text x="958" y="570" class="s" font-size="25" fill="#111110" font-weight="600">seq_stale</text>
-<text x="1254" y="570" class="s" font-size="25" fill="#111110" font-weight="600">seq_gap</text>
-<text x="958" y="624" class="s" font-size="25" fill="#111110" font-weight="600">session_ended</text>
-<text x="1254" y="624" class="s" font-size="25" fill="#111110" font-weight="600">ack_missing</text>
-<text x="958" y="678" class="s" font-size="25" fill="#111110" font-weight="600">ack_mismatch</text>
-<text x="1254" y="678" class="s" font-size="25" fill="#111110" font-weight="600">already_open</text>
-<text x="942" y="737" class="s" font-size="24" fill="#595751" font-weight="600">ended</text>
-<text x="958" y="786" class="s" font-size="25" fill="#111110" font-weight="600">session_expired</text>
-<text x="1254" y="786" class="s" font-size="25" fill="#111110" font-weight="600">owner_failure</text>
-<text x="958" y="840" class="s" font-size="25" fill="#111110" font-weight="600">a code that the client does not know</text>
-<text x="942" y="899" class="s" font-size="24" fill="#595751" font-weight="600">local events</text>
-<text x="958" y="948" class="s" font-size="25" fill="#111110" font-weight="600">local.timeout</text>
-<text x="1254" y="948" class="s" font-size="25" fill="#111110" font-weight="600">local.closed</text>
-<text x="958" y="1002" class="s" font-size="25" fill="#111110" font-weight="600">local.protocol</text>
-<text x="1254" y="1002" class="s" font-size="25" fill="#111110" font-weight="600">local.bad_frame</text>
-<text x="84" y="1150" class="s" font-size="24" fill="#595751" font-weight="600">HOW TO READ IT</text>
-<text x="84" y="1188" class="r" font-size="25" fill="#111110">A client acts on the outcome first and on the code second. After a code that it does not know: rejected means that the frame was</text>
-<text x="84" y="1221" class="r" font-size="25" fill="#111110">not admitted, declined means that the request never executes, and ended means possibly executed.</text>
-<text x="84" y="1254" class="r" font-size="25" fill="#111110">A rejected open leaves no session. A delayed copy of that open can still open one later (rule 7.1.8), but the client is not in it.</text>
-<text x="84" y="1287" class="r" font-size="25" fill="#111110">* In a response that names no request, bad_frame and shutdown count as not executed only on a byte stream when the body</text>
-<text x="84" y="1320" class="r" font-size="25" fill="#111110">binds the response to the client's chain. Zenoh ignores such unnamed replies.</text>
+<rect width="1600" height="1381" fill="#F7F3E9"/>
+<rect x="1369.3" y="18" width="178.7" height="38" rx="19" fill="#1F3F60"/>
+<path d="M52 66 L1548 66" stroke="#C8D5D8" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<path d="M52 66 L260 66" stroke="#B28218" stroke-width="7" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="156" width="330" height="922" rx="14" fill="#FCFBF7" stroke="#1F6968" stroke-width="3"/>
+<path d="M52 170 L52 170 Q52 156 66 156 L368 156 Q382 156 382 170 L382 170 Z" fill="#1F6968"/>
+<path d="M78 268 L356 268" stroke="#C8D5D8" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="78" y="431" width="278" height="46" rx="10" fill="#E4EDEE" stroke="#1F6968" stroke-width="2"/>
+<rect x="78" y="539" width="278" height="46" rx="10" fill="#E4EDEE" stroke="#1F6968" stroke-width="2"/>
+<rect x="414" y="156" width="470" height="922" rx="14" fill="#FCFBF7" stroke="#1F3F60" stroke-width="3"/>
+<path d="M414 170 L414 170 Q414 156 428 156 L870 156 Q884 156 884 170 L884 170 Z" fill="#1F3F60"/>
+<path d="M440 268 L858 268" stroke="#C8D5D8" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="440" y="431" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="440" y="485" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="440" y="539" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="440" y="647" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="440" y="701" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="440" y="809" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="440" y="863" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="440" y="917" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="440" y="971" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="440" y="1025" width="418" height="46" rx="10" fill="#E4EDEE" stroke="#1F3F60" stroke-width="2"/>
+<rect x="916" y="156" width="632" height="922" rx="14" fill="#FCFBF7" stroke="#743E37" stroke-width="3"/>
+<path d="M916 170 L916 170 Q916 156 930 156 L1534 156 Q1548 156 1548 170 L1548 170 Z" fill="#743E37"/>
+<path d="M942 268 L1522 268" stroke="#C8D5D8" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="942" y="431" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="1238" y="431" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="942" y="485" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="1238" y="485" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="942" y="539" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="1238" y="539" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="942" y="593" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="1238" y="593" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="942" y="647" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="1238" y="647" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="942" y="755" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="1238" y="755" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="942" y="809" width="580" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="942" y="917" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="1238" y="917" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="942" y="971" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="1238" y="971" width="284" height="46" rx="10" fill="#E4EDEE" stroke="#743E37" stroke-width="2"/>
+<rect x="52" y="1112" width="1496" height="229" rx="10" fill="#EFE9DB" stroke="#C8D5D8" stroke-width="2"/>
+<path d="M80 1112 L228 1112" stroke="#B28218" stroke-width="5" fill="none" stroke-linecap="butt"/>
+<text x="1458.6" y="43.5" class="s" font-size="24" fill="#FAF8F2" font-weight="700" letter-spacing="1" text-anchor="middle">REVISION 8</text>
+<text x="52" y="46" class="s" font-size="24" fill="#4D5C64" font-weight="700" letter-spacing="2">NCP 2 VERDICTS</text>
+<text x="52" y="114" class="s" font-size="38" fill="#1F3F60" font-weight="700">What does the client know about a start?</text>
+<text x="78" y="216" class="s" font-size="28" fill="#2C3E50" font-weight="700">Executed</text>
+<text x="78" y="248" class="s" font-size="25" fill="#1F6968" font-weight="600">It ran once</text>
+<text x="78" y="306" class="r" font-size="25" fill="#2C3E50">The operation started</text>
+<text x="78" y="339" class="r" font-size="25" fill="#2C3E50">once. This does not</text>
+<text x="78" y="372" class="r" font-size="25" fill="#2C3E50">prove durable effects.</text>
+<text x="78" y="413" class="s" font-size="24" fill="#4D5C64" font-weight="600">ok</text>
+<text x="94" y="462" class="s" font-size="25" fill="#2C3E50" font-weight="600">ok</text>
+<text x="78" y="521" class="s" font-size="24" fill="#4D5C64" font-weight="600">ended</text>
+<text x="94" y="570" class="s" font-size="25" fill="#2C3E50" font-weight="600">result_too_large</text>
+<text x="440" y="216" class="s" font-size="28" fill="#2C3E50" font-weight="700">Not executed</text>
+<text x="440" y="248" class="s" font-size="25" fill="#1F6968" font-weight="600">It never runs</text>
+<text x="440" y="306" class="r" font-size="25" fill="#2C3E50">The owner did not execute the</text>
+<text x="440" y="339" class="r" font-size="25" fill="#2C3E50">request, and it never will.</text>
+<text x="440" y="413" class="s" font-size="24" fill="#4D5C64" font-weight="600">declined</text>
+<text x="456" y="462" class="s" font-size="25" fill="#2C3E50" font-weight="600">unknown_op</text>
+<text x="456" y="516" class="s" font-size="25" fill="#2C3E50" font-weight="600">body_invalid</text>
+<text x="456" y="570" class="s" font-size="25" fill="#2C3E50" font-weight="600">conflict</text>
+<text x="440" y="629" class="s" font-size="24" fill="#4D5C64" font-weight="600">ended</text>
+<text x="456" y="678" class="s" font-size="25" fill="#2C3E50" font-weight="600">shutdown *</text>
+<text x="456" y="732" class="s" font-size="25" fill="#2C3E50" font-weight="600">bad_frame *</text>
+<text x="440" y="791" class="s" font-size="24" fill="#4D5C64" font-weight="600">rejected, in reply to open</text>
+<text x="456" y="840" class="s" font-size="25" fill="#2C3E50" font-weight="600">body_invalid</text>
+<text x="456" y="894" class="s" font-size="25" fill="#2C3E50" font-weight="600">contract_mismatch</text>
+<text x="456" y="948" class="s" font-size="25" fill="#2C3E50" font-weight="600">bound_unacceptable</text>
+<text x="456" y="1002" class="s" font-size="25" fill="#2C3E50" font-weight="600">refused</text>
+<text x="456" y="1056" class="s" font-size="25" fill="#2C3E50" font-weight="600">any other code</text>
+<text x="942" y="216" class="s" font-size="28" fill="#2C3E50" font-weight="700">Possibly executed</text>
+<text x="942" y="248" class="s" font-size="25" fill="#1F6968" font-weight="600">The start is uncertain</text>
+<text x="942" y="306" class="r" font-size="25" fill="#2C3E50">The client cannot know. At most one request of a</text>
+<text x="942" y="339" class="r" font-size="25" fill="#2C3E50">session ends here, and it is the last one.</text>
+<text x="942" y="413" class="s" font-size="24" fill="#4D5C64" font-weight="600">rejected, in reply to another request</text>
+<text x="958" y="462" class="s" font-size="25" fill="#2C3E50" font-weight="600">wrong_protocol</text>
+<text x="1254" y="462" class="s" font-size="25" fill="#2C3E50" font-weight="600">not_open</text>
+<text x="958" y="516" class="s" font-size="25" fill="#2C3E50" font-weight="600">wrong_session</text>
+<text x="1254" y="516" class="s" font-size="25" fill="#2C3E50" font-weight="600">seq_conflict</text>
+<text x="958" y="570" class="s" font-size="25" fill="#2C3E50" font-weight="600">seq_stale</text>
+<text x="1254" y="570" class="s" font-size="25" fill="#2C3E50" font-weight="600">seq_gap</text>
+<text x="958" y="624" class="s" font-size="25" fill="#2C3E50" font-weight="600">session_ended</text>
+<text x="1254" y="624" class="s" font-size="25" fill="#2C3E50" font-weight="600">ack_missing</text>
+<text x="958" y="678" class="s" font-size="25" fill="#2C3E50" font-weight="600">ack_mismatch</text>
+<text x="1254" y="678" class="s" font-size="25" fill="#2C3E50" font-weight="600">already_open</text>
+<text x="942" y="737" class="s" font-size="24" fill="#4D5C64" font-weight="600">ended</text>
+<text x="958" y="786" class="s" font-size="25" fill="#2C3E50" font-weight="600">session_expired</text>
+<text x="1254" y="786" class="s" font-size="25" fill="#2C3E50" font-weight="600">owner_failure</text>
+<text x="958" y="840" class="s" font-size="25" fill="#2C3E50" font-weight="600">a code that the client does not know</text>
+<text x="942" y="899" class="s" font-size="24" fill="#4D5C64" font-weight="600">local events</text>
+<text x="958" y="948" class="s" font-size="25" fill="#2C3E50" font-weight="600">local.timeout</text>
+<text x="1254" y="948" class="s" font-size="25" fill="#2C3E50" font-weight="600">local.closed</text>
+<text x="958" y="1002" class="s" font-size="25" fill="#2C3E50" font-weight="600">local.protocol</text>
+<text x="1254" y="1002" class="s" font-size="25" fill="#2C3E50" font-weight="600">local.bad_frame</text>
+<text x="84" y="1150" class="s" font-size="24" fill="#4D5C64" font-weight="600">HOW TO READ IT</text>
+<text x="84" y="1188" class="r" font-size="25" fill="#2C3E50">A client acts on the outcome first and on the code second. After a code that it does not know: rejected means that the frame was</text>
+<text x="84" y="1221" class="r" font-size="25" fill="#2C3E50">not admitted, declined means that the request never executes, and ended means possibly executed.</text>
+<text x="84" y="1254" class="r" font-size="25" fill="#2C3E50">A rejected open leaves no session. A delayed copy of that open can still open one later (rule 7.1.8), but the client is not in it.</text>
+<text x="84" y="1287" class="r" font-size="25" fill="#2C3E50">* In a response that names no request, bad_frame and shutdown count as not executed only on a byte stream when the body</text>
+<text x="84" y="1320" class="r" font-size="25" fill="#2C3E50">binds the response to the client's chain. Zenoh ignores such unnamed replies.</text>
 </svg>
