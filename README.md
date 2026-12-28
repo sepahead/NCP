@@ -8,8 +8,6 @@
   </picture>
 </p>
 
-<p align="center"><a href="assets/archive/logos/README.md">Logo design archive</a></p>
-
 NCP couples independent programs, such as a simulated brain and a simulated body, so they work together in steps.
 One program, the client, asks another program, the owner, to run one step.
 Suppose the owner advanced a neural network and the connection broke before the reply.
