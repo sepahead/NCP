@@ -59,7 +59,7 @@ Local evidence for the revision 8 implementation, not a later tag:
 | Source and packages | Local candidate gates and double build above. Final `2.0.0` artifacts and hosted Linux and macOS checks at the exact tag candidate: **NOT RUN**. |
 | Fresh faults, extended runs and content | [Candidate plan](../../benchmarks/qualification/README.md). A full result requires all cases on the recorded source and the independent readback. |
 | Performance | [Matched plans](../../benchmarks/matched/README.md), full comparison and speed bisection. Earlier H5, R1 and G3 failed. Do not substitute another timing metric for a failed one. |
-| Consumers | Check exact source and executable selection with each consumer. Record the features exercised. [Source parity](../../scripts/README.md#check-an-application) is not runtime compatibility. |
+| Consumers | The [component table](../design/NCP-2-MIGRATION.md#revision-8-adoption) and [eight comparisons](../../benchmarks/application-loop/RESULTS.md) cover specific candidate paths. Check all required consumers on the final packages. [Source parity](../../scripts/README.md#check-an-application) is not runtime compatibility. |
 | Open dependency notices | Unresolved. The local policy gate passed with RustSec `3efcfee55d810116c8a14adfd04077b56cf006b0` and a control that requires compression to be refused. |
 | Sustained multi-host Linux qualification | **NOT RUN**. [Two local Linux containers](../../benchmarks/linux-local/README.md) still use one machine. No wireless inference. |
 | Implementation by another author and external specification and security review | **NOT RUN**. |

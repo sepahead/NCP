@@ -2085,7 +2085,85 @@ def ncp2_ladder():
 
 
 
+def ncp2_modules() -> Canvas:
+    """Map the application decisions to the owners that can make them."""
+    c = Canvas(
+        "ncp2-modules", WIDTH, 1600,
+        "One writer for each mutable simulator",
+        "Two kernels send checked observations to a host. It combines inputs in route order, then steps two worlds. "
+        "The next tick needs both replies. A recorder cannot release a command. " + NCP2_UNRELEASED,
+    )
+    top = header(c, "NCP 2   /   MODULES", "Two kernels drive two worlds, one checked tick at a time") + 10
+    height, pitch = 238, 274
+    host = card(c, "modules-host", 578, top, 444, "Loop host", [
+        "1. Require the right tick, sender and complete time window from both kernels.",
+        "2. Apply the gains in plan order. Use the same reply for every route from a kernel.",
+        "3. Step each world once. Wait for both results before using their feedback."
+    ], subtitle="One barrier before the worlds", h=height + pitch, tint=True).box
+    sides = (
+        ("Kernel A", "NEST · drive", "Read one neuron and its population once. Both worlds use this observation.",
+         "East world", "CREBAIN · one drone", "Combine drive and brake. The wrist label names an axis, not a mechanical joint."),
+        ("Kernel B", "NEST · brake and trim", "Run a second process. It can advance at the same time as kernel A.",
+         "West world", "CREBAIN · two drones", "Apply all requested axes in one step. The world checks its own state first."),
+    )
+    for index, (kt, ks, kb, wt, ws, wb) in enumerate(sides):
+        y = top + pitch * index
+        a, b = f"modules-kernel-{index}", f"modules-world-{index}"
+        left = card(c, a, MARGIN, y, 410, kt, kb, h=height, subtitle=ks, accent="turquoise").box
+        right = card(c, b, 1138, y, 410, wt, wb, h=height, subtitle=ws, accent="bronze").box
+        mid = y + height / 2
+        c.connector(f"in-{index}", [(left.right, mid), (host.x, mid)], a, "modules-host", "turquoise")
+        c.connector(f"out-{index}", [(host.right, mid), (right.x, mid)], "modules-host", b, "bronze")
+        c.text((left.right + host.x) / 2, mid - 20, "counts", SMALL, anchor="middle")
+        c.text((host.right + right.x) / 2, mid - 20, "intent", SMALL, anchor="middle")
+    row = card_row(c, host.bottom + 40, [
+        dict(name="modules-core", title="Each exchange", body="The client tracks one pending request. The owner keeps its last admitted reply."),
+        dict(name="modules-channel", title="One selected link", accent="turquoise", body="Choose a link before opening. A timeout does not move a pending call to another link."),
+        dict(name="modules-analysis", title="Optional observers", accent="bronze", dashed=True, body="Recorders copy frames. An offline analysis can check a report but cannot issue commands."),
+    ])
+    bottom = note(c, "modules-fail", row[0].box.bottom + 32, "IF A REQUIRED RESULT IS MISSING",
+                  "Stop dispatch. A peer in the same wave may already have started. Keep the evidence. "
+                  "A new opening does not undo that start. The application must exclude other writers.").bottom
+    return _finish(c, bottom)
+
+
+def ncp2_export() -> Canvas:
+    """Show the two different preimages of a single observed report in R1."""
+    c = Canvas("ncp2-export", WIDTH, 1400,
+               "Six bits can distinguish the two simulated requests",
+               "A low-bit export maps both commands to 36. A dedicated value for the upper limit distinguishes the two. "
+               "The recovery rule also needs the west reading. " + NCP2_UNRELEASED)
+    y = header(c, "NCP 2   /   OFFLINE EXPORT STUDY", "Two different requests can leave the same six bits")
+    c.text(MARGIN, y + 31, "The recorded inhibition is 14. Both drive columns say zero. The body column says +5.0.", LABEL)
+    x = (MARGIN + 26, 556, 801, 1082, 1314)
+    for xx, text in zip(x, ("Possible stale group", "Request (m/s per s)", "Shifted code", "Low six bits", "Cap-aware label"), strict=True):
+        c.text(xx, y + 96, text, CELL_HEAD)
+    q = (36, 100)
+    for i, label in enumerate(("Body request", "Both drive readings")):
+        top = y + 121 + i * 95
+        name = f"export-row-{i}"
+        c.node(name, Box(MARGIN, top, WIDTH - 2 * MARGIN, 80))
+        c.shape("rect", x=MARGIN, y=top, w=WIDTH - 2 * MARGIN, h=80, rx=8, fill="tint" if i else "card")
+        for xx, text, style in zip(x, (label, ("−1.4", "+5.0")[i], str(q[i]), str(q[i] % 64),
+                                       str(51 if q[i] == 100 else q[i] % 51)),
+                                   (CELL, TITLE, CELL, Style("sans", 28, 700, color="pomegranate"),
+                                    Style("sans", 28, 700, color="turquoise")), strict=True):
+            c.text(xx, top + 50, text, style, container=name)
+    row = card_row(c, y + 335, [
+        dict(name="export-low", title="Low six bits: 36 or 36", accent="pomegranate",
+             body="The analyst cannot tell whether the request was negative or at the positive limit. Both answers fit the report."),
+        dict(name="export-fold", title="Reserve the limit: 36 or 51", accent="turquoise",
+             body="Use label 51 for the upper limit. Otherwise take the remainder after division by 51. Keep the west reading too."),
+    ])
+    bottom = note(c, "export-limit", row[0].box.bottom + 32, "WHAT THE PROOF COVERS",
+                  "The 561 input pairs describe a simulated axis and four possible export faults, one at a time. "
+                  "The actual runs covered 24 pairs per NEST build. This check recovers an intended value, not an action.").bottom
+    return _finish(c, bottom)
+
+
 DIAGRAMS = {
+    "ncp2-modules": ncp2_modules,
+    "ncp2-export": ncp2_export,
     "ncp2-call": ncp2_call,
     "ncp2-frame": ncp2_frame,
     "ncp2-outcomes": ncp2_outcomes,
@@ -2102,6 +2180,8 @@ DIAGRAMS = {
 # ─────────────────────────────── validation ────────────────────────────────
 
 DIAGRAM_OWNERS: dict[str, Path] = {
+    "ncp2-modules": ROOT / "docs" / "NCP-2-MODULES.md",
+    "ncp2-export": ROOT / "benchmarks" / "route-evidence" / "README.md",
     "ncp2-call": ROOT / "docs" / "NCP-2-GUIDE.md",
     "ncp2-frame": ROOT / "docs" / "NCP-2-GUIDE.md",
     "ncp2-outcomes": ROOT / "docs" / "NCP-2-GUIDE.md",
@@ -2117,6 +2197,8 @@ DIAGRAM_OWNERS: dict[str, Path] = {
 # Exact labels that must survive editorial changes, and retired labels that
 # must not return. Contract-derived text keeps each figure on its source.
 REQUIRED_TEXT: dict[str, tuple[str, ...]] = {
+    "ncp2-modules": ("Kernel A", "Kernel B", "East world", "West world", "Stop dispatch"),
+    "ncp2-export": ("36 or 36", "36 or 51", "561 input pairs", "24 pairs"),
     "ncp2-call": ("receipt of response 0", "possibly executed"),
     "ncp2-frame": ("12 + J + A", "SHA-256"),
     "ncp2-outcomes": ("possibly", "owner_failure"),

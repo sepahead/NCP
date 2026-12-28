@@ -4,6 +4,20 @@ The initial plan dates from 26 October 2026. NCP 1 left `main` on 26 December. T
 
 ## Current consumer inventory
 
+### Revision 8 adoption
+
+These application builds select the same [NCP SDK source](https://github.com/sepahead/NCP/commit/52716db0f7448b1caf7ddc1bb9ddd788d34f69a0), `52716db0f7448b1caf7ddc1bb9ddd788d34f69a0`. It provides Python `2.0.0rc8` and Rust `2.0.0-rc.8` on wire `2`. The [later gate fix](https://github.com/sepahead/NCP/commit/3fd3bcefc8270ad4ce780dc9da57f1667e02d844) did not change either core implementation. A documentation commit is not a reason to repin a simulator.
+
+| Application source | Check on the selected component | Where the result stops |
+| --- | --- | --- |
+| [CREBAIN `89ef72f`](https://github.com/sepahead/crebain/tree/89ef72fe93ef155a39794dee6f580e0a23848308/integrations/ncp2-nest-controller) | Resolve the Rust body and check the actual Python source before starting NEST. Both NEST 3.10.0 and 3.11.0 passed 600-step simulations and the [four route layouts](https://github.com/sepahead/crebain/tree/89ef72fe93ef155a39794dee6f580e0a23848308/integrations/ncp2-routes). | This does not switch the desktop, city or sensor integrations to wire 2. The body is a simulator. |
+| Engram `836a6239` | The standalone `packages/ncp2-nest` service checks the complete package roster and loaded modules. The native launch tests passed locally on 3.9, 3.10.0 and 3.11.0. Contract `1.1.0` selects 3.11.0 explicitly. | The implementation needs access to the application source. The backend, older NEST package and Host API remain separate. Local tests do not establish a hosted build. |
+| [Prisoma `1c17022`](https://github.com/sepahead/prisoma/tree/1c17022f0223039945e70905a276ae9ba7db170c/crates/ncp-loop-capture) | `prisoma-ncp-loop-capture --version` reports the linked Rust verifier. All four earlier loop captures produced unchanged journals. The importer rejects one session presented as two controllers. | Offline capture, not control. The [regenerated evidence](https://github.com/sepahead/prisoma/commit/f1e17526c90fc20979a942685ac8f962bbf876cf) does not promote a release. The observer and the modular transcript remain separate. |
+
+**Check the opening, not just the lock.** Follow the [application checks](../../scripts/README.md#check-an-application). Reject wrong package versions, stale builds, a path override or an unknown application contract. A wire-2 handshake is not a certificate of which SDK is running.
+
+### Before the migration
+
 On 27 December 2026, the following components selected NCP 2 at `51de40f4ba00d39da3d9f55898903bb7bde256dd` (Python `2.0.0rc7`, Rust `2.0.0-rc.7`). These are source observations **before** the revision 8 update, not deployment claims. A project can have more than one NCP family in independent packages.
 
 | Consumer revision | Component selecting NCP 2 | Separate paths, not covered by that selection |

@@ -39,7 +39,8 @@ of NCP 2 (release candidate, revision 8):
 
 ## Dependency status
 
-On 27 December 2026 the [Zenoh 1.10.2 dependency](https://crates.io/crates/zenoh-transport/1.10.2/dependencies) still selected `lz4_flex` 0.10.0.
+On 28 December 2026 the [Zenoh 1.10.2 dependency](https://crates.io/crates/zenoh-transport/1.10.2/dependencies) still selected `lz4_flex` 0.10.0.
+The [upstream change](https://github.com/eclipse-zenoh/zenoh/pull/2499) had not merged. The [older transport backport](https://github.com/sepahead/zenoh-transport-lz4-backport/commit/9045545b72a77602a87f40203cb614b48157b4bc) is for 1.9.0. It does not satisfy the 1.10.2 transport pin.
 Its `^0.10.0` requirement excludes the [fixed version 0.11.6](https://rustsec.org/advisories/RUSTSEC-2026-0041.html).
 The [Rust policy](scripts/ncp2-deny-zenoh.toml) forbids `transport_compression`. This does not remove or patch the library.
 Check the final application graph with `python3 -IB scripts/check_ncp2_dependencies.py --zenoh-app APP/Cargo.toml`.

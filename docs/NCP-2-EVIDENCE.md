@@ -1,6 +1,6 @@
 # Can we trust the reply to a simulation step?
 
-Review of revision 7, 19 December 2026. Start with a client that asked for tick 41.
+The original review covered revision 7 on 19 December 2026. The two application studies below used revision 8. Start with a client that asked for tick 41.
 If its clock stays at 40 after a timeout, it has learned only that it lacks a reply.
 An earlier request may already have changed the network. A second advance can change
 membrane potentials, plastic weights and the random draws that determine future spikes.
@@ -9,6 +9,18 @@ This can happen between two processes on one machine. No radio interference is n
 The [guide](NCP-2-GUIDE.md) explains the client rules. This record identifies the
 decisions behind them, the exact tests and the failures of earlier checks. The
 [status page](NCP-2-STATUS.md) separates local results from release conditions.
+
+## Can the host see less than its recorder?
+
+**Yes.** In the [Engram and CREBAIN application check](../benchmarks/application-loop/RESULTS.md) we hid one reply after the recorder wrote it. Both worlds replied successfully. The host had to stop because it did not receive the second reply. It refused to repeat the step or advance to the next one. The stored frame could not establish that the client received it.
+
+Using the signed application sources and their own dependency selections, we checked four layouts on each of NEST 3.10.0 and 3.11.0. All eight scheduled runs matched their own serial references. Four extra runs exercised the hidden reply. The [reader](../benchmarks/application-loop/verify.py) checks all 914 exchanges in 94 recordings without a simulator. The recording counts are not independent trials.
+
+## What if the export disagrees with the original?
+
+The [route evidence study](../benchmarks/route-evidence/README.md) starts **after** verification. Two NEST kernels supplied two simulated CREBAIN worlds through the revision 8 SDKs. The recorded inputs covered 24 of 561 possible count pairs on each build. On those 24 pairs two different six-bit encodings both looked adequate. The [complete count model](../benchmarks/route-evidence/Wrist.lean) shows why that conclusion would be wrong.
+
+For one named acceleration axis, truncation left 34 ambiguous assignments among the 439,263 common export tests. Reserving a label for the positive limit left none. This needs a reading that also went to the other world. If that reading is discarded, the smaller field is not sufficient. The [pid-rs criterion](https://github.com/sepahead/pid-rs/blob/ffb2168bca9fc6683349d9621639403dee51800f/reading/decisions.md#when-can-the-target-survive-a-false-reading) led to a two-lookup test. The compiled Rust information calculation and an independent integer comparison agreed. The calculation is not part of the live call. It cannot resolve a missing execution verdict.
 
 ## The result can fail after the step starts
 

@@ -372,6 +372,10 @@ A recorder can observe two successful opens with one session identifier. Keep a 
 
 ### Keep the optional mechanisms separate
 
+The [module map](../NCP-2-MODULES.md) traces a whole tick, not only one request. The exchange cannot know which sources share a simulator or when the last recorder has delivered its complete interval. The application must declare those boundaries. The [package check](../../scripts/check_ncp2_modules.py) rejects an upward dependency from the owner to the scheduler. It also exercises a plain local call without optional bindings or an analysis package.
+
+The [two-world export example](../../benchmarks/route-evidence/README.md) illustrates why analysis is a separate step. A second world already has a useful copy of one input. That changes the smallest extra field needed to interpret a partial export. The assumption would be wrong for a single-world simulation without that copy. Do not encode it in the general request format.
+
 | Design choice | Reason | Counterexample to a stronger claim |
 | --- | --- | --- |
 | [Opening lease and checked calls](checked-calls.md) | Agree before application traffic. Compare time only on the owner. Bound waiting and active tickets together. | A driver can be descheduled after checking the clock. No finish-time guarantee follows. |

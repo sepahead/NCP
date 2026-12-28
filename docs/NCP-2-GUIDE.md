@@ -7,8 +7,9 @@ NCP 2.0 is a release candidate at revision 8 of the specification. Tagging and p
 ## What NCP is for
 
 Closed-loop research couples independent programs: a simulated brain such as NEST, a simulated body or world, monitors, and recorders.
-Each program runs in its own process, and all programs advance in steps.
+The programs can run in separate processes. In a local test the two ends can also run on separate threads in one process.
 One program, the **client**, asks another program, the **owner**, to run one step and waits for the result.
+The [module map](NCP-2-MODULES.md) follows one observation from a neuron to two simulated worlds. It distinguishes the session owner from the application that controls a shared kernel.
 
 NCP defines how requests and results travel between programs.
 NCP guarantees four properties:

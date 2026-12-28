@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### NCP 2 revision 8, 27 December 2026
 
+- Document the [module boundaries](docs/NCP-2-MODULES.md). Check package dependencies, ordinary exchange paths and six forbidden changes. Keep the offline analysis out of both SDKs.
+- Run the [Engram and CREBAIN loop](benchmarks/application-loop/RESULTS.md) without development overrides. Compare four layouts per NEST build and stop on a reply hidden after recording. Add a simulator-free reader for 94 recordings.
+- Add the [simulated command export study](benchmarks/route-evidence/README.md), a six-bit field for one grouped-error model, a checked lower bound, 120 recordings and independent readback. This is not a wire extension.
+- Find the Rust ledger probe's dependencies in the locked Cargo output when libraries use separate directories. Keep the Zenoh test module after the implementation. These changes affect the gates, not the core SDKs.
 - Keep wire version 2. Mark the candidate `2.0.0rc8` in Python and `2.0.0-rc.8` in Rust. No tag or publication.
 - Keep a reply or retire the opening after a callback. Fix repeated starts, false declines, closing an outstanding split call, and wrong-version notices. Handle noncontiguous and empty array inputs.
 - Separate observed clocks from checkpoints. Preserve typed inputs and member order in Rounds. Release membership before terminal delivery without discarding replay evidence.

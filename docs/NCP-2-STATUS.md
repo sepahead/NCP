@@ -1,6 +1,6 @@
 # Status of NCP 2
 
-Updated 27 December 2026. **NCP 2 is not a final release.** Revision 8 changes the reference SDKs and clarifies part of the specification. Earlier measurements remain evidence about earlier programs.
+Updated 28 December 2026. **NCP 2 is not a final release.** Revision 8 changes the reference SDKs and clarifies part of the specification. Earlier measurements remain evidence about earlier programs.
 
 The [release record](release/NCP-2.0.0.md#gates-for-the-tag) lists each gate for the tag with
 its evidence. If this document and the release record differ, the release record is correct.
@@ -13,7 +13,8 @@ The wire and `ncp` value are still `2`. The [specification](../spec/NCP-2.md) is
 - [Operational models](../formal/COVERAGE.md) distinguish reservation, callback entry, commit, loss, overlapping openings and checkpoint cuts. These are not proofs of the SDK binaries or of application storage.
 - [Checked calls](design/checked-calls.md), the [multi-owner scheduler](../python/examples/topology.md) and [local shared memory](../bindings/iceoryx2/README.md) are optional. None permits a transparent retry after an uncertain action in another opening.
 - [NEST and MUSIC](../benchmarks/nest-campaign/rust-owner/README.md) compare two owner languages and a separate event link. The two owners on one build share one reference. The MUSIC link does not use NCP.
-- The [measurement review](NCP-2-EVIDENCE.md) keeps the failures of H5, R1 and G3. The earlier small-call medians are not a prediction for this build.
+- The [module map](NCP-2-MODULES.md) distinguishes the ordinary exchange, optional rules, concurrent simulation and offline evidence. The [RC8 export study](../benchmarks/route-evidence/README.md) checked 1,280 requested accelerations against real NEST and CREBAIN recordings. Its six Lean statements apply only to that integer export model.
+- The [measurement review](NCP-2-EVIDENCE.md) keeps the failures of H5, R1 and G3. The earlier small-call medians are not a prediction for this build. The historical performance criterion R1 is unrelated to the later export study.
 
 ## What the evidence shows
 
@@ -67,7 +68,7 @@ comparison benchmark, and the speed bisection must run again ([migration plan](d
 
 ## What production use needs after the tag
 
-A tag makes NCP 2 a stable version for research use. Production use needs more:
+A research release would not by itself establish production readiness. Several of the following items are also required **before** a tag in the current [release checklist](release/NCP-2.0.0.md#gates-for-the-tag):
 
 - an implementation by another author and an external review of the specification and of the
   security model,
@@ -75,7 +76,7 @@ A tag makes NCP 2 a stable version for research use. Production use needs more:
 - qualification on Linux, between computers, and under sustained load,
 - consumers that use NCP 2 for their main paths.
 
-At the 27 December inventory, four projects had NCP 2 modules on their main branches: CREBAIN, Engram, Galadriel and Prisoma. All four pointed at revision 7, not revision 4 and not revision 8. Haldir had a separate experimental branch. See the [dated component table](design/NCP-2-MIGRATION.md#current-consumer-inventory) for exact pins, contract differences and retained older paths.
+Before the migration, CREBAIN, Engram, Galadriel and Prisoma all selected revision 7 for their NCP 2 components. The [component table](design/NCP-2-MIGRATION.md#current-consumer-inventory) records subsequent revision 8 builds separately. Check the exact component: a project can use wire 1.0, `ncp-local` and NCP 2 in different programs. A simulation adapter does not replace an operational gate.
 
 NCP 2 makes no claim of real-time behavior or of physical safety. An NCP stop is not a
 certified emergency stop ([known limitations](../KNOWN_LIMITATIONS.md)).

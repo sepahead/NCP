@@ -9,6 +9,9 @@ publish, sign, tag, or replace independent certification.
 | Script | Purpose |
 | --- | --- |
 | `check_ncp2.sh [--quick]` | Complete local NCP 2 gate: rules and requirements parity, generated vectors, retained measurement checks, Rust core (`fmt`, `clippy`, `test`, `examples`), Python SDK, conformance scenarios, bounded model checks (`simulate`, `lockstep`, `rounds`, Rust), Lean 4 build/audit/oracle/mutant checks, and differential fuzzing (200,000 cases in full mode). Requires Lean in both modes; only full mode qualifies a change. |
+| `check_ncp2_modules.py` | Check [module boundaries](../docs/NCP-2-MODULES.md) in both packages. Trace an ordinary Python exchange on two threads. Use `python3 -IBS` and `python3 -OIBS`. |
+| `../benchmarks/application-loop/verify.py` | Replay [all four Engram and CREBAIN layouts](../benchmarks/application-loop/RESULTS.md) and their two-world loss prefixes in both Python modes. No simulator installation is required. |
+| `../benchmarks/route-evidence/verify.py` | Recompute the [offline study](../benchmarks/route-evidence/README.md) from its pinned inputs and recordings in both Python modes. The full gate also runs `check_proof.py` in that directory. It does not start NEST or benchmark a new PID build. |
 | `check_ncp2_zenoh.sh` | Optional Zenoh binding gate (`bindings/zenoh`): Rust `fmt`/`clippy`/`test`, Python tests, cross-language Rust/Python sessions, mutual TLS, and access control. |
 | `check_ncp2_advisories.sh [--offline]` | Check the locked core, Zenoh, optional IPC and PyO3 graphs against their own RustSec and license policies with `cargo-deny 0.20.2`. Require the compression-ban control to fail for the expected reason. |
 | `check_ncp2_dependencies.py [--offline] [--zenoh-app PATH]` | Inspect actual locked graphs, including the maintained harnesses. The last argument selects an additional application Cargo manifest. An independent, newer `lz4_flex` does not replace the transport's dependency. |
@@ -24,7 +27,7 @@ publish, sign, tag, or replace independent certification.
 | --- | --- |
 | `check_markdown_links.py [--self-test]` | Checks every repository-relative Markdown link and anchor plus repository wording policy. |
 | `check_agent_index.py` | Validates `agent-index.json` schema, referenced paths, scripts, and absence of machine-specific paths. |
-| `gen_diagrams.py [--check\|--write-font-metrics\|--check-font-metrics]` | Generates and validates all 20 NCP 2 light/dark SVG diagrams in `docs/diagrams/` and checks `assets/logo-{light,dark}.svg` for font metrics, overlap, contrast (>= 4.5:1), and SVG accessibility. |
+| `gen_diagrams.py [--check\|--write-font-metrics\|--check-font-metrics]` | Generates and validates all 24 NCP 2 light/dark SVG diagrams in `docs/diagrams/` and checks `assets/logo-{light,dark}.svg` for font metrics, overlap, contrast (>= 4.5:1), and SVG accessibility. |
 | `gen_ncp2_figures.py` | Regenerates the publication light/dark SVG figures in `docs/figures/ncp2/` from retained benchmark data. |
 | `build_ncp2_release.py OUT_DIR [--records DIR] [--python PYTHON] [--rust-sbom]` | Verifies version coherence, license copies, and package README URLs, then builds reproducible twice-compared Python wheels/sdists and the Rust core `.crate` archive with `SHA256SUMS` and `dependencies.json`. `--rust-sbom` adds unsigned CycloneDX 1.6 inventories of the Rust source graphs, not of deployed programs. |
 

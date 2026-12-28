@@ -140,6 +140,9 @@ Run focused checks while you edit, and run the complete local gates before pushi
 - `scripts/check_ncp2_advisories.sh` — `cargo-deny` RustSec advisories, licenses, sources, and banned features (with compression-ban self-test).
 - `python3 scripts/check_markdown_links.py --self-test && python3 scripts/check_markdown_links.py` — Markdown links and wording policy.
 - `python3 scripts/gen_diagrams.py --check` — NCP 2 SVG diagram parity and accessibility contract.
+- `python3 -IBS scripts/check_ncp2_modules.py` and `python3 -OIBS scripts/check_ncp2_modules.py` — inspect the core dependency boundary and trace an ordinary exchange.
+- `python3 -IBS benchmarks/application-loop/verify.py` and `python3 -OIBS benchmarks/application-loop/verify.py` — verify the [Engram and CREBAIN loop](benchmarks/application-loop/RESULTS.md) from its recordings. Preserve its measured runner, plan and archive.
+- `python3 -IBS benchmarks/route-evidence/verify.py` and `python3 -OIBS benchmarks/route-evidence/verify.py` — check the recorded [command export study](benchmarks/route-evidence/README.md). Run `python3 -IBS benchmarks/route-evidence/check_proof.py` for its separate Lean proof. Treat the programs and records named in `records/inputs.sha256` there as frozen. A new experiment needs a new record.
 - `python3 scripts/check_agent_index.py` — machine-readable repository index.
 
 External and independent gates remain separate from the local gates:

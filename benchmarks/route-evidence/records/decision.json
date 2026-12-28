@@ -1,0 +1,295 @@
+{
+  "nats": {
+    "cap52": {
+      "both_reducers": false,
+      "clean": {
+        "conflicting_rows": 0,
+        "direct_log_loss": 0.0,
+        "informative": 3.858421736461761,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 0.0,
+        "shared": 3.858421736461761
+      },
+      "critical": {
+        "conflicting_rows": 0,
+        "direct_log_loss": 0.0,
+        "informative": 5.321724612586377,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 1.4633028761246163,
+        "shared": 3.858421736461761
+      },
+      "extra_bits": 6,
+      "grouped": true,
+      "known_erasure": true,
+      "no_west": false,
+      "one_field": true,
+      "replacements": {
+        "A": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 314721
+        },
+        "B": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 67881
+        },
+        "C": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 56661
+        },
+        "D": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 29172
+        }
+      },
+      "symbols": 52,
+      "two_fields": false
+    },
+    "full": {
+      "both_reducers": true,
+      "clean": {
+        "conflicting_rows": 0,
+        "direct_log_loss": 0.0,
+        "informative": 3.858421736461761,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 0.0,
+        "shared": 3.858421736461761
+      },
+      "critical": {
+        "conflicting_rows": 0,
+        "direct_log_loss": 0.0,
+        "informative": 5.321724612586377,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 1.4633028761246163,
+        "shared": 3.858421736461761
+      },
+      "extra_bits": 7,
+      "grouped": true,
+      "known_erasure": true,
+      "no_west": true,
+      "one_field": true,
+      "replacements": {
+        "A": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 314721
+        },
+        "B": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 67881
+        },
+        "C": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 56661
+        },
+        "D": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 56661
+        }
+      },
+      "symbols": 101,
+      "two_fields": false
+    },
+    "low6": {
+      "both_reducers": false,
+      "clean": {
+        "conflicting_rows": 0,
+        "direct_log_loss": 0.0,
+        "informative": 3.858421736461761,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 0.0,
+        "shared": 3.858421736461761
+      },
+      "critical": {
+        "conflicting_rows": 14,
+        "direct_log_loss": 0.008969081392727863,
+        "informative": 5.312755531193649,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 1.4633028761246163,
+        "shared": 3.849452655069033
+      },
+      "extra_bits": 6,
+      "grouped": false,
+      "known_erasure": true,
+      "no_west": false,
+      "one_field": true,
+      "replacements": {
+        "A": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 314721
+        },
+        "B": {
+          "affected_clean_rows": 14,
+          "ambiguous": 20,
+          "tried": 67881
+        },
+        "C": {
+          "affected_clean_rows": 14,
+          "ambiguous": 14,
+          "tried": 56661
+        },
+        "D": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 35904
+        }
+      },
+      "symbols": 64,
+      "two_fields": false
+    },
+    "mod51": {
+      "both_reducers": false,
+      "clean": {
+        "conflicting_rows": 0,
+        "direct_log_loss": 0.0,
+        "informative": 3.858421736461761,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 0.0,
+        "shared": 3.858421736461761
+      },
+      "critical": {
+        "conflicting_rows": 20,
+        "direct_log_loss": 0.012469414713061297,
+        "informative": 5.309255197873315,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 1.4633028761246163,
+        "shared": 3.8459523217486993
+      },
+      "extra_bits": 6,
+      "grouped": false,
+      "known_erasure": true,
+      "no_west": false,
+      "one_field": true,
+      "replacements": {
+        "A": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 314721
+        },
+        "B": {
+          "affected_clean_rows": 20,
+          "ambiguous": 30,
+          "tried": 67881
+        },
+        "C": {
+          "affected_clean_rows": 20,
+          "ambiguous": 20,
+          "tried": 56661
+        },
+        "D": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 28611
+        }
+      },
+      "symbols": 51,
+      "two_fields": false
+    },
+    "none": {
+      "both_reducers": false,
+      "clean": {
+        "conflicting_rows": 0,
+        "direct_log_loss": 0.0,
+        "informative": 3.858421736461761,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 0.0,
+        "shared": 3.858421736461761
+      },
+      "critical": {
+        "conflicting_rows": 561,
+        "direct_log_loss": 3.102877571236992,
+        "informative": 2.218847041349385,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 1.4633028761246163,
+        "shared": 0.7555441652247687
+      },
+      "extra_bits": 0,
+      "grouped": false,
+      "known_erasure": true,
+      "no_west": false,
+      "one_field": false,
+      "replacements": {
+        "A": {
+          "affected_clean_rows": 510,
+          "ambiguous": 22400,
+          "tried": 314721
+        },
+        "B": {
+          "affected_clean_rows": 561,
+          "ambiguous": 5180,
+          "tried": 67881
+        },
+        "C": {
+          "affected_clean_rows": 561,
+          "ambiguous": 23255,
+          "tried": 56661
+        },
+        "D": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 561
+        }
+      },
+      "symbols": 1,
+      "two_fields": false
+    },
+    "sign": {
+      "both_reducers": false,
+      "clean": {
+        "conflicting_rows": 0,
+        "direct_log_loss": 0.0,
+        "informative": 3.858421736461761,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 0.0,
+        "shared": 3.858421736461761
+      },
+      "critical": {
+        "conflicting_rows": 555,
+        "direct_log_loss": 2.805034857301841,
+        "informative": 2.5166897552845358,
+        "joint_mi": 3.858421736461761,
+        "misinformative": 1.4633028761246163,
+        "shared": 1.0533868791599195
+      },
+      "extra_bits": 2,
+      "grouped": false,
+      "known_erasure": true,
+      "no_west": false,
+      "one_field": false,
+      "replacements": {
+        "A": {
+          "affected_clean_rows": 504,
+          "ambiguous": 17800,
+          "tried": 314721
+        },
+        "B": {
+          "affected_clean_rows": 545,
+          "ambiguous": 2890,
+          "tried": 67881
+        },
+        "C": {
+          "affected_clean_rows": 555,
+          "ambiguous": 16955,
+          "tried": 56661
+        },
+        "D": {
+          "affected_clean_rows": 0,
+          "ambiguous": 0,
+          "tried": 1683
+        }
+      },
+      "symbols": 3,
+      "two_fields": false
+    }
+  },
+  "pid_rs": "ffb2168bca9fc6683349d9621639403dee51800f",
+  "protocol": "R1",
+  "support": 561
+}

@@ -1,0 +1,7 @@
+'Wrist.clipInOrder' depends on axioms: [propext, Quot.sound]
+'Wrist.criterion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Wrist.fitsSixBits' depends on axioms: [propext, Quot.sound]
+'Wrist.recoverFold' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Wrist.necessary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Wrist.truncationFails' depends on axioms: [propext, Classical.choice, Quot.sound]
+R1: six axiom reports, fresh replay, four positive and four false statements checked

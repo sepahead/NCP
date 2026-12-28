@@ -24,7 +24,10 @@
     {"path": "bindings/iceoryx2/README.md", "role": "private local exchange and pre-opening route selection"},
     {"path": "python/examples/topology.md", "role": "simulation owners and ordered routes"},
     {"path": "benchmarks/qualification/README.md", "role": "candidate fault, soak and per-reply repeats"},
-    {"path": "benchmarks/matched/README.md", "role": "matched local workloads and controls"}
+    {"path": "benchmarks/matched/README.md", "role": "matched local workloads and controls"},
+    {"path": "docs/NCP-2-MODULES.md", "role": "ownership, threading, routing and recovery boundaries"},
+    {"path": "benchmarks/route-evidence/README.md", "role": "offline simulated command evidence and fault groups"},
+    {"path": "benchmarks/application-loop/README.md", "role": "verify the selected Engram service and CREBAIN body in one loop"}
   ],
   "delivery": {
     "default_branch": "main",
@@ -37,7 +40,10 @@
     {"id": "markdown-links", "when": "a Markdown file changes", "command": "python3 scripts/check_markdown_links.py --self-test && python3 scripts/check_markdown_links.py", "cost": "fast"},
     {"id": "diagrams", "when": "a diagram or its generator changes", "command": "python3 scripts/gen_diagrams.py --check", "cost": "fast"},
     {"id": "agent-index", "when": "agent-index.json or a path it names changes", "command": "python3 scripts/check_agent_index.py", "cost": "fast"},
-    {"id": "ncp2", "when": "python/, rust/, model/, formal/, conformance/, spec/NCP-2*.md, spec/ncp2-rules.json, or the tests of bindings/zenoh change; scripts/check_ncp2.sh --quick while editing", "command": "scripts/check_ncp2.sh", "cost": "full"},
+    {"id": "ncp2", "when": "python/, rust/, model/, formal/, conformance/, spec/NCP-2*.md, spec/ncp2-rules.json, route evidence, module checks or the tests of bindings/zenoh change; scripts/check_ncp2.sh --quick while editing", "command": "scripts/check_ncp2.sh", "cost": "full"},
+    {"id": "ncp2-modules", "when": "core imports, package boundaries or the plain exchange change", "command": "python3 -IBS scripts/check_ncp2_modules.py && python3 -OIBS scripts/check_ncp2_modules.py", "cost": "fast"},
+    {"id": "application-loop", "when": "the recorded Engram and CREBAIN application check or SDK changes", "command": "python3 -IBS benchmarks/application-loop/verify.py && python3 -OIBS benchmarks/application-loop/verify.py", "cost": "fast"},
+    {"id": "route-evidence", "when": "the optional route export, records or proofs change", "command": "python3 -IBS benchmarks/route-evidence/verify.py && python3 -OIBS benchmarks/route-evidence/verify.py && python3 -IBS benchmarks/route-evidence/check_proof.py", "cost": "medium"},
     {"id": "ncp2-measurements", "when": "the NCP 2 NEST content or fault analyses, harness, plans, records, or tests change", "command": "python3 -IBS benchmarks/check_measurements.py && python3 -OIBS benchmarks/check_measurements.py", "cost": "fast"},
     {"id": "ncp2-zenoh", "when": "bindings/zenoh/, python/, rust/, or spec/NCP-2*.md changes", "command": "scripts/check_ncp2_zenoh.sh", "cost": "medium"},
     {"id": "ncp2-advisories", "when": "a maintained Rust manifest, lock or policy changes; needs cargo-deny 0.20.2 and fetches the current RustSec database", "command": "scripts/check_ncp2_advisories.sh", "cost": "fast"},
@@ -53,6 +59,8 @@
     {"path": "evidence/release/ncp-2.0.0-rc.8/SHA256SUMS", "regenerate": "python3 scripts/build_ncp2_release.py OUT_DIR --records evidence/release/ncp-2.0.0-rc.8 --python PYTHON --rust-sbom"}
   ],
   "frozen": [
+    {"path": "benchmarks/application-loop/recordings.zip", "reason": "94 A1 session records, measured check.py and plan README.md bound by benchmarks/application-loop/verify.py"},
+    {"path": "benchmarks/route-evidence/records/inputs.sha256", "reason": "pinned route export study, source files, proof and simulation records checked by benchmarks/route-evidence/verify.py"},
     {"path": "evidence/release/ncp-2.0.0/SHA256SUMS", "reason": "historical RC7 archives only"},
     {"path": "benchmarks/measurements.sha256", "reason": "pinned SHA-256 digests of retained NEST content and fault-campaign inputs checked by benchmarks/check_measurements.py"},
     {"path": "benchmarks/timing.sha256", "reason": "pinned SHA-256 digests of retained revision 7 timing schedules and results checked by benchmarks/check_timings.py"}

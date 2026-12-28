@@ -39,6 +39,16 @@ echo "== Rules, requirements, and vectors: generated or checked, never edited"
 cmp conformance/vectors.json "$work/vectors.json"
 cmp python/ncp/vectors.json "$work/package-vectors.json"
 
+echo "== Module boundaries and the offline simulated-command export"
+for pyflags in -IBS -OIBS; do
+    "$python" "$pyflags" scripts/check_ncp2_modules.py
+    "$python" "$pyflags" benchmarks/application-loop/verify.py
+    "$python" "$pyflags" benchmarks/route-evidence/verify.py
+done
+if [ "$mode" = full ]; then
+    "$python" -IBS benchmarks/route-evidence/check_proof.py
+fi
+
 echo "== Replay NEST content and fault reports with positive and adverse controls"
 "$python" -I -S -B benchmarks/check_measurements.py
 "$python" -O -I -S -B benchmarks/check_measurements.py

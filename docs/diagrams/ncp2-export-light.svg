@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="856" viewBox="0 0 1600 856" role="img" aria-labelledby="ncp2-export-title ncp2-export-desc">
+<title id="ncp2-export-title">Six bits can distinguish the two simulated requests</title>
+<desc id="ncp2-export-desc">A low-bit export maps both commands to 36. A dedicated value for the upper limit distinguishes the two. The recovery rule also needs the west reading. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
+<defs>
+<style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
+<pattern id="ncp2-export-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#D95724" stroke-width="3"/></pattern>
+</defs>
+<rect width="1600" height="856" fill="#FCFCFB"/>
+<path d="M52 66 L1548 66" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<path d="M52 66 L260 66" stroke="#D95724" stroke-width="7" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="267" width="1496" height="80" rx="8" fill="#FFFFFF"/>
+<rect x="52" y="362" width="1496" height="80" rx="8" fill="#EEF4FC"/>
+<rect x="52" y="481" width="732" height="173" rx="14" fill="#FFFFFF" stroke="#B52E2E" stroke-width="3"/>
+<path d="M52 495 L52 495 Q52 481 66 481 L770 481 Q784 481 784 495 L784 495 Z" fill="#B52E2E"/>
+<path d="M78 561 L758 561" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="816" y="481" width="732" height="173" rx="14" fill="#FFFFFF" stroke="#0B7365" stroke-width="3"/>
+<path d="M816 495 L816 495 Q816 481 830 481 L1534 481 Q1548 481 1548 495 L1548 495 Z" fill="#0B7365"/>
+<path d="M842 561 L1522 561" stroke="#D6D4CA" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="686" width="1496" height="130" rx="10" fill="#F0EFE9"/>
+<rect x="52" y="686" width="10" height="130" rx="5" fill="#D95724"/>
+<text x="52" y="46" class="s" font-size="24" fill="#595751" font-weight="700" letter-spacing="2">NCP 2   /   OFFLINE EXPORT STUDY</text>
+<text x="52" y="114" class="s" font-size="38" fill="#1F64BF" font-weight="700">Two different requests can leave the same six bits</text>
+<text x="52" y="177" class="s" font-size="25" fill="#595751" font-weight="600">The recorded inhibition is 14. Both drive columns say zero. The body column says +5.0.</text>
+<text x="78" y="242" class="s" font-size="24" fill="#1F64BF" font-weight="700">Possible stale group</text>
+<text x="556" y="242" class="s" font-size="24" fill="#1F64BF" font-weight="700">Request (m/s per s)</text>
+<text x="801" y="242" class="s" font-size="24" fill="#1F64BF" font-weight="700">Shifted code</text>
+<text x="1082" y="242" class="s" font-size="24" fill="#1F64BF" font-weight="700">Low six bits</text>
+<text x="1314" y="242" class="s" font-size="24" fill="#1F64BF" font-weight="700">Cap-aware label</text>
+<text x="78" y="317" class="s" font-size="25" fill="#111110" font-weight="600">Body request</text>
+<text x="556" y="317" class="s" font-size="28" fill="#111110" font-weight="700">−1.4</text>
+<text x="801" y="317" class="s" font-size="25" fill="#111110" font-weight="600">36</text>
+<text x="1082" y="317" class="s" font-size="28" fill="#B52E2E" font-weight="700">36</text>
+<text x="1314" y="317" class="s" font-size="28" fill="#0B7365" font-weight="700">36</text>
+<text x="78" y="412" class="s" font-size="25" fill="#111110" font-weight="600">Both drive readings</text>
+<text x="556" y="412" class="s" font-size="28" fill="#111110" font-weight="700">+5.0</text>
+<text x="801" y="412" class="s" font-size="25" fill="#111110" font-weight="600">100</text>
+<text x="1082" y="412" class="s" font-size="28" fill="#B52E2E" font-weight="700">36</text>
+<text x="1314" y="412" class="s" font-size="28" fill="#0B7365" font-weight="700">51</text>
+<text x="78" y="541" class="s" font-size="28" fill="#111110" font-weight="700">Low six bits: 36 or 36</text>
+<text x="78" y="599" class="r" font-size="25" fill="#111110">The analyst cannot tell whether the request was negative or</text>
+<text x="78" y="632" class="r" font-size="25" fill="#111110">at the positive limit. Both answers fit the report.</text>
+<text x="842" y="541" class="s" font-size="28" fill="#111110" font-weight="700">Reserve the limit: 36 or 51</text>
+<text x="842" y="599" class="r" font-size="25" fill="#111110">Use label 51 for the upper limit. Otherwise take the</text>
+<text x="842" y="632" class="r" font-size="25" fill="#111110">remainder after division by 51. Keep the west reading too.</text>
+<text x="84" y="724" class="s" font-size="24" fill="#595751" font-weight="600">WHAT THE PROOF COVERS</text>
+<text x="84" y="762" class="r" font-size="25" fill="#111110">The 561 input pairs describe a simulated axis and four possible export faults, one at a time. The actual runs covered 24 pairs per</text>
+<text x="84" y="795" class="r" font-size="25" fill="#111110">NEST build. This check recovers an intended value, not an action.</text>
+</svg>

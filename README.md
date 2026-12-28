@@ -25,6 +25,8 @@ No final tag or registry release. [What is still open?](docs/release/NCP-2.0.0.m
 
 ## Choose a simulation arrangement
 
+[See how the modules fit together](docs/NCP-2-MODULES.md). Start with one client and one owner. Add a scheduler when more than one simulator must contribute to a tick. A separate analysis program can [check a damaged dashboard export](benchmarks/route-evidence/README.md) without adding a dependency to the exchange.
+
 | You need | Start with | Rule that prevents an extra step |
 | --- | --- | --- |
 | One network and one robot | [One owner and one client](python/README.md#an-owner-and-a-client) | Advance the network once. Wait for the body to accept the proposal for its current state. |
@@ -38,6 +40,7 @@ No final tag or registry release. [What is still open?](docs/release/NCP-2.0.0.m
 Give each mutable simulation kernel **one writer**. The scheduler cannot detect two wrappers around the same external kernel.
 A timeout can leave some owners ahead. Never use a new connection to repeat an uncertain action automatically.
 Use the [Python and Rust examples](python/examples/topology.md) to compare serial and scheduled results.
+The [Engram to CREBAIN check](benchmarks/application-loop/RESULTS.md) includes all four layouts and a lost reply on both NEST versions. You can replay the 94 recordings with just Python and this checkout.
 The [NEST study](benchmarks/nest-campaign/rust-owner/README.md) also runs the NCP **owner** in Rust through PyO3 and PyNEST.
 Read the [evidence review](docs/NCP-2-EVIDENCE.md) before relying on the counts and timings.
 

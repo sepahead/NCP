@@ -90,27 +90,25 @@ It does not use Engram's backend or `neural_session` launcher. Each child gets a
 The lab uses a local `lab.reducer` contract, not the standard `crebain.controller` contract or the CREBAIN manifest verifier.
 It tests a synthetic policy, not a scientific model, a hardware deployment or timing.
 
-Use trusted, disposable source copies. Supply the roots in `ENGRAM_COPY` and `CREBAIN_COPY`.
-Select an interpreter with PyNEST in `NEST_PYTHON`. The Engram package must support that NEST version.
-The revision 7 fixture uses `engram-ncp2-nest` 0.1.0, NEST 3.10.0 and `crebain-ncp-simulation` 0.2.0.
-The CREBAIN crate needs Rust 1.91.1 or later. The Cargo override can update the **copy's** lockfile.
-Use the same package version as the crate requires. Check that Cargo lists this checkout's Rust path before running.
-These commands use cached dependencies and do not fetch any source copies.
+For a recorded run use the [application check](../../benchmarks/application-loop/README.md). It retains the recordings and checks the opening contracts, SDK identities and cross-session links. For a shorter demonstration use the same input revisions in trusted fresh checkouts. Supply the absolute roots in `ENGRAM_COPY`, `CREBAIN_COPY` and `SDK`. Use a Python interpreter with PyNEST 3.10.0 in `NEST_PYTHON`.
+
+The revision 7 development example used a Cargo path override in a copy. That does **not** test what an application builds from its own lockfile. For revision 8, use Rust 1.91.1, the unchanged application lockfile, a fresh target directory and an existing Cargo cache. Run from this NCP repository. The example does not install or fetch the input applications.
 
 ```sh
-root=$PWD
+set -eu
+sha=52716db0f7448b1caf7ddc1bb9ddd788d34f69a0
 crate="$CREBAIN_COPY/src-tauri/crates/ncp-simulation"
 manifest="$crate/Cargo.toml"
-patch="patch.\"https://github.com/sepahead/NCP\".sepahead-ncp-core.path=\"$root/rust\""
-export CARGO_TARGET_DIR="$crate/target"
-cargo build --offline --manifest-path "$manifest" --config "$patch" --bin crebain-ncp-simulation
-cargo tree --offline --locked --manifest-path "$manifest" --config "$patch" -p sepahead-ncp-core --depth 0
+export CARGO_TARGET_DIR="$(mktemp -d)" RUSTUP_TOOLCHAIN=1.91.1
+python3 -IBS scripts/check_ncp2_consumers.py --commit "$sha" rust "$manifest"
+python3 -IBS scripts/check_ncp2_consumers.py --commit "$sha" python "$ENGRAM_COPY/packages/ncp2-nest/pyproject.toml" --checkout "$SDK"
+cargo build --offline --locked --manifest-path "$manifest" --bin crebain-ncp-simulation
 ```
 
 Run each shape with one drone per world. A nonzero exit is a failed check.
 
 ```sh
-export PYTHONPATH="$root/python:$ENGRAM_COPY/packages/ncp2-nest/src"
+export PYTHONPATH="$SDK/python:$ENGRAM_COPY/packages/ncp2-nest/src"
 lab() {
   "$NEST_PYTHON" -P -s -B python/examples/topology_lab.py --crate "$crate" \
     --body "$CARGO_TARGET_DIR/debug/crebain-ncp-simulation" "$@"
