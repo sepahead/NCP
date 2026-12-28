@@ -45,9 +45,6 @@ for pyflags in -IBS -OIBS; do
     "$python" "$pyflags" benchmarks/application-loop/verify.py
     "$python" "$pyflags" benchmarks/route-evidence/verify.py
 done
-if [ "$mode" = full ]; then
-    "$python" -IBS benchmarks/route-evidence/check_proof.py
-fi
 
 echo "== Replay NEST content and fault reports with positive and adverse controls"
 "$python" -I -S -B benchmarks/check_measurements.py
@@ -150,6 +147,12 @@ echo "== The Rust owner against the Python owner, $traces traces"
 
 echo "== Lean proofs of the owner and client models, warnings fatal"
 (cd formal && lake build --wfail)
+# Elan may install the pinned compiler on the first Lake invocation. Keep that
+# progress output outside the strict, fresh proof checks, which reject stderr.
+if [ "$mode" = full ]; then
+    echo "== Replay the six separate simulated-command proofs and their controls"
+    "$python" -IBS benchmarks/route-evidence/check_proof.py
+fi
 echo "== Compare the 48 reports from Lake and a fresh build of all reviewed proofs"
 (cd formal && lake env lean -DwarningAsError=true Audit.lean) > "$work/axioms.txt"
 cmp formal/expected/core-axioms.txt "$work/axioms.txt"

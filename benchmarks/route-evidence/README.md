@@ -92,7 +92,8 @@ set -eu
 out=$(mktemp -d)
 python3 -IBS verify.py --unpack "$out/raw"
 python3 -OIBS verify.py
-python3 -IBS check_proof.py    # Lean toolchain from ../../formal/lean-toolchain
+(cd ../../formal && lean --version)  # Let elan install the pinned compiler first.
+python3 -IBS check_proof.py          # Require a clean version report and fresh replay.
 ```
 
 For a new computation set `PID_RS`, `CREBAIN` and `SDK` to **clean absolute checkout paths** at the three commits in the plan. Set `NEST310` and `NEST311` to absolute interpreter paths with the corresponding native builds. Use a new directory for each launch. Keep the records above unchanged.
