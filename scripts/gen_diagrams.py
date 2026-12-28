@@ -2225,6 +2225,7 @@ PLOT_DIR = ROOT / "docs" / "figures" / "ncp2"
 OTHER_PUBLIC_SVGS = (
     ROOT / "assets" / "logo-light.svg",
     ROOT / "assets" / "logo-dark.svg",
+    ROOT / "assets" / "zoom.svg",
     *(PLOT_DIR / f"ncp2-{name}-{theme['name']}.svg"
       for name in ("architecture", "latency-comparison", "speed-evolution", "reliability-faults",
                    "nest-coupling", "music-trains", "reply-boundaries") for theme in THEMES),

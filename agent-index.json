@@ -49,14 +49,16 @@
     {"id": "ncp2-advisories", "when": "a maintained Rust manifest, lock or policy changes; needs cargo-deny 0.20.2 and fetches the current RustSec database", "command": "scripts/check_ncp2_advisories.sh", "cost": "fast"},
     {"id": "ncp2-go", "when": "exchange, corpus or Go peer changes; needs 64-bit Go 1.26+ with race support", "command": "python3 -IB scripts/check_ncp2_go.py", "cost": "medium"},
     {"id": "ncp2-iceoryx2", "when": "IPC, selector or SDK changes; see the binding README for PYTHON and Rust 1.89.0 prerequisites", "command": "bindings/iceoryx2/check.sh", "cost": "medium"},
-    {"id": "ncp2-consumers", "when": "application pins, package layout or consumer checker changes; requires Git history", "command": "python3 -IB scripts/test_ncp2_consumers.py && python3 -OIB scripts/test_ncp2_consumers.py", "cost": "fast"}
+    {"id": "ncp2-consumers", "when": "application pins, package layout or consumer checker changes; requires Git history", "command": "python3 -IB scripts/test_ncp2_consumers.py && python3 -OIB scripts/test_ncp2_consumers.py", "cost": "fast"},
+    {"id": "zoom-figures", "when": "README.md, a README figure source, assets/zoom.svg or assets/figures/ changes", "command": "python3 -IBS scripts/zoom_figures.py --check", "cost": "fast"}
   ],
   "generated": [
     {"path": "docs/diagrams/ncp2-*.svg", "regenerate": "python3 scripts/gen_diagrams.py"},
     {"path": "docs/figures/ncp2/ncp2-*.svg", "regenerate": "python3 scripts/gen_ncp2_figures.py"},
     {"path": "conformance/vectors.json", "regenerate": "python3 conformance/generate.py"},
     {"path": "python/ncp/vectors.json", "regenerate": "python3 conformance/generate.py"},
-    {"path": "evidence/release/ncp-2.0.0-rc.8/SHA256SUMS", "regenerate": "python3 scripts/build_ncp2_release.py OUT_DIR --records evidence/release/ncp-2.0.0-rc.8 --python PYTHON --rust-sbom"}
+    {"path": "evidence/release/ncp-2.0.0-rc.8/SHA256SUMS", "regenerate": "python3 scripts/build_ncp2_release.py OUT_DIR --records evidence/release/ncp-2.0.0-rc.8 --python PYTHON --rust-sbom"},
+    {"path": "assets/figures/", "regenerate": "python3 scripts/zoom_figures.py --write (needs rsvg-convert and Pillow); README zoom buttons open these opaque PNGs"}
   ],
   "frozen": [
     {"path": "benchmarks/application-loop/recordings.zip", "reason": "94 A1 session records, measured check.py and plan README.md bound by benchmarks/application-loop/verify.py"},

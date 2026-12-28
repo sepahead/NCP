@@ -72,6 +72,8 @@ NCP 2 defines a common answer for programs that follow the same rules.
 </picture>
 </a>
 
+<a href="https://raw.githubusercontent.com/sepahead/NCP/main/assets/figures/ncp2-why.png"><img src="assets/zoom.svg" alt="Zoom in" width="100" height="28"></a>
+
 The cost depends on the work in a call. For example, at `c07127c` a small request with no returned spikes took 9.7 µs between two Rust programs and 34.5 µs between two Python programs over pipes. Raw pipes without the exchange rules took 4.6 and 9.0 µs respectively. These are not revision 8 timings. [Compare the distributions and limits](#time-of-one-call).
 The [layered baseline](benchmarks/equivalent-baseline/README.md) controls more of the application work. The [matched studies](benchmarks/matched/README.md) specify checks for every reply and a fresh process for each trial.
 Choose NCP 2 if you need a per-request execution report across processes and can enforce the restart rules. For one reliable program a direct function call usually suffices. See the [comparison](docs/design/NCP-2-COMPARISON.md).
@@ -89,6 +91,8 @@ The [specification](spec/NCP-2.md) gives the exact normative rules. The [design 
   <img alt="The left column follows a step through coordination, transport, frame and owner rules. The right explains model proofs, bounded searches, executable comparisons, fault trials and NEST recordings." src="docs/figures/ncp2/ncp2-architecture-light.svg" width="860">
 </picture>
 </a>
+
+<a href="https://raw.githubusercontent.com/sepahead/NCP/main/assets/figures/ncp2-architecture.png"><img src="assets/zoom.svg" alt="Zoom in" width="100" height="28"></a>
 
 | Earlier experiments on one laptop | NCP 2 (builds listed below) | NCP 1.0.1 | Record |
 | --- | --- | --- | --- |
@@ -192,12 +196,16 @@ See the [calculation and evidence limits](docs/NCP-2-EVIDENCE.md).
 </picture>
 </a>
 
+<a href="https://raw.githubusercontent.com/sepahead/NCP/main/assets/figures/ncp2-latency-comparison.png"><img src="assets/zoom.svg" alt="Zoom in" width="100" height="28"></a>
+
 <a href="docs/figures/ncp2/ncp2-speed-evolution-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/ncp2/ncp2-speed-evolution-dark.svg">
   <img src="docs/figures/ncp2/ncp2-speed-evolution-light.svg" alt="Ten builds timed over a pipe. Seven of the 200 Python runs had a second parse and the reported timing curve excludes those seven. Stacked values are differences between medians." width="860">
 </picture>
 </a>
+
+<a href="https://raw.githubusercontent.com/sepahead/NCP/main/assets/figures/ncp2-speed-evolution.png"><img src="assets/zoom.svg" alt="Zoom in" width="100" height="28"></a>
 
 ### Lag added to a running simulation
 
@@ -223,6 +231,8 @@ MUSIC exchanges events between programs in one Message Passing Interface (MPI) j
 </picture>
 </a>
 
+<a href="https://raw.githubusercontent.com/sepahead/NCP/main/assets/figures/ncp2-nest-coupling.png"><img src="assets/zoom.svg" alt="Zoom in" width="100" height="28"></a>
+
 In a [second study](benchmarks/nest-campaign/music-threads/README.md) we compared each
 MUSIC channel against its own recorder in 64 runs. The following figure shows why
 matching the total is insufficient. We used eight seeds and two connection forms.
@@ -232,6 +242,8 @@ The pattern concerns this installation. It does not identify the faulty componen
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/ncp2/ncp2-music-trains-dark.svg">
   <img src="docs/figures/ncp2/ncp2-music-trains-light.svg" alt="At four NEST threads the first four channels all carried the fourth cell's train. With one, two, four and eight threads, 1,000, 500, 250 and 125 channels respectively received the correct spike train in every run." width="960">
 </picture>
+
+<a href="https://raw.githubusercontent.com/sepahead/NCP/main/assets/figures/ncp2-music-trains.png"><img src="assets/zoom.svg" alt="Zoom in" width="100" height="28"></a>
 
 ### Correctness
 
@@ -257,6 +269,8 @@ The pattern concerns this installation. It does not identify the faulty componen
 </picture>
 </a>
 
+<a href="https://raw.githubusercontent.com/sepahead/NCP/main/assets/figures/ncp2-reliability-faults.png"><img src="assets/zoom.svg" alt="Zoom in" width="100" height="28"></a>
+
 ### Scale (multi-agent protocol 2, December 2026 SDKs)
 
 - One host called 256 owners in one round in **1.03 ms** (`call_all`) or **644.5 µs** (8-thread `split`, 2.52 µs/owner) with the Rust SDK, and **2.98 ms** (`call_all`) with the Python SDK.
@@ -275,6 +289,8 @@ On 12 November 2026, one controller flew one drone, and three controllers flew f
   <img src="docs/diagrams/ncp2-loop-light.svg" alt="Three cards joined by arrows: spiking controllers in NEST, the loop host crebain-ncp-loop, and CREBAIN worlds with one to three drones each. Below them, three results: the drones reached their targets, all 2,400 controller responses were checked, and a second run gave the same results. A note lists the limits.">
 </picture>
 </a>
+
+<a href="https://raw.githubusercontent.com/sepahead/NCP/main/assets/figures/ncp2-loop.png"><img src="assets/zoom.svg" alt="Zoom in" width="100" height="28"></a>
 
 ### What these results do not show
 
