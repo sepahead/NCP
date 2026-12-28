@@ -129,6 +129,9 @@ opinion as a fact; that biases readers and agents and weakens scientific rigour.
 State the substance in your own words with its date, cite the primary source, and
 neither link the post nor name its author.
 
+Pair README figures in `<picture>` light and dark SVGs with subtle hairline borders and no thick left-side vertical accent bars. Keep the `assets/zoom.svg` zoom button aligned and verify with `python3 scripts/gen_diagrams.py --check` and `python3 scripts/zoom_figures.py --check`.
+Use the warm parchment light palette (`#F7F3E9` canvas, `#FCFBF7` card, `#EFE9DB` surface, `#D2E0E2` rule, `#2C3E50` ink, `#1F3F60`/`#1F6968`/`#916400`/`#743E37`/`#187052` accents) and the midnight sapphire dark palette (`#0D1826` canvas, `#142336` card, `#1B2E43` surface, `#2C435D` rule, `#FAF8F2` ink, `#6FA8DC`/`#4EC6C2`/`#E5BA48`/`#E0867B`/`#4BD19E` accents).
+
 ## Verification
 
 Run focused checks while you edit, and run the complete local gates before pushing:
