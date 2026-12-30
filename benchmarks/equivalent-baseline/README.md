@@ -1,6 +1,8 @@
 # Equivalent-semantics layered baseline
 
-This benchmark answers a concrete fairness question: **what does NCP 2 cost relative to writing the same guarantees by hand on top of a raw transport?**
+**How long did each layer take on the same link?** The smaller comparison programs add a digest, a saved reply with verdicts, then a transcript.
+The measurements cover specific operations, not equivalence under every failure or every application contract.
+Compare pipe with pipe before considering a program that also changes transport.
 
 Each DIY stack adds one semantic layer at a time (fixed in [`PROTOCOL.md`](PROTOCOL.md), SHA-256 `51f7fa0ff8d9f66f6fc760dfd499df403ebbc15e73b3ef0d56ceda068a8ec8b4`):
 
@@ -59,7 +61,9 @@ Ran on 15 December 2026 on commit `c07127c` (`worktree_clean = true`), Apple M4 
 
 ## Reproduce
 
+Use the recorded commit and its toolchain for a historical repeat. Set `PYTHON` to the intended interpreter and `OUT` to a new directory outside the checkout.
+
 ```sh
-python3 -s benchmarks/equivalent-baseline/run.py benchmarks/equivalent-baseline/results --python PYTHON
-python3 -s benchmarks/equivalent-baseline/analyze.py benchmarks/equivalent-baseline/results
+python3 -s benchmarks/equivalent-baseline/run.py "$OUT" --python "$PYTHON"
+python3 -s benchmarks/equivalent-baseline/analyze.py "$OUT"
 ```

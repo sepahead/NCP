@@ -36,7 +36,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "python"))
 import ncp  # noqa: E402
-from ncp import client as C  # noqa: E402
 from ncp import frame as F  # noqa: E402
 from ncp import transcript as T  # noqa: E402
 

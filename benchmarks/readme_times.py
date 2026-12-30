@@ -1,4 +1,4 @@
-"""Emit or check both tables of block statistics in the NCP 2 reader guide."""
+"""Rebuild the README, design and same-link tables from the retained block statistics."""
 
 from pathlib import Path
 from statistics import median
@@ -78,9 +78,69 @@ def check_table(text, block, slug):
             text.count(f"<!-- timings-{slug}:end -->") == 1, "wrong table of " + slug)
 
 
+def comparisons():
+    folder = "comparison/results-6"
+    plan, runs, report = load(folder)
+    check(folder, plan, runs, report)
+
+    def statistic(arm, count, key="median_us"):
+        rows = [r for r in runs if r["config"] == f"{arm}-n{count}"]
+        require(sorted(r["block"] for r in rows) == [0, 1, 2], "missing comparison block")
+        return median(r[key] for r in rows)
+
+    tcp = ["| Language and program | No spikes | 87,381 spikes (about 1 MiB) |", "| --- | ---: | ---: |"]
+    for label, arm in (
+        ("Rust NCP 2", "ncp2-rust-rust-tcp"),
+        ("Rust gRPC", "grpc-rust-tcp-sha256"),
+        ("Rust Zenoh", "zenoh-rust-tcp-sha256"),
+        ("Python NCP 2", "ncp2-python-python-tcp"),
+        ("Python gRPC", "grpc-python-tcp-sha256"),
+        ("Python ZeroMQ", "zmq-python-tcp-sha256"),
+        ("Python HTTP/1.1", "http-python-tcp-sha256"),
+        ("Python Zenoh", "zenoh-python-tcp-sha256"),
+    ):
+        tcp.append(f"| {label} | {statistic(arm, 0):,.1f} | {statistic(arm, 87381):,.1f} |")
+    echo = ["| Checked pipe, no spikes | Median target | Median | Median of block 99th percentiles |",
+            "| --- | ---: | ---: | ---: |"]
+    for language, arm, target in (("Rust", "ncp2-rust-rust-pipe", 15), ("Python", "ncp2-python-python-pipe", 150)):
+        echo.append(f"| {language} | ≤{target} µs | {statistic(arm, 0):.1f} µs | {statistic(arm, 0, 'p99_us'):.3f} µs |")
+    return {"tcp": "\n".join(tcp), "echo": "\n".join(echo)}
+
+
+def check_design_tables(emit):
+    docs = ROOT.parent / "docs/design"
+    for slug, rows in comparisons().items():
+        block = f"<!-- timings-{slug}:begin -->\n{rows}\n<!-- timings-{slug}:end -->"
+        if emit:
+            print(block)
+            continue
+        if slug == "echo":
+            text = (docs / "NCP-2-DESIGN.md").read_text(encoding="utf-8")
+            edits = (("16.250", "13.800"), ("64.084", "45.800"))
+        else:
+            text = (docs / "NCP-2-COMPARISON.md").read_text(encoding="utf-8")
+            edits = (("898.6", "763.2"), ("929.2", "181.9"))  # different link or integrity setting
+        check_table(text, block, slug)
+        wrong = [text.replace(block, ""), text + block]
+        for before, after in edits:
+            require(block.count(before) == 1, "wrong comparison control")
+            wrong.append(text.replace(block, block.replace(before, after)))
+        for altered in wrong:
+            try:
+                check_table(altered, block, slug)
+            except ValueError as exc:
+                require(str(exc) == "wrong table of " + slug, "unrelated error")
+            else:
+                raise RuntimeError("incorrect design table passed")
+
+
 def main():
     inventory()
-    require(sys.argv[1:] in ([], ["--emit"]), "expected --emit or no arguments")
+    require(sys.argv[1:] in ([], ["--emit"], ["--emit-design"]), "expected --emit, --emit-design or no arguments")
+    if sys.argv[1:] != ["--emit"]:
+        check_design_tables(bool(sys.argv[1:]))
+        if sys.argv[1:]:
+            return
     readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
     for folder, slug in [("comparison/results-6", "calls"), ("nest-campaign/results-6", "steps")]:
         block = f"<!-- timings-{slug}:begin -->\n{table(folder)}\n<!-- timings-{slug}:end -->"

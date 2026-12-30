@@ -1,6 +1,6 @@
 # Status of NCP 2
 
-Updated 28 December 2026. **NCP 2 is not a final release.** Revision 8 changes the reference SDKs and clarifies part of the specification. Earlier measurements remain evidence about earlier programs.
+Updated 30 December 2026. **NCP 2 is not a final release.** Revision 8 changes the reference SDKs and clarifies part of the specification. Earlier measurements remain evidence about earlier programs.
 
 The [release record](release/NCP-2.0.0.md#gates-for-the-tag) lists each gate for the tag with
 its evidence. If this document and the release record differ, the release record is correct.
@@ -12,93 +12,63 @@ The wire and `ncp` value are still `2`. The [specification](../spec/NCP-2.md) is
 - [Owner failure after a start](NCP-2-EVIDENCE.md#the-result-can-fail-after-the-step-starts): a retry could execute a step twice or return a false decline. Each owner now serializes the transition and keeps a reply or retires the opening.
 - [Operational models](../formal/COVERAGE.md) distinguish reservation, callback entry, commit, loss, overlapping openings and checkpoint cuts. These are not proofs of the SDK binaries or of application storage.
 - [Checked calls](design/checked-calls.md), the [multi-owner scheduler](../python/examples/topology.md) and [local shared memory](../bindings/iceoryx2/README.md) are optional. None permits a transparent retry after an uncertain action in another opening.
-- [NEST and MUSIC](../benchmarks/nest-campaign/rust-owner/README.md) compare two owner languages and a separate event link. The two owners on one build share one reference. The MUSIC link does not use NCP.
+- The [RC8 NEST checks](../benchmarks/nest-campaign/gap-owner/README.md) include precise spikes and two electrically coupled cells. Python and Rust matched each reply at one and two NEST threads per kernel. Each pair shares one reference. The [earlier MUSIC link](../benchmarks/nest-campaign/rust-owner/README.md) did not use NCP. These checks do not measure speed or qualify separate electrical solvers.
 - The [module map](NCP-2-MODULES.md) distinguishes the ordinary exchange, optional rules, concurrent simulation and offline evidence. The [RC8 export study](../benchmarks/route-evidence/README.md) checked 1,280 requested accelerations against real NEST and CREBAIN recordings. Its six Lean statements apply only to that integer export model.
 - The [measurement review](NCP-2-EVIDENCE.md) keeps the failures of H5, R1 and G3. The earlier small-call medians are not a prediction for this build. The historical performance criterion R1 is unrelated to the later export study.
 
 ## What the evidence shows
 
-These rows describe the earlier revision 7 experiments and the original model. See the [version map](../README.md#ncp-2) before reusing a number.
+The table summarizes earlier revision 7 experiments and model checks. Use the [study inputs](NCP-2-EVIDENCE.md#scope-and-inputs) to identify each build.
 
 The [19 December content study](../benchmarks/nest-campaign/step-replay/README.md) adds
-576 trials with eight seeds per setting. The two clients reproduced all 691,200 device reads
-per host. A [separate MUSIC check](../benchmarks/nest-campaign/music-threads/README.md)
+576 trials with eight seeds per setting. Each client reproduced all 691,200 device reads. A [separate MUSIC check](../benchmarks/nest-campaign/music-threads/README.md)
 found repeated cell trains in 48 of 64 runs on one installation. Neither experiment measures
 performance on another host. [Reproduction and decisions](NCP-2-EVIDENCE.md) cover the
 corrected model, the incomplete original checks and the adverse comparison results.
 
 | Evidence | Bounded result and source | Where |
 | --- | --- | --- |
-| Proofs | 48 protocol claims, six results on observable state, 51 changes that affect targeted proofs. The latest restart model selects an actual saved entry. | [Statements and limits](../formal/README.md) |
+| Proofs | The original model covers 48 protocol claims and six results on observable state. Each of 51 selected changes affects its target proof. Revision 8 adds [20 operational claims](../formal/COVERAGE.md). | [Statements and limits](../formal/README.md) |
 | State searches | The [bounded searches](../model/README.md) check Python core (5,150,954 states), Lockstep (565,424 with one fault or 13,621,815 with two) and Rounds (1,862). The compiled Rust search covers 35,947 core states with up to three faults. Separate Rust checks cover eight Lockstep assertions and eight Rounds examples. | [Checks](../model/README.md) |
-| Cross-SDK oracle & fuzzing | 20,000 random Lean-to-SDK owner traces (159,841 requests, 10/10 defects caught), 24 client/transcript oracle checks across Python & Rust (`test_oracle.py`), and 200,000+ differential fuzz frames per gate. | [`formal/ORACLE.md`](../formal/ORACLE.md) |
+| SDK comparisons | Both owners matched 20,000 Lean traces (159,841 requests). Controls detected ten injected defects. The client and transcript cases are separate. The two decoders agreed on 200,000 frames. | [Oracle coverage](../formal/ORACLE.md), [vectors](../conformance/README.md) |
 | Faults | Protocols 10 to 12 have 9,690 trials. Of these, 360 tested the owner after a client died. Of 9,330 step schedules, 841 have no step report. The logs show 3,611 starts for 4,296 uncertain steps and no contradictory verdict in the recorded cases. Nine separate long runs have 6.6 million calls. | [Study](../benchmarks/fault-campaign/README.md) |
 | NEST | At `c07127c` each of two hosts matched 33,082,902 reference spikes and 86,356,800 voltage samples in 216 trials. In 5,071,542 reference spikes the offset bits differed from positive zero. The test compared whole runs with multiplicities. It did not check which reply carried each event. In 774 separate timing runs the 150 µs wall time target failed at 10,000 neurons and 5 ms (264 µs). | [Study](../benchmarks/nest-campaign/README.md) |
-| Multi-agent, Rust `Rounds`, & MPI | Multi-agent protocol 2 (`93fa84a`: 390/390 runs, 0 disturbed, 0 failed): Rust `Rounds` 749.5 µs at 64 agents / 4.03 ms at 256 agents (2.09–4.00x faster than Python `Rounds`, bit-exact SHA-256 `final_state` parity, R6 holds), Rust `split` 644.5 µs at 256 owners, MPI <= 3.4 µs up to 21 KiB. | [Multi-agent](../benchmarks/multi-agent/README.md#results-of-protocol-2-december-2026-sdks) |
-| Speed & baselines | Comparison protocol 6 (9.7 µs Rust, 34.5 µs Python), equivalent-semantics layered baseline (192 runs), Zenoh binding benchmark (120 runs: 65.1 µs Rust Zenoh, +12.5 µs over raw+SHA-256), and 10-commit speed bisection run 3. | [Comparison](../benchmarks/comparison/README.md#results-of-protocol-6), [Equivalent baseline](../benchmarks/equivalent-baseline/README.md), [Zenoh benchmark](../benchmarks/zenoh-benchmark/README.md) |
+| Multiple clients | In a 64-member world, round medians were 749.5 µs in Rust and 2,697.1 µs in Python. The final state digests agreed. R4 missed its cost limit at one agent. | [390 runs at `93fa84a`](../benchmarks/multi-agent/results-2/summary.md) |
+| Speed | The checked pipe without spikes took 9.7 µs in Rust and 34.5 µs in Python at `c07127c`. A different link or payload can reverse a comparison. | [Same-link and layered tests](design/NCP-2-COMPARISON.md#benchmark-summary-across-comparisons) |
 | Tests | Each workflow selects changes by path. A check on one commit cannot qualify a later release. | [Core](../scripts/check_ncp2.sh), [Zenoh](../scripts/check_ncp2_zenoh.sh), [dependency policy](../scripts/check_ncp2_advisories.sh) |
 
 Limits of this evidence:
 
-- The fault campaigns, the NEST campaign, and the benchmarks ran on one Apple M4 Max computer
-  with macOS, over local links and loopback TCP. Only the test gates ran on Linux.
+- The listed fault, NEST and timing studies ran on one Apple M4 Max with macOS.
+  Hosted Linux checks and a [two-container test](../benchmarks/linux-local/README.md) cannot qualify separate machines.
 - One author wrote the specification and both SDKs. Model reviews are advisory and are not
   certification evidence.
 - Local evidence is not independent evidence.
 
 ## What blocks the tag
 
-The target is qualification of every included feature together. The author list is unchanged. No credit or scope decision is pending.
+Qualify all included features together. A core-only pass is insufficient.
 
 1. Exercise this exact source and its rebuilt packages, not just a version string. Repeat the scientific and fault studies after an SDK change.
 2. Verify [consumer pins and runtime selection](design/NCP-2-MIGRATION.md#current-consumer-inventory). A result from one add-on does not qualify a whole project.
 3. Complete external implementation and review, sustained multi-host Linux checks, release inventories, provenance, signatures and exact-commit hosted checks. Missing independent evidence stays **NOT RUN**.
 4. Resolve the [open dependency notices](../SECURITY.md#dependency-status). Do not mark a known transitive dependency as patched because one feature is off.
 
-The design changed quickly. Revisions 1 to 7 came between 11 and 17 November 2026. Revisions 4
-to 7 came from advisory reviews:
+Use the [qualification schedules](../benchmarks/qualification/README.md) and [release record](release/NCP-2.0.0.md#gates-for-the-tag) to check the exact source and rebuilt packages.
+An NCP stop is not a certified emergency stop. No timing result establishes a real-time guarantee.
 
-- Revision 4 changed the exchange: a response that names no request is now bound to the
-  session and to the last acknowledged response.
-- Revisions 5 and 6 changed the lockstep profile and added feature operations.
-- Revision 7 added decline reasons and the code `conflict`.
-
-If the SDKs change again before the tag, the fault campaigns, the NEST content runs, the
-comparison benchmark, and the speed bisection must run again ([migration plan](design/NCP-2-MIGRATION.md#open-work-after-revision-7), item 2).
-
-## What production use needs after the tag
-
-A research release would not by itself establish production readiness. Several of the following items are also required **before** a tag in the current [release checklist](release/NCP-2.0.0.md#gates-for-the-tag):
-
-- an implementation by another author and an external review of the specification and of the
-  security model,
-- signed packages with an SBOM and provenance,
-- qualification on Linux, between computers, and under sustained load,
-- consumers that use NCP 2 for their main paths.
-
-Before the migration, CREBAIN, Engram, Galadriel and Prisoma all selected revision 7 for their NCP 2 components. The [component table](design/NCP-2-MIGRATION.md#current-consumer-inventory) records subsequent revision 8 builds separately. Check the exact component: a project can use wire 1.0, `ncp-local` and NCP 2 in different programs. A simulation adapter does not replace an operational gate.
-
-NCP 2 makes no claim of real-time behavior or of physical safety. An NCP stop is not a
-certified emergency stop ([known limitations](../KNOWN_LIMITATIONS.md)).
-
-## Path to the tag
-
-1. Run the local gates and the [predeclared schedules](../benchmarks/qualification/README.md). Report each missing case, failed prediction or invalid result.
-2. Confirm a clean, versioned source, including the measured candidate and any later changes. Do not transfer a result to an untested SDK.
-3. Complete the [remaining checks](release/NCP-2.0.0.md#gates-for-the-tag). Rebuild `2.0.0` for the source intended for the tag. Check the exact hosted workflows and provide artifacts to the owner for tagging and registry publication.
-
-## Why revision 7 is slower
+## Historical speed changes before revision 8
 
 ### The measurement
 
-Comparison protocol 3 found one small call of revision 7 1.2 times slower in Rust and 1.5
-times slower in Python than with the SDKs of comparison protocol 2 (11.0 against 9.0 µs, and
-65.6 against 38.8 µs). Every other system kept its time within 3 percent. The computer did not
-change.
+In [comparison protocols 2 and 3](NCP-2-EVIDENCE.md#e09-one-pipe-case-and-twelve-ratios), a checked pipe call returned no spikes.
+The later median was 1.22 times the earlier Rust median and 1.69 times the earlier Python median.
+The Python median across twelve ratios was 1.50. It did not describe this one call.
+The two studies used different dates and power sources. They cannot isolate the effect of changing an SDK.
 
 The [speed bisection](../benchmarks/comparison/speed-by-revision/README.md) timed the SDKs of
-each revision between the two, in 20 alternating rounds on 19 November 2026 (median of the run
-medians, in µs, and Python function calls for each exchange):
+eight builds in 20 alternating rounds on 19 November 2026. This first table gives medians of run medians in µs.
+It excludes Python sessions with a second parse. Function counts come from separate profiles.
 
 | Commit | SDKs | Rust median (µs) | Step | Python median (µs) | Step | Python calls for each exchange |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -111,10 +81,8 @@ medians, in µs, and Python function calls for each exchange):
 | `28fb8cc` | Revision 6 | 10.3 | +0.1 | 62.9 | −0.8 | 292 |
 | `727289e` | Revision 7 | 10.4 | +0.1 | 65.9 | +3.0 | 292 |
 
-Revision 3 is the one large step. In Rust, it adds 0.9 µs of the 1.0 µs. In Python, it adds
-19.6 µs of 24.7 µs. The steps of revisions 1, 2, and 4 to 7 are within the spread of the runs.
-Revision 7 itself added almost nothing: 0.1 µs in Rust, and in Python a step inside the spread.
-This observation concerns the first revision 7 build in November. The [December comparison](../benchmarks/comparison/speed-by-revision/README.md#third-run) includes later optimizations.
+The largest adjacent increase occurred between revisions 2 and 3: 0.9 µs in Rust and 19.6 µs in Python before rounding the medians.
+These are the November builds. The [December diagnostic](../benchmarks/comparison/speed-by-revision/README.md#third-run) includes later optimizations.
 
 ### Why revision 3 changed the SDKs
 
@@ -141,7 +109,7 @@ check, and the vectors all drive the same functions. This design gives the evide
 
 ### Where the time goes
 
-Revision 3 also added work that every call does. In Python:
+The revision 3 Python profile recorded these costs:
 
 - **State copies.** The state of the client and of the owner is an immutable dataclass. Each
   transition makes a new state with `dataclasses.replace`. A call makes two copies in the
@@ -154,31 +122,24 @@ Revision 3 also added work that every call does. In Python:
   authenticated frames.
 - **Events.** The client and the owner each report one event for each call to an observer.
 
-The Rust SDK does the same work: it clones the state in each transition, keeps a copy of each
+That Rust build also clones the state in each transition, keeps a copy of each
 request frame for a resend, builds an `Event` with owned strings for an observer that by
 default prints only errors, and checks each message and each request body.
 
-The Python function calls show the same. Revision 3 adds 92 calls to each exchange: 43 for
-state copies, 25 in the frame codec, 20 for message checks, 5 for the schema check, and 2 for
-events. Revisions 4 to 7 add 7 more. The [bisection](../benchmarks/comparison/speed-by-revision/README.md#results)
-gives the table.
+The first [profile](../benchmarks/comparison/speed-by-revision/README.md#results) counted 193 Python calls per exchange at revision 2 and 285 at revision 3.
+It found 43 more for copies, 25 for frames, 20 for messages, five for schemas and two for events.
+The drivers needed **three fewer**. The net increase was 92, not 95. Revision 7 used 292 calls in that comparison.
 
-### Was it an experiment
+The correctness change preceded the speed check. The revision 3 commit said:
 
-No. Revision 3 was a planned change for correctness and for verification, and it was kept on
-purpose. Its cost was not measured, because no benchmark ran with an SDK change:
+> The benchmarks and the fault campaign ran with revision 2 of the SDKs and have not run again.
 
-- The commit of revision 3 says: "The benchmarks and the fault campaign ran with revision 2 of
-  the SDKs and have not run again."
-- The first measurement of the cost was comparison protocol 3 on 18 November 2026, after
-  revision 7.
-
-The gap is in the process, not in the design. A change of the SDKs had no speed check.
+Comparison protocol 3 measured the later build on 18 November 2026. The alternating diagnostic followed a day later.
 
 ### The second parse of the Python decoder
 
-The first run of the bisection also found a cost that is older than revision 1. Since 23 October 2026, the Python
-frame decoder parses a frame a second time when its text contains `-0` that a regular
+The first run of the bisection also found a cost that is older than revision 1. In the original Python build, the
+frame decoder parsed a frame a second time when its text contains `-0` that a regular
 expression matches. The check is for the integer `-0`, which the specification forbids. The
 expression also matches characters in a string. The session identifier is a random UUID, and
 when a group of it starts with `0` and a letter other than `e`, every frame of that session pays
@@ -210,22 +171,23 @@ timed all nine commits in alternating rounds:
 | Revision 7 | 9.8 | 60.0 | 292 |
 | Revision 7 with the speed changes | 9.8 | 53.6 | 245 |
 
-In Python, the changes remove 6.4 µs of the 22.9 µs that revision 3 added, and 47 of the 99
-function calls. In Rust, they have no effect that the runs can measure.
+Between revision 7 and the November update, the Python median fell by 6.4 µs. The profile counted 47 fewer calls.
+Both Rust medians rounded to 9.8 µs.
 [Comparison protocol 5](../benchmarks/comparison/README.md#results-of-protocol-5) gave 9.9 µs in
 Rust and 52.4 µs in Python. In Python, NCP 2 over a pipe was then as fast as ZeroMQ over ipc
 (52.9 µs) and faster than Zenoh, HTTP/1.1, and gRPC.
 
 The changed SDKs passed both gates, the model check with two faults, and the conformance check.
-They ran the evidence again with every result held:
+The following studies repeated earlier workloads:
 
 - 4,560 fault trials over Unix domain sockets and TCP, and 960 over Zenoh (protocols 8 and 9),
 - 216 trials of exact content with NEST (content protocol 4),
 - 420 runs of the comparison benchmark (protocol 5).
 
-### December 2026 optimization: full recovery
+### December 2026 optimization on this workload
 
-On 14–15 December 2026 (`3d9e213`), hot-path optimization across `python/ncp/{frame,messages,contract,owner,client}.py` removed redundant per-call validation indirection and object allocations. Pure immutable state machines, all protocol rules, and all 48 formal claims remained unchanged.
+The December build `3d9e213` reduced Python allocations and repeated validation in the ordinary exchange path.
+The [design record](design/NCP-2-DESIGN.md#17-december-2026-hardening-and-optimization-review) describes those changes.
 
 In the [third speed bisection](../benchmarks/comparison/speed-by-revision/README.md#third-run) (20 rounds across all 10 commits, 0 disturbed runs, seven Python runs removed for a second parse in this table):
 
@@ -236,8 +198,7 @@ In the [third speed bisection](../benchmarks/comparison/speed-by-revision/README
 | Nov 2026 speed changes (`9df6b71`) | 9.7 | 54.9 | 248 |
 | **Dec 2026 opt+hardening (`3d9e213`)** | **9.5** | **35.6** | **162** |
 
-In that run, Python was **0.913** times the selected median or **0.909** times the full median of pre-revision-1 protocol 2 (35.6 against 39.0 µs, and 162 against 190 calls per exchange). [Comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6) measured **9.7 µs** in Rust and **34.5 µs** in Python over pipes. Fault studies 10 and 11 and NEST content study 5 used `c07127c`. Fault study 12 used `93fa84a`. The checks found no contradictions in the available reports. The [coverage table](NCP-2-EVIDENCE.md#e05-denominators-in-fault-tests) counts missing reports.
-
-The process gap is closed in part: the speed bisection can run for each change of the SDKs
-(`run_bisection.py`), and a change of the SDKs needs the fault campaigns, the NEST content check,
-and the comparison benchmark again.
+Compared with `c701f56`, the ratio of Python medians was 0.913 with the selection and 0.909 with all runs.
+[Comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6) measured 9.7 µs in Rust and 34.5 µs in Python over pipes.
+Fault studies 10 and 11 and NEST content study 5 used `c07127c`. Fault study 12 used `93fa84a`.
+The [coverage table](NCP-2-EVIDENCE.md#e05-denominators-in-fault-tests) counts missing reports.

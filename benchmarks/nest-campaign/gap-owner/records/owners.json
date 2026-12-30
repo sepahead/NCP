@@ -1,0 +1,226 @@
+{
+  "3.10.0": {
+    "plan": {
+      "extension_sha256": "1880062c142b56f068ae298e3d0033b0dd78f61d8fdb9d74889e61e19149c89a",
+      "nest": "3.10.0",
+      "numpy": "1.26.4",
+      "pilot": false,
+      "python": "3.11.15",
+      "revision": "52716db0f7448b1caf7ddc1bb9ddd788d34f69a0",
+      "schedule": [
+        [
+          20261271,
+          1
+        ],
+        [
+          20261271,
+          2
+        ],
+        [
+          20261272,
+          1
+        ],
+        [
+          20261272,
+          2
+        ],
+        [
+          20261273,
+          1
+        ],
+        [
+          20261273,
+          2
+        ],
+        [
+          20261274,
+          1
+        ],
+        [
+          20261274,
+          2
+        ],
+        [
+          20261275,
+          1
+        ],
+        [
+          20261275,
+          2
+        ]
+      ],
+      "sources": {
+        "benchmarks/nest-campaign/harness/networks.py": "fab8f5c03311cc9ff4e8c11b9ddaa38a4fb27e9c16ea5385eab50854542c27ef",
+        "benchmarks/nest-campaign/harness/networks7.py": "4903384801a95006c0024c1b8b359cd18c77e6d95e5614da10dea518ed2368d0",
+        "benchmarks/nest-campaign/rust-owner/Cargo.lock": "a5fb2803cbfe69ba0693990df572f218cf26c0d20b3c92fc8ab2d2fad7d2f852",
+        "benchmarks/nest-campaign/rust-owner/Cargo.toml": "f5abbec93251b69e8cdd17608006035bc905b34a3939254cdc37c318bb2809d2",
+        "benchmarks/nest-campaign/rust-owner/PROTOCOL.md": "8cbef5d60d3fbad5cd2507d5f0f29b9a80f1232c6e571b716f9bbac03b4bdfda",
+        "benchmarks/nest-campaign/rust-owner/build.rs": "861521e017689a746f21d0185d9f2d95d97b2af3f02a7e4a9538e121bbf47df7",
+        "benchmarks/nest-campaign/rust-owner/checks.py": "2c713f56d953ce42d97fb0fa8bbc45e23da5b3e819789169e18abfafeebb86c1",
+        "benchmarks/nest-campaign/rust-owner/contract.json": "76c917339f627b31b0a84ba2173901dbc88efde6027c3cae59d42f473fc06fa2",
+        "benchmarks/nest-campaign/rust-owner/run.py": "3f032fb095c412a220688f69e50674e2ef2a5f38b4bdc2b243e9000956976f45",
+        "benchmarks/nest-campaign/rust-owner/src/lib.rs": "eac41f43a623950a0aaedfd2420a8f898c986a4274e6edaf7110c4ff0345f0b9",
+        "benchmarks/nest-campaign/rust-owner/worker.py": "8348cda23a07430ea27c8e55e3a0025424790665ce61ebd9ac7d46b65765afbe",
+        "benchmarks/nest-campaign/step-replay/compare.py": "334212f4498196f25fa7ea0242c4cdb0b60c40ab85f3800033aaa5818fccf9b0",
+        "python/ncp/__init__.py": "a651b6c39d423691e1239ed286c2e72646fbec6329aa63cc886954f82422de84",
+        "python/ncp/__main__.py": "a8236d9198a44432acb794d49ed78fe523e5d7b59f3e8b41c67314220055f02e",
+        "python/ncp/binding.py": "0b2d27e6e28f535f422518feea20de16d2d52ffe5f06c3ad333971903c0ccb0b",
+        "python/ncp/calls.py": "68dc7c88d223875b7cfebff10ab56574e869c0f8373b2907485ad02d7881d4d3",
+        "python/ncp/client.py": "9e16c9bbbaf36f20d7fe75a5bb355f958012fb294cfa51b0fa63bd2dfa37a062",
+        "python/ncp/conformance.py": "cdb4c22c76c02bb8e30149509a06186db6929282f2b6dd97ed05341f5b6e14c3",
+        "python/ncp/contract.py": "cbae802f8cb2ae21ca827102cb2f67e3894a921f053024b92e3ba01a8db97cdf",
+        "python/ncp/events.py": "f1596b8d40ea60d16c057c6f36b8efc08583de4be8c4b25077f70c983602d656",
+        "python/ncp/frame.py": "94b44b7ad39d8ce9004343cc26f1d8f2569b2dda2fea4e0d3fe00556b8e148b1",
+        "python/ncp/lockstep.py": "25e3b16d6275dcee4bdd125c6f146a1f1d9fff3e6203c4d551cf4dcc91f983b5",
+        "python/ncp/messages.py": "9decaa4e193fbfcb319841b5c7c1817728f500bfb2e8ee388a2ec09eb476c086",
+        "python/ncp/owner.py": "36938249a723fb1d3579bebbb17dbdfd241efae1f2062dc31df88e07e2d449be",
+        "python/ncp/receipts.py": "b39e64a97ebcefb41ff22250e2da69b2490b092778d091776536bc041de4322c",
+        "python/ncp/rounds.py": "a1159be3169855a1e0b041fe931326a2a819ac7e5083196d1edfb404cc90fe66",
+        "python/ncp/stream.py": "919db8888b606730ad0af23f98b3e3943c1bb554a6eb0b0124c2517ea0805bfd",
+        "python/ncp/topology.py": "e8767fe883598abaa3406d995ac9a54726c44a81ce59736c05759535a873acfc",
+        "python/ncp/transcript.py": "ac6b0893489820e6bb4a13d8a0951d4df642fccad3c39db7381aaf6219942297",
+        "rust/Cargo.toml": "e0778e5eb2a1b9b8c88b5a1c5e42cdca363eb07dd05cf76168defbfc8823d839",
+        "rust/src/binding.rs": "bc908fadc9b2c3c6934bc2f2bbd9708809fb05421998a87d5a613b2ea57852e3",
+        "rust/src/calls.rs": "712ef83231ab7e82eede5e3942d700b663a6cfd596cf698e544cbfdc7901e0f0",
+        "rust/src/client.rs": "2d38ef6820253ba9cfa24f0e1500b2d6e2e98c883f208f13da2077e05aabac9a",
+        "rust/src/contract.rs": "a59933e4ef6d6fce9441f42b09aa2f8f4edf01a7834c88b6c1157fd6963a1ea3",
+        "rust/src/events.rs": "d3f0e82436b4f4669f6176e506a5c079d8731f1579b2c7edadc706f887aa39f5",
+        "rust/src/frame.rs": "36bd9836c2dea7779424968e194d33f40266c4ca39d770d324d57c64dbbc019f",
+        "rust/src/lib.rs": "378ca970ce178583d67c436d576003553ace6d475762338981e3f4de2f3e0abc",
+        "rust/src/lockstep.rs": "8e8d5ee1a02d59d99cf9baf14b1d3169ad4b55607f6e551cfe140210af7e88f8",
+        "rust/src/messages.rs": "365f5190e3e1440b2a7e810409e308d5badbb7dc3e4b007e17ee85fb5fc1b8de",
+        "rust/src/owner.rs": "e8001e43ada6dbbec75f7fe693e1cae1148edb1724dc87c5a304d5dcc93e9afd",
+        "rust/src/rounds.rs": "e0cef68a893dbfa6cea8c71c71f2a6228f47b68350eae363a0308e7351acc9d6",
+        "rust/src/rounds/receipts.rs": "20b973392d1b805b844ecf4663738ed741f62a36e748afacfde2425047b84905",
+        "rust/src/stream.rs": "233c46cb5c9ba1d72094980137f717edbede924f577906eb8ac7286915d38be1",
+        "rust/src/topology.rs": "c0203f108baaea75c562d5c0da78894981aa6d5ee2c82bbcd632028110a16e89",
+        "rust/src/transcript.rs": "219d611904d24f472b3ad8437fd59a4eb744e27129aee903b6ed0fb123a51756"
+      }
+    },
+    "receipts": {
+      "20261271-1": "b0536c50bc2d2b6273cfa04f02358f97ca1ea473d02c49c299c424cb890e8a98",
+      "20261271-2": "56b24039d0a46c7b26bd845e92ba652c558200f44abde138210243a0a396cf83",
+      "20261272-1": "9366c1b3af9a3c893a203b8f6db4515e11619d3c281d29d3a38f187309a0035a",
+      "20261272-2": "81a49c62406c56d0e16d8f904d81916c2550fb011f0f470213c7e6e394275355",
+      "20261273-1": "03f7fa55d24d5e59158333366c7811224588988d36e07de62a83606f89fb5af2",
+      "20261273-2": "465442a5dc04fa53bc81883acb975bc4d2401dd40661950cc9dabb0ce273e837",
+      "20261274-1": "304aa8333ca62ec37c9ddfc1cd31692b42c8780a190ed975ab88d7ddb2e463f6",
+      "20261274-2": "9fcaa780b435dc918bc8af53f869c029ceb6b4a970b279caeaccce3e840970ea",
+      "20261275-1": "59745b44ef98def1f2464605c594c7e5cc185374653dcc97813b4d48ad1bd4f1",
+      "20261275-2": "f52d52bec12fe4539cf4c77ac0aae36c604424b6124d02d3cf1eb39f9808db2f"
+    },
+    "sha256": "9a8db64e4ced2d8f3019b244a0df341c86db458e4ff58b2387eeda1a94f99dbd"
+  },
+  "3.11.0": {
+    "plan": {
+      "extension_sha256": "dd63da1692e51eca4be7971b5d4fe9114ac6b54f212e05818936a1ece001cc60",
+      "nest": "3.11.0",
+      "numpy": "2.4.6",
+      "pilot": false,
+      "python": "3.11.13",
+      "revision": "52716db0f7448b1caf7ddc1bb9ddd788d34f69a0",
+      "schedule": [
+        [
+          20261271,
+          1
+        ],
+        [
+          20261271,
+          2
+        ],
+        [
+          20261272,
+          1
+        ],
+        [
+          20261272,
+          2
+        ],
+        [
+          20261273,
+          1
+        ],
+        [
+          20261273,
+          2
+        ],
+        [
+          20261274,
+          1
+        ],
+        [
+          20261274,
+          2
+        ],
+        [
+          20261275,
+          1
+        ],
+        [
+          20261275,
+          2
+        ]
+      ],
+      "sources": {
+        "benchmarks/nest-campaign/harness/networks.py": "fab8f5c03311cc9ff4e8c11b9ddaa38a4fb27e9c16ea5385eab50854542c27ef",
+        "benchmarks/nest-campaign/harness/networks7.py": "4903384801a95006c0024c1b8b359cd18c77e6d95e5614da10dea518ed2368d0",
+        "benchmarks/nest-campaign/rust-owner/Cargo.lock": "a5fb2803cbfe69ba0693990df572f218cf26c0d20b3c92fc8ab2d2fad7d2f852",
+        "benchmarks/nest-campaign/rust-owner/Cargo.toml": "f5abbec93251b69e8cdd17608006035bc905b34a3939254cdc37c318bb2809d2",
+        "benchmarks/nest-campaign/rust-owner/PROTOCOL.md": "8cbef5d60d3fbad5cd2507d5f0f29b9a80f1232c6e571b716f9bbac03b4bdfda",
+        "benchmarks/nest-campaign/rust-owner/build.rs": "861521e017689a746f21d0185d9f2d95d97b2af3f02a7e4a9538e121bbf47df7",
+        "benchmarks/nest-campaign/rust-owner/checks.py": "2c713f56d953ce42d97fb0fa8bbc45e23da5b3e819789169e18abfafeebb86c1",
+        "benchmarks/nest-campaign/rust-owner/contract.json": "76c917339f627b31b0a84ba2173901dbc88efde6027c3cae59d42f473fc06fa2",
+        "benchmarks/nest-campaign/rust-owner/run.py": "3f032fb095c412a220688f69e50674e2ef2a5f38b4bdc2b243e9000956976f45",
+        "benchmarks/nest-campaign/rust-owner/src/lib.rs": "eac41f43a623950a0aaedfd2420a8f898c986a4274e6edaf7110c4ff0345f0b9",
+        "benchmarks/nest-campaign/rust-owner/worker.py": "8348cda23a07430ea27c8e55e3a0025424790665ce61ebd9ac7d46b65765afbe",
+        "benchmarks/nest-campaign/step-replay/compare.py": "334212f4498196f25fa7ea0242c4cdb0b60c40ab85f3800033aaa5818fccf9b0",
+        "python/ncp/__init__.py": "a651b6c39d423691e1239ed286c2e72646fbec6329aa63cc886954f82422de84",
+        "python/ncp/__main__.py": "a8236d9198a44432acb794d49ed78fe523e5d7b59f3e8b41c67314220055f02e",
+        "python/ncp/binding.py": "0b2d27e6e28f535f422518feea20de16d2d52ffe5f06c3ad333971903c0ccb0b",
+        "python/ncp/calls.py": "68dc7c88d223875b7cfebff10ab56574e869c0f8373b2907485ad02d7881d4d3",
+        "python/ncp/client.py": "9e16c9bbbaf36f20d7fe75a5bb355f958012fb294cfa51b0fa63bd2dfa37a062",
+        "python/ncp/conformance.py": "cdb4c22c76c02bb8e30149509a06186db6929282f2b6dd97ed05341f5b6e14c3",
+        "python/ncp/contract.py": "cbae802f8cb2ae21ca827102cb2f67e3894a921f053024b92e3ba01a8db97cdf",
+        "python/ncp/events.py": "f1596b8d40ea60d16c057c6f36b8efc08583de4be8c4b25077f70c983602d656",
+        "python/ncp/frame.py": "94b44b7ad39d8ce9004343cc26f1d8f2569b2dda2fea4e0d3fe00556b8e148b1",
+        "python/ncp/lockstep.py": "25e3b16d6275dcee4bdd125c6f146a1f1d9fff3e6203c4d551cf4dcc91f983b5",
+        "python/ncp/messages.py": "9decaa4e193fbfcb319841b5c7c1817728f500bfb2e8ee388a2ec09eb476c086",
+        "python/ncp/owner.py": "36938249a723fb1d3579bebbb17dbdfd241efae1f2062dc31df88e07e2d449be",
+        "python/ncp/receipts.py": "b39e64a97ebcefb41ff22250e2da69b2490b092778d091776536bc041de4322c",
+        "python/ncp/rounds.py": "a1159be3169855a1e0b041fe931326a2a819ac7e5083196d1edfb404cc90fe66",
+        "python/ncp/stream.py": "919db8888b606730ad0af23f98b3e3943c1bb554a6eb0b0124c2517ea0805bfd",
+        "python/ncp/topology.py": "e8767fe883598abaa3406d995ac9a54726c44a81ce59736c05759535a873acfc",
+        "python/ncp/transcript.py": "ac6b0893489820e6bb4a13d8a0951d4df642fccad3c39db7381aaf6219942297",
+        "rust/Cargo.toml": "e0778e5eb2a1b9b8c88b5a1c5e42cdca363eb07dd05cf76168defbfc8823d839",
+        "rust/src/binding.rs": "bc908fadc9b2c3c6934bc2f2bbd9708809fb05421998a87d5a613b2ea57852e3",
+        "rust/src/calls.rs": "712ef83231ab7e82eede5e3942d700b663a6cfd596cf698e544cbfdc7901e0f0",
+        "rust/src/client.rs": "2d38ef6820253ba9cfa24f0e1500b2d6e2e98c883f208f13da2077e05aabac9a",
+        "rust/src/contract.rs": "a59933e4ef6d6fce9441f42b09aa2f8f4edf01a7834c88b6c1157fd6963a1ea3",
+        "rust/src/events.rs": "d3f0e82436b4f4669f6176e506a5c079d8731f1579b2c7edadc706f887aa39f5",
+        "rust/src/frame.rs": "36bd9836c2dea7779424968e194d33f40266c4ca39d770d324d57c64dbbc019f",
+        "rust/src/lib.rs": "378ca970ce178583d67c436d576003553ace6d475762338981e3f4de2f3e0abc",
+        "rust/src/lockstep.rs": "8e8d5ee1a02d59d99cf9baf14b1d3169ad4b55607f6e551cfe140210af7e88f8",
+        "rust/src/messages.rs": "365f5190e3e1440b2a7e810409e308d5badbb7dc3e4b007e17ee85fb5fc1b8de",
+        "rust/src/owner.rs": "e8001e43ada6dbbec75f7fe693e1cae1148edb1724dc87c5a304d5dcc93e9afd",
+        "rust/src/rounds.rs": "e0cef68a893dbfa6cea8c71c71f2a6228f47b68350eae363a0308e7351acc9d6",
+        "rust/src/rounds/receipts.rs": "20b973392d1b805b844ecf4663738ed741f62a36e748afacfde2425047b84905",
+        "rust/src/stream.rs": "233c46cb5c9ba1d72094980137f717edbede924f577906eb8ac7286915d38be1",
+        "rust/src/topology.rs": "c0203f108baaea75c562d5c0da78894981aa6d5ee2c82bbcd632028110a16e89",
+        "rust/src/transcript.rs": "219d611904d24f472b3ad8437fd59a4eb744e27129aee903b6ed0fb123a51756"
+      }
+    },
+    "receipts": {
+      "20261271-1": "91a49524ae8c5114fc4cad979ab2946f724c9de7ee1b1d6015a0a96f6c5b0bf3",
+      "20261271-2": "4511297e4ac31f478f0fe6aa06aea28e82b5992ff03003b8b6f983338340b7da",
+      "20261272-1": "269821667bd20e8bb7cc0ffecaa6f5bcf313bd9826b9e492dd51a1688fc7d71a",
+      "20261272-2": "61c09698d1a3d9aab046c130561e8177ead1f512cd495c3c779f5217d62e12d7",
+      "20261273-1": "777e818f65719ddcdef07fef18c31000454b6a0f6cd98e540ec51b11ee0637f1",
+      "20261273-2": "7bd10b1b1f362602d7a179f1813cbf1f4d299427875fe4b922e29622c2fdd776",
+      "20261274-1": "8b8ae9e51d8e361b7c66b70a961dd8bc79777df87e962c207230ff78b24416ca",
+      "20261274-2": "af9882b7f8303f123b74feedf746716ca10982c06b872e5e3cfe762bb3e6b292",
+      "20261275-1": "1f3533274e06b9c79fe2733ed5e9612716684ddce41e65e27df4d0ad66a5c9b3",
+      "20261275-2": "593de704fd4fd8940300c20b431274ef22893989c26e21377869fb635481b876"
+    },
+    "sha256": "3e1605cd50b12dbc208aadadf51b75b2570f52109304611cdc840630ec94cacf"
+  }
+}

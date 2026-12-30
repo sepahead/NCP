@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="951" viewBox="0 0 1600 951" role="img" aria-labelledby="ncp2-layouts-title ncp2-layouts-desc">
+<title id="ncp2-layouts-title">Four ways to connect simulation owners</title>
+<desc id="ncp2-layouts-desc">Each kernel supplies one read. A host checks every required input in plan order before a world steps. A shared read does not advance its source twice. One or two kernels drive one or two worlds. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
+<defs>
+<style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
+<marker id="ncp2-layouts-arrow-bronze" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#E5BA48"/></marker>
+<marker id="ncp2-layouts-arrow-turquoise" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L16,7 L0,14 z" fill="#4EC6C2"/></marker>
+<pattern id="ncp2-layouts-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#E5BA48" stroke-width="3"/></pattern>
+</defs>
+<rect width="1600" height="951" fill="#0D1826"/>
+<path d="M52 66 L1548 66" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<path d="M52 66 L260 66" stroke="#E5BA48" stroke-width="7" fill="none" stroke-linecap="butt"/>
+<rect x="52" y="202" width="732" height="276" rx="12" fill="#142336" stroke="#2C435D" stroke-width="2"/>
+<rect x="322" y="289" width="192" height="94" rx="12" fill="#172B42" stroke="#6FA8DC" stroke-width="3"/>
+<rect x="76" y="306" width="166" height="60" rx="8" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<rect x="594" y="306" width="166" height="60" rx="8" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<rect x="816" y="202" width="732" height="276" rx="12" fill="#142336" stroke="#2C435D" stroke-width="2"/>
+<rect x="1086" y="289" width="192" height="94" rx="12" fill="#172B42" stroke="#6FA8DC" stroke-width="3"/>
+<rect x="840" y="306" width="166" height="60" rx="8" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<rect x="1358" y="265" width="166" height="60" rx="8" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<rect x="1358" y="347" width="166" height="60" rx="8" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<rect x="52" y="506" width="732" height="276" rx="12" fill="#142336" stroke="#2C435D" stroke-width="2"/>
+<rect x="322" y="593" width="192" height="94" rx="12" fill="#172B42" stroke="#6FA8DC" stroke-width="3"/>
+<rect x="76" y="569" width="166" height="60" rx="8" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<rect x="76" y="651" width="166" height="60" rx="8" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<rect x="594" y="610" width="166" height="60" rx="8" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<rect x="816" y="506" width="732" height="276" rx="12" fill="#142336" stroke="#2C435D" stroke-width="2"/>
+<rect x="1086" y="593" width="192" height="94" rx="12" fill="#172B42" stroke="#6FA8DC" stroke-width="3"/>
+<rect x="840" y="569" width="166" height="60" rx="8" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<rect x="840" y="651" width="166" height="60" rx="8" fill="#142336" stroke="#4EC6C2" stroke-width="3"/>
+<rect x="1358" y="569" width="166" height="60" rx="8" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<rect x="1358" y="651" width="166" height="60" rx="8" fill="#142336" stroke="#E5BA48" stroke-width="3"/>
+<rect x="52" y="814" width="1496" height="97" rx="10" fill="#1B2E43" stroke="#2C435D" stroke-width="2"/>
+<path d="M80 814 L228 814" stroke="#E5BA48" stroke-width="5" fill="none" stroke-linecap="butt"/>
+<path d="M242 336 L322 336" fill="none" stroke="#4EC6C2" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-turquoise)"/>
+<path d="M514 336 L594 336" fill="none" stroke="#E5BA48" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-bronze)"/>
+<path d="M1006 336 L1086 336" fill="none" stroke="#4EC6C2" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-turquoise)"/>
+<path d="M1278 316 L1318 316 L1318 295 L1358 295" fill="none" stroke="#E5BA48" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-bronze)"/>
+<path d="M1278 356 L1318 356 L1318 377 L1358 377" fill="none" stroke="#E5BA48" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-bronze)"/>
+<path d="M242 599 L282 599 L282 620 L322 620" fill="none" stroke="#4EC6C2" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-turquoise)"/>
+<path d="M242 681 L282 681 L282 660 L322 660" fill="none" stroke="#4EC6C2" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-turquoise)"/>
+<path d="M514 640 L594 640" fill="none" stroke="#E5BA48" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-bronze)"/>
+<path d="M1006 599 L1046 599 L1046 620 L1086 620" fill="none" stroke="#4EC6C2" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-turquoise)"/>
+<path d="M1006 681 L1046 681 L1046 660 L1086 660" fill="none" stroke="#4EC6C2" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-turquoise)"/>
+<path d="M1278 620 L1318 620 L1318 599 L1358 599" fill="none" stroke="#E5BA48" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-bronze)"/>
+<path d="M1278 660 L1318 660 L1318 681 L1358 681" fill="none" stroke="#E5BA48" stroke-width="4" stroke-linejoin="round" marker-end="url(#ncp2-layouts-arrow-bronze)"/>
+<text x="52" y="46" class="s" font-size="24" fill="#9DB0C0" font-weight="700" letter-spacing="2">NCP 2   /   SIMULATION ROUTES</text>
+<text x="52" y="114" class="s" font-size="38" fill="#6FA8DC" font-weight="700">Read each kernel once. Step each world once.</text>
+<text x="52" y="172" class="s" font-size="25" fill="#9DB0C0" font-weight="600">Each kernel and world has one writer. Arrows show one tick. Feedback goes to the next tick.</text>
+<text x="76" y="243" class="s" font-size="28" fill="#FAF8F2" font-weight="700">One to one</text>
+<text x="760" y="243" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="end">1 : 1</text>
+<text x="76" y="449" class="r" font-size="25" fill="#FAF8F2">One observation drives one world.</text>
+<text x="418" y="330" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Loop host</text>
+<text x="418" y="362" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Check A</text>
+<text x="159" y="345" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Kernel A</text>
+<text x="677" y="345" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">World 1</text>
+<text x="840" y="243" class="s" font-size="28" fill="#FAF8F2" font-weight="700">One to many</text>
+<text x="1524" y="243" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="end">1 : 2</text>
+<text x="840" y="449" class="r" font-size="25" fill="#FAF8F2">Send the same observation to both worlds.</text>
+<text x="1182" y="330" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Loop host</text>
+<text x="1182" y="362" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Check A</text>
+<text x="923" y="345" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Kernel A</text>
+<text x="1441" y="304" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">World 1</text>
+<text x="1441" y="386" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">World 2</text>
+<text x="76" y="547" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Many to one</text>
+<text x="760" y="547" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="end">2 : 1</text>
+<text x="76" y="753" class="r" font-size="25" fill="#FAF8F2">Combine A and B before advancing the world.</text>
+<text x="418" y="634" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Loop host</text>
+<text x="418" y="666" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Check A and B</text>
+<text x="159" y="608" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Kernel A</text>
+<text x="159" y="690" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Kernel B</text>
+<text x="677" y="649" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">World 1</text>
+<text x="840" y="547" class="s" font-size="28" fill="#FAF8F2" font-weight="700">Many to many</text>
+<text x="1524" y="547" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="end">2 : 2</text>
+<text x="840" y="753" class="r" font-size="25" fill="#FAF8F2">Each world combines A and B once.</text>
+<text x="1182" y="634" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Loop host</text>
+<text x="1182" y="666" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Check A and B</text>
+<text x="923" y="608" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Kernel A</text>
+<text x="923" y="690" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">Kernel B</text>
+<text x="1441" y="608" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">World 1</text>
+<text x="1441" y="690" class="s" font-size="25" fill="#FAF8F2" font-weight="600" text-anchor="middle">World 2</text>
+<text x="84" y="852" class="s" font-size="24" fill="#9DB0C0" font-weight="600">IF ONE REQUIRED REPLY IS MISSING</text>
+<text x="84" y="890" class="r" font-size="25" fill="#FAF8F2">Stop. A world may have advanced. A new session cannot undo that step.</text>
+</svg>

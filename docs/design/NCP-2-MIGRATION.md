@@ -11,8 +11,9 @@ These application builds select the same [NCP SDK source](https://github.com/sep
 | Application source | Check on the selected component | Where the result stops |
 | --- | --- | --- |
 | [CREBAIN `89ef72f`](https://github.com/sepahead/crebain/tree/89ef72fe93ef155a39794dee6f580e0a23848308/integrations/ncp2-nest-controller) | Resolve the Rust body and check the actual Python source before starting NEST. Both NEST 3.10.0 and 3.11.0 passed 600-step simulations and the [four route layouts](https://github.com/sepahead/crebain/tree/89ef72fe93ef155a39794dee6f580e0a23848308/integrations/ncp2-routes). | This does not switch the desktop, city or sensor integrations to wire 2. The body is a simulator. |
-| Engram `836a6239` | The standalone `packages/ncp2-nest` service checks the complete package roster and loaded modules. The native launch tests passed locally on 3.9, 3.10.0 and 3.11.0. Contract `1.1.0` selects 3.11.0 explicitly. | The implementation needs access to the application source. The backend, older NEST package and Host API remain separate. Local tests do not establish a hosted build. |
+| Engram `f6d344b6` | The standalone NEST service and installed packages passed local tests on 3.9.0, 3.10.0 and 3.11.0. Contract `1.2.0` checks one to four native threads on the latter two. | Counts and rates only. The [earlier four-layout check](../../benchmarks/application-loop/RESULTS.md) used `836a6239`, not this build. The backend still uses wire 1. |
 | [Prisoma `1c17022`](https://github.com/sepahead/prisoma/tree/1c17022f0223039945e70905a276ae9ba7db170c/crates/ncp-loop-capture) | `prisoma-ncp-loop-capture --version` reports the linked Rust verifier. All four earlier loop captures produced unchanged journals. The importer rejects one session presented as two controllers. | Offline capture, not control. The [regenerated evidence](https://github.com/sepahead/prisoma/commit/f1e17526c90fc20979a942685ac8f962bbf876cf) does not promote a release. The observer and the modular transcript remain separate. |
+| [Galadriel `faa07cc`](https://github.com/sepahead/galadriel/tree/faa07ccc99370df4c7cda324ad664a49b8ff6474/crates/galadriel-local-adapter) | The separate `ncp-loop` feature uses the Rust RC8 core. Both [adapter jobs](https://github.com/sepahead/galadriel/actions/runs/52584749373) passed on this source. | The adapter computes advisory evidence. The root workspace retains its wire-1 dependencies. Neither path grants authority over a robot. |
 
 **Check the opening, not just the lock.** Follow the [application checks](../../scripts/README.md#check-an-application). Reject wrong package versions, stale builds, a path override or an unknown application contract. A wire-2 handshake is not a certificate of which SDK is running.
 
@@ -67,13 +68,13 @@ The counts list source references on `main` without vendored copies or documenta
 
 ## 3. Order and reasons
 
-The steps follow the design record. Within each step, the order is a suggestion.
+Treat each integration as a separate change. See the [component evidence](#revision-8-adoption) for the tested versions.
 
-1. **Local users.** Prisoma `ncp-local-capture`, Galadriel `galadriel-local-adapter`, and CREBAIN `ncp-simulation`. Each maps directly to the byte-stream binding. Prisoma can push to `main`. Galadriel needs a signed pull request with a refreshed license record for the updated lockfile.
-2. **Former modular users.** CREBAIN's force-city and ground-sensor integrations, and Prisoma's Agent Bridge with its modular transcript. Existing certificates and evidence stay as dated records of the NCP 1 dependency. Moved code needs its own new evidence.
-3. **The NCP 2 Zenoh binding**, as an optional package outside the core SDKs, built with TLS only and without QUIC (design record, decision 9). Then move former wire-1.0 users: Galadriel `galadriel-ncp` and its CLI, Prisoma `ncp-observer`, CREBAIN's application, and Haldir (which needs a new lineage epoch and an owner-approved signed fast-forward).
-4. **Engram**, in agreement with its owner: replace the vendored wire-1.0 copy and its protocol module with the NCP 2 SDK. The NEST coupling in [`benchmarks/nest-campaign`](../../benchmarks/nest-campaign) already runs an NCP 2 owner inside NEST.
-5. **A TypeScript SDK or a bridge**, only if CREBAIN's `src/neuro` still needs NCP after the Rust side moves.
+1. Verify the local simulation, recorder and monitor against their actual contracts. A monitor must not become a second controller.
+2. For each modular integration, preserve the original transcript and build new evidence. This includes the city, sensor and Agent Bridge paths.
+3. For a routed service, check [Zenoh](../../bindings/zenoh/README.md), peer identity, permissions and who can write to each state. A transport change cannot authorize an actuator.
+4. Keep Engram's standalone service distinct from the wire-1 backend. The backend migration requires the upstream tag and a separate review of generated models.
+5. Use a bridge where an application needs an interface the SDKs do not supply. Confirm that need before adding a language binding.
 
 ## 4. Artifacts that must not change
 
@@ -82,12 +83,16 @@ A migration adds new files next to them and never edits them.
 
 ## 5. When a consumer has moved
 
-- No dependency on `ncp-local`, `ncp-core`, `ncp-zenoh`, or `@sepahead/ncp` remains in manifests or lockfiles, except inside frozen artifacts.
-- The consumer's own gates pass (run locally if hosted CI is unavailable) with recorded evidence.
-- Consumer documentation names the NCP 2 contract that it uses.
-- This migration table is updated.
+Before describing a component as migrated:
 
-When every row finishes, NCP 1 code (`local/`, `ncp-core`, `ncp-zenoh`, `ncp-ts`, `ncp-cpp`, `ncp-gateway`, `ncp-python`) leaves the main branch. Its final state stays reachable through the tag `ncp-1-archive` created by the owner. NCP 2.0 releases after its gates pass and the owner approves.
+- Resolve its locked graph, verify imported or linked bytes and inspect the negotiated contract and features.
+- Exercise the actual component. Check a normal result, a refusal, a lost reply and restart behavior.
+- State the local and hosted results separately. A job that never starts is not a test result.
+- Record the exact revision and identify every legacy path that remains in use.
+
+A whole-project migration also requires checking for active `ncp-local`, `ncp-core`, `ncp-zenoh` and `@sepahead/ncp` dependencies.
+NCP 1 source [left this repository's main branch](https://github.com/sepahead/NCP/commit/54ca29424202315820ebbec79edc90e5cea01b4e) before all migrations were complete.
+Use the recorded Git objects. Do not assume an archive tag exists.
 
 ## 6. From revision 2 to revision 3 of NCP 2
 
@@ -325,12 +330,15 @@ Revision 7 (17 November 2026) closes the findings of the design record, [section
 This list records the revision 7 plan. For the current decision and actual results use the [release record](../release/NCP-2.0.0.md#gates-for-the-tag).
 
 1. The earlier proposal was a partial freeze. The current target is the full feature set together. Revision 7 already includes the forward-compatibility rules requested before a freeze.
-2. Both gates pass in hosted CI at the tagged commit, and another author implements a decoder, owner, and client for the frozen core. On commits `c07127c`, `9ae9aa6`, and `93fa84a` (15–16 December 2026), the following single-host studies ran; some of their targets failed, including H5, R1 and G3: comparison protocol 6, equivalent-semantics baseline, Zenoh benchmark, speed bisection run 3, fault protocols 10 (Unix/TCP), 11 (Zenoh), and 12 (pipes + 6.6M soak calls), NEST content protocol 5, NEST step-timing protocol 6, multi-agent protocol 2 (including Rust `Rounds`), and the 2-fault Lockstep model check (13.6M worlds). If the SDKs change again before the tag, those campaigns and the speed bisection must run again.
+2. Require hosted checks at the selected release revision and an implementation by another author. Both are open.
+   The [earlier single-host studies](../NCP-2-EVIDENCE.md) used `c07127c`, `9ae9aa6` and `93fa84a`. H5, R1 and G3 failed.
+   Repeat the affected fault, content, performance and model checks on the selected candidate.
 3. CREBAIN's world as the first consumer of lockstep revision 5. It already checks a tick and state digest in its own contract without a holder or recovery.
 4. A stream profile for sensors and advisories, first for Galadriel and CREBAIN's world.
-5. An authority profile for commands with a lease and a term. First users are CREBAIN's application and Haldir (epoch 22, an owner action).
-6. Rounds revision 4: recovery of a lost request, a chained round identity, and a miss rule when consumers need many agents in one world. (Exhaustive model checking of Rounds revision 3 and Rust `Rounds` parity are already complete in `model/rounds.py`, `rust_model_check.rs`, and `formal/`.)
+5. The plan proposed a separate authority profile. An [opening lease](checked-calls.md) does not grant command authority. A Haldir governance change requires its owner's decision.
+6. The proposed Rounds revision 4 is not the [optional receipt lookup](../NCP-2-ROUND-RECEIPTS.md). The latter preserves revision 3 and cannot recover an unrecorded request.
 7. A composition document whose identity a run names.
 8. An SDK verifier helper that checks each profile's "Verification" rules on a transcript.
 9. Profile extensions from the revision-6 review: binding-peer-scoped readers (requiring transport peer identity in `open`), an optional `parent` field in lockstep restore reports for branch trees, a shared holder state machine across profiles, and an owner wrapper that composes pure profile functions for model checking.
-10. SDK speed (resolved in December 2026): revision 3 slowed small Python calls by 1.5x (292 function calls per exchange). Commit `9df6b71` fixed the `-0` second parse and cut Python calls to 248. Commit `3d9e213` added zero-semantics-change fast paths, cutting Python calls to **162** (`35.6 µs` in bisection run 3, **0.913** times the selected median or **0.909** times the full median of pre-rev-1 protocol 2, and `34.5 µs` in comparison protocol 6) while keeping pure immutable state machines intact. Future optimizations must keep all model-check, Lean, and vector invariants and verify with a new timed run.
+10. Repeat the speed tests after each SDK change. The [first diagnostic](../../benchmarks/comparison/speed-by-revision/README.md#results) counted 285 Python calls per exchange at revision 3 and 292 at revision 7.
+    The [third diagnostic](../../benchmarks/comparison/speed-by-revision/README.md#third-run) counted 162 at `3d9e213`. Do not assign the [twelve-case timing ratio](../NCP-2-EVIDENCE.md#e09-one-pipe-case-and-twelve-ratios) to a single call.

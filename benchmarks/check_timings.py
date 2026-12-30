@@ -58,7 +58,11 @@ def load(folder):
 
 
 def validate(plan, runs, folder):
-    count, commit, seed = PLANS[folder]
+    validate_schedule(plan, runs, folder, PLANS[folder])
+
+
+def validate_schedule(plan, runs, folder, design):
+    count, commit, seed = design
     require(len(runs) == count, "scheduled size")
     same([plan["blocks"], plan["worktree_clean"], plan["smoke"], plan["commit"]],
          [3, True, False, commit], "experimental scope")
@@ -83,7 +87,8 @@ def validate(plan, runs, folder):
         same([row["returncode"], row["attempt"], row["disturbed"]], [0, 1, False], "run status")
 
 
-def latency(runs, summary, family):
+def latency_table(runs, summary, family):
+    """Check the recorded statistics before applying study-specific decision rules."""
     multi = family == "multi-agent"
     comp = family == "comparison"
     field = "statistic_us" if comp or multi else "median_us"
@@ -127,8 +132,14 @@ def latency(runs, summary, family):
         for states in final.values():
             same(states["rust-rounds"], states["rounds"], "cross-host state")
         print("Rounds: 15 paired final digests match")
-    if not comp:
+    return table
+
+
+def latency(runs, summary, family):
+    table = latency_table(runs, summary, family)
+    if family != "comparison":
         return
+    target, field = summary["configurations"], "statistic_us"
     tests = summary["hypotheses"]
     for key, size in {"H1": 12, "H4": 10, "H5": 9, "R2": 9, "R3": 6}.items():
         pairs = tests[key]["comparisons"]

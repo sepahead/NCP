@@ -1,25 +1,22 @@
 # NCP 2 in plain words
 
-This guide explains NCP 2 for readers without a protocol background.
-The [specification](../spec/NCP-2.md) gives the exact normative definition. If this guide and the specification differ, the specification governs.
-NCP 2.0 is a release candidate at revision 8 of the specification. Tagging and package publication are owner actions.
+**A timeout is not a refusal.** Suppose a neural simulation advances 20 ms and the reply gets lost.
+A new call could advance the same network another 20 ms. The controller would use the wrong interval for its next decision.
+
+NCP 2 is a release candidate. The [specification](../spec/NCP-2.md) defines the rules. The [release record](release/NCP-2.0.0.md) lists the open checks.
 
 ## What NCP is for
 
-Closed-loop research couples independent programs: a simulated brain such as NEST, a simulated body or world, monitors, and recorders.
-The programs can run in separate processes. In a local test the two ends can also run on separate threads in one process.
-One program, the **client**, asks another program, the **owner**, to run one step and waits for the result.
-The [module map](NCP-2-MODULES.md) follows one observation from a neuron to two simulated worlds. It distinguishes the session owner from the application that controls a shared kernel.
+A **client** asks an **owner** to perform an operation. A NEST owner can advance a neural circuit.
+A separate CREBAIN owner can advance a simulated body. The application contract defines the data, units and effects of each operation.
 
-NCP defines how requests and results travel between programs.
-NCP guarantees four properties:
+Under the [exchange assumptions](../spec/NCP-2.md#77-properties), the owner starts each wire request numbered above zero **at most once**.
+The client can receive a verdict about that request, not about another request for the same action.
+Execution means the operation started. It does not establish completion, persistence or delivery of the result to another program.
+If the client crashes, it may leave no verdict.
 
-- Under [section 7.7](../spec/NCP-2.md#77-properties), one positive-sequence wire request starts at most once. A new request can repeat a logical action.
-- The client always learns whether its step ran, did not run, or possibly ran.
-- Both sides detect damaged messages.
-- A session record shows which frames traveled and in which order.
-
-NCP does not interpret step contents. Each application defines its steps and data in its **contract**.
+Give each mutable simulation one writer. Keep the client under one driver until it has checked and published the result.
+Use independent sessions for independent simulations. The [module map](NCP-2-MODULES.md) shows how two worlds can use one observation.
 
 ## One step at a time
 
@@ -31,34 +28,52 @@ NCP does not interpret step contents. Each application defines its steps and dat
 </a>
 
 A **session** is one conversation between one client and one owner.
-It starts with `open`, in which the client names the application and its contract, and it ends with `close` or with a failure.
 
-The **identity** of a frame is its 32-byte digest as 64 lower-case hexadecimal characters.
-The digest covers every byte before the digest field, including padding. By default the sender uses
-SHA-256. In authenticated mode it uses HMAC-SHA-256 with a shared key.
-The exchange argument assumes that different frames in the run have different digests. The receiver must detect every changed frame. A digest alone cannot identify its sender. See the [assumptions](NCP-2-EVIDENCE.md).
+1. Send `open` with the application name, contract identity, requested frame limit and required features.
+2. Check the returned contract, limit and features before sending work. Stop if an essential feature is missing.
+3. Send one request. Wait for its reply before sending the next new request.
+4. Check the result against the contract and the expected state of the simulation.
+5. On a normal exit, send `close` and check its answer.
 
-Each request after `open` carries the identity of the last response that the client accepted.
-This is the client's **receipt**. With it, the owner knows that the client has the previous result, and it can let go of that result.
-NCP 1 sent the receipt as a separate message, so each step needed two round trips. NCP 2 needs one.
+Each accepted `open` has a fresh **nonce**. It distinguishes openings even if a delayed copy uses the same session identifier.
+Each new request after `open` names the last accepted response in `ack`.
+The owner can then release that reply. The acknowledgment needs no extra round trip.
 
-Each reply to an admitted request names its request. Each admitted request after opening names
-the preceding reply. Under the assumptions above the last such reply identifies this sequence
-of admissions. Rejected frames, retries and notices need separate records.
+A frame's **identity** is the 32-byte digest written as 64 lowercase hexadecimal characters.
+It covers the bytes before the digest, including padding. The default is SHA-256. Authenticated mode uses HMAC-SHA-256 with a shared key.
+
+Both endpoints must follow the rules. The guarantees require:
+
+- detection of changed frames, or a binding that delivers unchanged bytes,
+- authenticated frames or a link limited to the two endpoints,
+- distinct digests for distinct frames in these runs,
+- a different nonce for every opening, including after a restart.
+
+A plain digest does not identify a sender. An unchecked local receiver relies on its link for integrity.
+Each admitted request after `open` names its preceding reply. Each reply to an admission names its request.
+The last such reply identifies that chain, not every arrival, rejection or retry.
 
 ## What a response tells the client
 
-| Outcome | Meaning | What happens next |
+The table concerns a **step**. First check that the response belongs to this request.
+
+| Response | Did this step start? | Next action |
 | --- | --- | --- |
-| `ok` | For a step, the owner started the exact request once and returned a result. An `open` can be accepted more than once. | The session continues unless the operation was `close`. |
-| `declined` | The owner admitted this request and kept the reply. This request never executes. The body is invalid (`body_invalid`), the state prevents the action (`conflict`), or the operation is unknown (`unknown_op`). | The client can send a new request with the next number. An optional reason can guide that choice. |
-| `rejected` | The owner rejected this frame. For `open` it created no session. For a later request an earlier copy may already have run. | For the latter case the client ends the session and reports possible execution. |
-| `ended` | The session cannot continue. The code says whether the request ran, did not run, or possibly ran. | Reconcile any uncertain start before issuing a new action. |
+| `ok` | Yes. The reply contains a result. | Check the result before using it. |
+| `declined` | No. The owner admitted the request but will never execute it. | Correct the cause. Use the next number for a new request. |
+| `rejected` | Unknown. The owner refused this frame. An earlier copy could have run. | End the session. Reconcile the state. |
+| `ended` with `result_too_large` | Yes. The result exceeded a size limit. | End the session. Do not repeat the step to fetch the result. |
+| `ended` with a valid `shutdown` or `bad_frame` for this request | No. See the binding rule below. | End the session. |
+| Other `ended`, final timeout or lost connection | Unknown. | Stop. Reconcile the state before another action. |
 
-"Possibly executed" means that the client cannot know whether the step ran: the owner failed during the step, the connection broke before the response arrived, or the owner forgot the session.
-In a session, at most one call can be in this state, and it is always the last one.
+A rejected `open` is different. The client has not opened a session. Use a fresh identifier for a corrected `open`.
+A delayed copy of `open` can create another opening. It must not cause an irreversible application action.
 
-A delayed copy of `open` can reopen a lost session. Another program can also use its identifier. Both cases can lead to rejection after opening. A new nonce prevents a later request from the old opening from being admitted in the new one.
+For a decline, use the code and any known `ncp.reason`, not the human text in `detail`.
+At most one request per session can have an unknown verdict. It is the last request.
+
+**An unusable result does not reverse a start.** For example, a population count can have the correct type but refer to the wrong interval.
+Stop that loop. Do not use the old clock or replace the missing observation with zero.
 
 <a href="diagrams/ncp2-verdicts-light.svg">
 <picture>
@@ -69,22 +84,20 @@ A delayed copy of `open` can reopen a lost session. Another program can also use
 
 ## When something goes wrong
 
-| What happens | What NCP 2 does | What the client learns |
-| --- | --- | --- |
-| A frame fails the digest check | The receiver discards it. A bad frame ends a byte-stream session. | The bad frame causes no execution. A damaged reply can follow a successful step. |
-| A request or reply is lost on Zenoh | The client can resend the same bytes within the retry limit. If this request is the last one admitted and the owner still holds the opening, it repeats its saved reply. | The first copy may have run. With no valid reply after the final wait the client reports possible execution and stops. |
-| An identical copy arrives while the owner still holds its reply | The owner returns the kept reply. | It does not call the application again. |
-| A request arrives after a later admission in the same opening | The owner rejects it as stale. | This copy did no work. The original may have run. |
-| An error occurs during validation or execution | A responding owner can send `ended` with the code `owner_failure`. A crash can prevent any reply. | The step possibly ran. |
-| The owner lost the opening | Within 65,536 bytes an otherwise valid step can get `ended` with `session_expired`. A larger frame can be dropped on Zenoh or end the byte stream. | The original possibly ran. A fresh nonce keeps its delayed copies out of the new opening. Sending a **new** request can repeat the effect. |
-| The owner stops before admitting a step | It returns `shutdown`. | A valid reply bound to the step rules out a start. |
-| The connection breaks | The session ends. | The request without a response possibly ran. |
-| A result is larger than the session allows | The owner answers `ended` with the code `result_too_large`, the size and the limit. | The step ran. Its result was too large to send. |
+| Failure or repetition | Rule |
+| --- | --- |
+| Lost reply on a retrying link | Resend only the same bytes within the retry budget, on the same live opening. |
+| Duplicate of the last admitted request | While the owner holds the reply, it returns those bytes. It does not call the application again. |
+| Duplicate during execution | The owner must finish retaining the reply or discard the opening before it can admit more work. |
+| Older request after a later admission | `seq_stale` rejects the copy, not the original operation. |
+| Validation or execution failed | `owner_failure` cannot tell the client which phase failed. A crash may leave no reply. |
+| Owner lost the opening | An otherwise valid step can get `session_expired` within the 64 KiB opening limit. Larger frames can be dropped or end the connection. |
+| Damaged reply | The receiver may discard it after the owner has already started the step. |
 
-A pipe or socket can deliver a notice that names no request. The client can rule out
-a start only for `bad_frame` or `shutdown` when the session and the identity of the
-last reply match its pending request. Otherwise it reports possible execution.
-Zenoh clients ignore notices that name no request. See [rule 7.6.2](../spec/NCP-2.md#76-client-rules).
+A byte stream can carry a `bad_frame` or `shutdown` notice that names no request.
+It rules out a start only if the protocol, session and previous reply bind it to this pending request.
+Otherwise the client must keep the outcome unknown. Zenoh ignores notices without a request name.
+See [rule 7.6.2](../spec/NCP-2.md#76-client-rules).
 
 <a href="diagrams/ncp2-outcomes-light.svg">
 <picture>
@@ -93,12 +106,9 @@ Zenoh clients ignore notices that name no request. See [rule 7.6.2](../spec/NCP-
 </picture>
 </a>
 
-The [Lean model](../formal/README.md) covers selected rules under explicit assumptions.
-The [checks](#how-we-know-that-it-works) also test the two implementations.
-
-The owner checks each frame in a fixed order. The first applicable exit determines its action.
-For example, the owner can still repeat its last reply after a close. It checks the sequence
-number and request identity before it checks whether the session has ended.
+The owner applies [section 7.3](../spec/NCP-2.md#73-owner-rules) in order and stops at the first applicable exit.
+For example, it checks for an exact duplicate before checking whether the session ended.
+It can therefore replay a retained `close` reply without reopening the session.
 
 <a href="diagrams/ncp2-ladder-light.svg">
 <picture>
@@ -109,15 +119,17 @@ number and request identity before it checks whether the session has ended.
 
 ## Large data
 
-A message can carry arrays of numbers, such as the neurons and times of spikes, as binary **attachments** next to its text part.
-A program can read an attachment in place, without converting it.
-The client chooses the largest message size of a session when it opens it: from 64 KiB to 64 MiB, and 1 MiB by default.
-NCP 1 had a fixed limit of 64 KiB, and a result above it stopped the run.
+The largest frame during `open` is 64 KiB. The client requests a limit from 64 KiB to 64 MiB.
+The default request in the SDKs is 1 MiB. The session uses the smaller of the request and the owner's maximum.
+The limit covers the **whole frame**. The JSON region also has its own 1 MiB limit.
+
+Use binary **attachments** for numeric arrays. For example, store neuron identifiers, grid steps and spike offsets separately.
+The [NEST example](NCP-2-NEST.md#preserve-a-spike-between-grid-points) shows why rounding an offset can change a spike time.
 
 <a href="diagrams/ncp2-frame-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/ncp2-frame-dark.svg">
-  <img src="diagrams/ncp2-frame-light.svg" alt="A frame drawn as four parts in a row: a 12-byte header, the JSON text, the attachments, and a 32-byte SHA-256 digest, with the byte offsets 0, 12, 12 + J, and 12 + J + A. A card under each part explains it, and a note explains why one fingerprint protects the whole frame.">
+  <img src="diagrams/ncp2-frame-light.svg" alt="A frame drawn as four parts in a row: a 12-byte header, the JSON text, the attachments, and a 32-byte digest, with the byte offsets 0, 12, 12 + J, and 12 + J + A. A card under each part explains it, and a note explains why one fingerprint protects the whole frame.">
 </picture>
 </a>
 
@@ -130,16 +142,14 @@ It does not prove that these messages will never arrive. The subscriber drops la
 It can miss a lost final message. On joining or after losing state it cannot check the prefix.
 There is no automatic replay. Use a separate freshness rule when old readings can cause harm.
 
-The frame format is common to the bindings. The rules for damaged frames, retries and disconnection depend on the binding.
-A [checked call stream](design/checked-calls.md) is a queue of requests, not a stream of publications.
-Each item waits for the previous answer. Cancellation can remove a waiting item, not undo a callback.
-The owner issues the deadline for the opening on its monotonic clock. Expiry can prevent admission, not bound completion.
-A Zenoh response timer starts after each send. Ignored messages and time awaiting another channel consume that same budget.
+A [checked call stream](design/checked-calls.md) is a bounded queue of requests, not a publication stream.
+The bound includes active and waiting work. Cancel only a waiting item. Cancellation cannot undo a callback.
+The owner checks one lease for the opening on its own monotonic clock.
+At equality the grant has expired. The check gates admission, not completion. The caller's response timer is separate.
 
-When several simulated robots need one observation, [route the result](../python/examples/topology.md) rather than calling the same kernel repeatedly.
-If two inputs affect one joint, decide how to combine them in a fixed order before advancing the body once.
-The [route selector](../bindings/iceoryx2/README.md) can choose shared memory or another eligible link before opening a session.
-It cannot move a pending call to a different link.
+If several worlds need the same observation, [route one result](../python/examples/topology.md). Do not call the same kernel once per world.
+For several inputs to one part, combine them in a fixed order. Advance the world once.
+The [route selector](../bindings/iceoryx2/README.md) can choose an eligible link before `open`. Never move a pending call to a different link.
 
 <a href="diagrams/ncp2-bindings-light.svg">
 <picture>
@@ -150,17 +160,20 @@ It cannot move a pending call to a different link.
 
 ## Records that can be checked
 
-A program can keep a **transcript** of a session: every frame that it sent and received, in order.
-It writes each frame to the transcript before it sends it, so the transcript holds every request that the other program may have carried out.
-With a complete record the verifier checks identities, sequence numbers and links.
-A log of a send attempt does not establish delivery or execution. A person who can
-replace a complete unauthenticated record can also replace the reference digests.
-Keep a trusted final digest and a record of what the owner actually did.
+A **transcript** is an optional local record. The recorder writes an outgoing frame **before** sending it.
+It records an incoming frame after receiving the whole frame. A failed send stays in the record.
+A recorded reply can also be lost between the recorder and the client, as in the [two-world example](../benchmarks/application-loop/RESULTS.md).
 
-One identifier can appear on two connections. Use `ncp verify --json` to inspect each opening.
-On the owner side every observed opening must close. A client follows only its selected opening.
-A late, different answer to `open` can show another chain, even though the client never used it.
-Old version 1 recordings can lack a nonce. This is a file-format exception, not permission for a live peer to omit one.
+With the Python SDK installed, run `python3 -m ncp verify FILE --json`. For an authenticated file, also supply `--key-file PATH`.
+The verifier checks recorded bytes, links, sequence and direction. A closed recording can contain an incomplete session.
+A complete session requires its answers and a successful close on each applicable opening, with no session protocol problems.
+The owner record includes all its successful openings. A client follows only its selected opening.
+
+Only a version 1 recording can omit `nonce`, and only with one distinct successful `open` response for that session identifier.
+An explicit `null` is not an omission. Live peers must always supply the nonce.
+
+Keep the final digest and application evidence separately. Consistency does not prove delivery, execution or a particular physical connection.
+Without authentication, someone who can replace the file can replace its digests too.
 
 <a href="diagrams/ncp2-transcript-light.svg">
 <picture>
@@ -171,25 +184,29 @@ Old version 1 recordings can lack a nonce. This is a file-format exception, not 
 
 ## Steps of a simulation
 
-A simulation step changes state that outlives the session, so a lost session leaves a question: did the last step run?
-The [Lockstep profile](../spec/NCP-2-LOCKSTEP.md) numbers steps with ticks. One opening
-at a time can advance the clock. A term counts transfers of control. An `open` reports
-the clock. To take control, send `ncp.lockstep.take` with the current term and check
-that the returned term increased by one. The owner now refuses old steps.
+The [Lockstep profile](../spec/NCP-2-LOCKSTEP.md) gives one opening permission to advance the clock.
+`open` reports the clock. **It does not transfer control or decide recovery.**
 
-Suppose the clock showed tick 40. The client asked for tick 41 but lost the reply.
-Open a new session with a new identifier and take control **after** the loss.
-Only the successful take can give the recovery verdict.
+Suppose a client knows tick 40 and loses the reply for tick 41.
 
-- If it shows tick 41 and the identity of this request, the step started.
-- If it shows tick 40 with the same state digest, previous request identity and history
-  identity that the client knew, the step did not start and cannot start later.
-- Otherwise keep the result uncertain. Another controller could have moved the clock.
+1. Stop sending on the old opening.
+2. Open a new session with a fresh identifier. Require Lockstep revision 5 and permission to take control.
+3. Send `ncp.lockstep.take` with the reported term after the loss. Check that the successful response increments the term by one.
+4. Use only that successful `take` response to decide what happened.
 
-Rule 5.7 is essential. Restore the tick, state digest and previous request together with
-the matching application state. Give the clock a new history identity unless you know
-that no step started after the save. Even a failed step counts. The previous clock alone
-cannot supply that evidence. See [the two histories](NCP-2-EVIDENCE.md).
+| Clock in the response | Decision about the missing step |
+| --- | --- |
+| Tick 41 and the exact request identity | It started. This does not prove completion. |
+| Tick 40, the exact previous state digest, previous request identity and same history | It never started, provided the restart rule holds. |
+| Anything else | Keep the outcome unknown. Another writer may have moved the clock. |
+
+**Restart rule.** A monitor can still see tick 40 while step 41 is running.
+Use [`try_checkpoint`](../spec/NCP-2-LOCKSTEP.md#71-checkpoint-procedure-informative) to copy application state and its clock together between transitions.
+Fence the old owner. Preserve the history only with evidence that the saved prefix includes every start, even failed or unfinished ones.
+Otherwise use a fresh history. Never restore the opening.
+
+For several clients sharing a world, [Rounds](../spec/NCP-2-ROUNDS.md) collects inputs and orders them by member.
+The [optional receipt lookup](NCP-2-ROUND-RECEIPTS.md) can recover a retained result. A missing entry cannot prove that a request never ran.
 
 <a href="diagrams/ncp2-lockstep-light.svg">
 <picture>
@@ -210,8 +227,10 @@ counts also hid repeated cell trains. These are different links and different te
   <img src="figures/ncp2/ncp2-reply-boundaries-light.svg" alt="The average spike count changes over twenty replies. Moving a spike from reply 12 to 13 changes a seven-spike decision even though the total stays 38. Voltage samples first appear in reply 2." width="1050">
 </picture>
 
-In [comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6) (15 December 2026, commit `c07127c`), one small call (0 spikes per call, ~16 B) over a pipe took **9.7 µs** in Rust and **34.5 µs** in Python on one Apple M4 Max laptop.
-NCP 1.0.1 took 37.2 µs in Rust and 473.6 µs in Python. For the twelve pairs of pipe measurements up to 1,788 spikes (21 KiB), the ratio of the older median to the new median ranged from **3.84 to 152**. The implementations differ in more than the protocol.
+The following timings describe **revision 7, not RC8**, on one Apple M4 Max laptop.
+[Comparison protocol 6](../benchmarks/comparison/README.md#results-of-protocol-6) at `c07127c` measured a checked pipe round trip with no spikes.
+The medians were 9.7 µs for Rust and 34.5 µs for Python. NCP 1.0.1 took 37.2 and 473.6 µs, respectively.
+The older programs also used different implementations. These ratios do not isolate the cost of the wire format.
 
 <a href="../benchmarks/comparison/results-6/figures/versions_light.svg">
 <picture>
@@ -220,9 +239,13 @@ NCP 1.0.1 took 37.2 µs in Rust and 473.6 µs in Python. For the twelve pairs of
 </picture>
 </a>
 
-Coupled to NEST on the December 2026 SDKs ([NEST protocol 6](../benchmarks/nest-campaign/README.md#in-short-protocol-6-and-content-protocol-5-december-2026-sdks), commit `93fa84a`, 774 of 774 runs, 0 disturbed), an exchange after each 1 ms step added **23.3 to 34.0 µs** with a Rust host and **46.9 to 66.5 µs** with a Python host.
-NCP 1.0.1 added 216.2 to 245.0 µs with Rust and 487.1 to 521.3 µs with Python. A raw round trip without a protocol took 7.5 to 11.2 µs.
-At the 99th percentile, NCP 2 added at most 74.3 µs with Rust and 97.5 µs with Python. NCP 1.0.1 added up to 327.6 µs and 621.7 µs. Each value is the median of three repeated blocks.
+[NEST protocol 6](../benchmarks/nest-campaign/README.md#in-short-protocol-6-and-content-protocol-5-december-2026-sdks) at `93fa84a` measured time outside owner work after each 1 ms step.
+For six Brunel settings without returned spike arrays, the medians ranged from 23.3 to 34.0 µs with a Rust host.
+They ranged from 46.9 to 66.5 µs with a Python host.
+
+Returning full spikes asks a different question. With 10,000 neurons and 5 ms steps, the Rust host missed its 150 µs wall-time target.
+The difference from direct stepping was 264.0 µs per exchange.
+Time outside owner work was 130.7 µs. [Passing the second test does not reverse the first result](NCP-2-EVIDENCE.md#e07-two-nest-timing-questions).
 
 <a href="../benchmarks/nest-campaign/results-6/figures/overhead_light.svg">
 <picture>
@@ -231,11 +254,13 @@ At the 99th percentile, NCP 2 added at most 74.3 µs with Rust and 97.5 µs with
 </picture>
 </a>
 
-One host can also call many owners at once ([multi-agent protocol 2](../benchmarks/multi-agent/README.md#results-of-protocol-2-december-2026-sdks), commit `93fa84a`, 390/390 runs). Calling 256 owners and reading all 256 answers took **1.03 ms** in Rust (`call_all`, or **644.5 µs** with 8 threads each running `call_all`) and **2.98 ms** in Python. NCP 2 sends all requests before it reads the first response.
-When 64 agents shared one world in rounds, one round took **749.5 µs** on the Rust `Rounds` owner (**3.60x faster** than Python `Rounds` at 2.70 ms, and **2.20x faster** than unordered Python arrival). Every agent received the same result, and Rust and Python `Rounds` produced the exact same 64-hex SHA-256 final state.
+[Multi-agent protocol 2](../benchmarks/multi-agent/results-2/summary.md) at `93fa84a` measured two different arrangements:
 
-The [README benchmark section](../README.md#ncp-2-benchmarks-speed-lag-and-correctness) collects the main tables. The [comparison benchmark](../benchmarks/comparison/README.md), [equivalent-semantics baseline](../benchmarks/equivalent-baseline/README.md), [Zenoh benchmark](../benchmarks/zenoh-benchmark/README.md), [NEST campaign](../benchmarks/nest-campaign/README.md), and [multi-agent benchmark](../benchmarks/multi-agent/README.md) list every value, block range, and limit.
-Every campaign fixed its protocol with a SHA-256 digest before its runs.
+- **256 independent owners without artificial delay.** `call_all` took 1.03 ms in Rust and 2.98 ms in Python. Eight Rust workers took 644.5 µs.
+- **64 members of one world.** A round took a median of 749.5 µs in Rust and 2,697.1 µs in Python. Both programs produced the same final state digest.
+
+These measurements are not a comparison of thread counts inside NEST.
+The [README tables](../README.md#ncp-2-benchmarks-speed-lag-and-correctness) include tail times. The [revision diagnostic](../benchmarks/comparison/speed-by-revision/README.md) was exploratory.
 
 ## How NCP 2 compares with other tools
 
@@ -246,17 +271,19 @@ Every campaign fixed its protocol with a SHA-256 digest before its runs.
 </picture>
 </a>
 
-| Tool | What it is for | Measured here (Protocol 6, commit `c07127c`) | What NCP 2 adds |
-| --- | --- | --- | --- |
-| gRPC | General calls between programs over HTTP/2 | In Rust, 35.1 µs over Unix socket and 47.6 µs over TCP (0 spikes/call). NCP 2 took 9.7 µs over a pipe and 25.2 µs over TCP. | At-most-once execution on retries, truthful verdicts after failure, per-frame SHA-256 checks, and hash-chained transcripts |
-| ZeroMQ, HTTP/1.1, Zenoh | Messages and queries between programs | In Python, 56.4 to 76.8 µs for 0 spikes/call. NCP 2 took 34.5 µs over a pipe. | The same four built-in guarantees |
-| MUSIC | Spike exchange between simulators inside one MPI job | In this NEST build, exact spikes only with 1 NEST thread. With T threads, only 1 channel in T carried its exact spike train. | Exact spikes with any thread count across separate processes |
+Use the same link, payload, integrity check and recovery rules before drawing a conclusion.
+[NCP 2 compared with other tools](design/NCP-2-COMPARISON.md) distinguishes measured programs from descriptions of other systems.
+A transport echo is not a full neurorobotics workload.
 
-The [comparison document](design/NCP-2-COMPARISON.md) also compares NCP 2 with HBP/EBRAINS platforms (NRP-core, TVB–NEST co-simulation, NEST Server), Blue Brain tools (ZeroEQ, SONATA, CoreNEURON), Arbor, PyNN, and co-simulation standards (FMI 3.0, DCP, HELICS, HLA), and lists what NCP 2 omits.
+In the earlier Python TCP tests, NCP took 47.8 µs and plain ZeroMQ took 63.0 µs without spikes.
+At 1 MiB per reply, NCP took 898.6 µs. ZeroMQ took 181.9 µs without the added digest and 929.2 µs with it.
 
-These values come from one Apple M4 Max laptop. At 1 MiB per reply over TCP, Python NCP 2 took 898.6 µs. ZeroMQ took 181.9 µs without the added digest and 929.2 µs with it.
-With added SHA-256 checks on the other programs, the selected same-link comparisons for Rust (R2) and Python (R3) held for 0, 127 and 1,788 spikes. The broader comparison H5 and its replication R1 failed. [Block data](NCP-2-EVIDENCE.md)
-Revision 3 slowed Python small calls when it introduced pure immutable state machines. The December 2026 optimization (`3d9e213`) cut Python function calls per exchange from 292 to 162, with a lower median than the early baseline in this test, both before and after the exclusion of seven runs with a second parse ([speed bisection](../benchmarks/comparison/speed-by-revision/README.md#third-run)).
+With matching link types and added SHA-256, the selected comparisons against gRPC and Zenoh held for Rust and against gRPC for Python.
+The broader tests H5 and R1 failed. At 1,788 spikes, HTTP beat Python NCP over a pipe in two of three blocks.
+See the [block data](NCP-2-EVIDENCE.md#e06-incorrect-published-percentiles).
+
+For precise spikes or electrical coupling, start with the [required observations](NCP-2-NEST.md), not a transport ranking.
+The tested MUSIC paths did not use NCP. A mismatch on one installation does not establish a limit of MUSIC.
 
 <a href="../benchmarks/comparison/results-6/figures/integrity_light.svg">
 <picture>
@@ -267,23 +294,22 @@ Revision 3 slowed Python small calls when it introduced pure immutable state mac
 
 ## How we know that it works
 
-The original model and revision 7 measurements below have different scopes. The [operational checks](../formal/COVERAGE.md) add the staged owner, concurrent openings, checkpoint and optional API decisions.
+Each check answers a different question:
 
-- **Proofs.** The [48 protocol claims and six further results](../formal/README.md) concern models. They use only `propext`, `Classical.choice` and `Quot.sound` among axioms. The fresh checker replays `AllProofs`. Each of 51 selected model changes affects its target proof. Rule 5.7 still requires evidence before retaining a history after restart.
-- **Bounded models.** The [bounded searches](../model/README.md) check Python core (5,150,954 states), Lockstep (565,424 with one fault or 13,621,815 with two) and Rounds (1,862). The compiled Rust search covers 35,947 core states with up to three faults. Separate Rust checks cover eight Lockstep assertions and eight Rounds examples.
-- **Real SDKs against the proved model.** Python and Rust owners match the compiled Lean model on **20,000** random traces (159,841 requests, 10/10 self-test defects caught). Twenty-four client and transcript oracle checks pass across Python and Rust ([`formal/ORACLE.md`](../formal/ORACLE.md)).
-- **Shared tests and differential fuzzing.** Rust and Python pass the same conformance vectors. Every specification requirement maps to its checks in `conformance/requirements.json`. Differential fuzzing compares both decoders on **200,000** random and damaged frames with zero differences ([`conformance/`](../conformance/README.md)).
-- **Fault trials.** Protocols 10 to 12 have 9,690 trials. Of these, 360 tested the owner after a client died. Of 9,330 step schedules, 841 have no step report. The logs show 3,611 starts for 4,296 uncertain steps and no contradictory verdict in the recorded cases. Nine separate long runs have 6.6 million calls. [Counting rules](NCP-2-EVIDENCE.md)
-- **NEST.** At `c07127c` each of two hosts matched 33,082,902 reference spikes and 86,356,800 voltage samples in 216 trials. In 5,071,542 reference spikes the offset bits differed from positive zero. The test compared whole runs with multiplicities. It did not check which reply carried each event. [Reference and limits](NCP-2-EVIDENCE.md)
+- **Models.** Lean checks [48 protocol claims and six projection results](../formal/README.md), plus [20 operational claims](../formal/COVERAGE.md). These are not proofs of the SDK binaries.
+- **Implementations.** Both owners matched the [compiled model](../formal/ORACLE.md) on 20,000 generated traces. Client and recording checks use separate cases.
+- **Coverage.** The [state searches](../model/README.md) have finite bounds. The [conformance map](../conformance/requirements.json) distinguishes tests from assumptions and gaps.
+- **Failure.** The [historical fault studies](NCP-2-EVIDENCE.md#e05-denominators-in-fault-tests) included 9,690 trials, not 9,690 observed step outcomes. The retained logs show 3,611 starts among 4,296 uncertain step reports.
+- **Application.** The [RC8 study](../benchmarks/nest-campaign/gap-owner/README.md) compared each returned event with direct NEST, including its first read. The earlier [whole-run test](NCP-2-EVIDENCE.md#e08-which-event-was-available) could miss a correct event in the wrong reply.
 
 ## What NCP 2 does not do
 
-- It does not check what a result means. Units, value ranges, and clocks belong to each application's contract.
-- Without a key, it does not prove who sent a message. With a key that both sides share, every frame carries an HMAC that only a holder of the key can make. Pipes and local sockets rely on the operating system's access control. Across untrusted networks, TLS with certificates on both sides, or the [Zenoh binding](../bindings/zenoh/README.md) with mutual TLS and access control, is needed. Commands to physical machines need their own signed authority and independent safeguards. These simulations do not install Haldir or authorize an actuator.
-- It does not make several owners agree on one decision. The [design record](design/NCP-2-DESIGN.md#11-coordination-across-sessions) explains which patterns work across sessions and which need other tools.
-- A session does not survive an owner crash. [Lockstep recovery](#steps-of-a-simulation)
-  can resolve some uncertain starts. It cannot reconstruct a lost output or undo a step.
-- Streams do not guarantee delivery.
+- NCP can check a schema. The application must still check units, time, roster and the meaning of each result.
+- A shared key identifies a key holder, not a particular person. It does not make a message fresh.
+  Use [authenticated links and access controls](../SECURITY.md) on untrusted networks. Physical commands require separate authority and independent safeguards.
+- No exchange can roll back another owner's step. See [coordination across sessions](design/NCP-2-DESIGN.md#11-coordination-across-sessions).
+- A session cannot survive an owner crash. [Lockstep](#steps-of-a-simulation) can resolve some starts. It does not reconstruct lost output.
+- Publication streams do not guarantee delivery.
 
 ## Words used here
 
@@ -293,13 +319,13 @@ The original model and revision 7 measurements below have different scopes. The 
 | Owner | The program that runs the requests of a session. |
 | Session | One conversation between one client and one owner, from `open` to its end. |
 | Message, frame | One request, response, or stream message, as bytes. |
-| Identity, fingerprint | The SHA-256 digest of a message's exact bytes. |
+| Identity, fingerprint | The SHA-256 digest or HMAC-SHA-256 of the frame bytes before its digest field. |
 | Receipt | The identity of the last response, carried by the next request. The specification calls it `ack`. |
 | Contract | A document in which an application describes its steps and data. NCP compares contracts by their identity. |
-| Declined | The owner kept the request and did not run it. It never runs. |
+| Declined | The owner kept its reply. The request did not start and never will. |
 | Nonce | A random value that the owner draws for each opening of a session. It makes the chains of two openings different. |
-| Possibly executed | The client cannot know whether the step ran. |
-| Transcript | A file with every message that one program sent and received. A message is written to it before it is sent, so a transcript holds every request that the other program may have carried out. A verifier checks its fingerprints and its chain. |
+| Possibly executed | Available evidence does not establish whether the step started. |
+| Transcript | A local record of attempted sends and complete receives. Its chain can be checked offline. |
 
 ## Read more
 

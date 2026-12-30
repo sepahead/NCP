@@ -269,6 +269,10 @@ DESCRIPTIONS = {
         "Spike trains recorded by NEST and received through MUSIC",
         "One build repeated entire spike trains with multiple threads. At four threads only 250 of 1,000 channels matched the recorder. This link did not use NCP.",
     ),
+    "ncp2-gap-voltage": (
+        "A gap junction shifted spikes without changing their count",
+        "With 230 pA into cell 1 the last spike moved from 92.3 to 95.8 ms. Cell 2 did not spike. Its maximum voltage change was 1.606 mV at 96.5 ms. NEST 3.11.0 ran both cells in one kernel with two threads.",
+    ),
     "ncp2-reply-boundaries": (
         "Why a spike must arrive in the correct reply",
         "Both clients matched the observed device reads. Moving one spike from reply 12 to 13 in a constructed example changes the decision but not the total.",
@@ -1233,6 +1237,105 @@ def historical_controls() -> dict:
     return dict(full_python_ratio=ratio, starts=starts)
 
 
+def electrical_data() -> dict:
+    """Plot a held-out input and the registered sensitivity endpoint, not a synthetic trace."""
+    study = ROOT / "benchmarks" / "nest-campaign" / "gap-owner"
+    sys.path.insert(0, str(study))
+    import replay
+
+    if Path(replay.__file__).resolve() != study / "replay.py":
+        raise RuntimeError("incorrect G1 reader")
+    replay.hashes()
+    sessions = set()
+    with replay.gap_archive() as archive, TemporaryDirectory() as directory:
+        cases = [replay.electrical(archive, "3.11.0", spec, sessions, Path(directory))
+                 for spec in replay.settings()]
+    replay.comparison(cases)
+    selected = [(row, arms) for row, arms in cases if row["threads"] == 2]
+    result, arms = selected[-1]
+    if result["drive_pA"] != 230 or result["seed"] != 20261295:
+        raise ValueError("expected the last reserved current")
+    sample = {"summary": [row for row, _ in selected], "result": result}
+    for name in ("disconnected", "stepped"):
+        spikes = [s / 10 - replay.f64(b) for _, _, s, b in arms[name][0]]
+        sample[name] = spikes, replay.values(arms[name], 2)
+        if len(spikes) != 6 or len(sample[name][1]) != 990:
+            raise ValueError("incorrect meter coverage or spike count")
+    return sample
+
+
+def fig_electrical(theme: dict[str, str], data: dict) -> plt.Figure:
+    g = data["electrical"]
+    fig = plt.figure(figsize=(12.8, 7.1))
+    add_header_footer(
+        fig, theme, "NCP 2 RC8   /   electrical coupling   /   NEST 3.11.0   /   two threads in one kernel",
+        "Six spikes in each run, at different times",
+        "At 230 pA, the last spike shifted from 92.3 to 95.8 ms. Both NCP owners matched direct NEST at every read.",
+        "G1   ·   A–C: held-out input, seed 20261295   ·   A: follow-up observation   ·   D: five paired inputs   ·   No speed or solver accuracy claim.",
+    )
+    gs = fig.add_gridspec(2, 2, top=.803, bottom=.161, left=.105, right=.966,
+                          width_ratios=[1.98, 1], height_ratios=[.75, 1.25], hspace=.58, wspace=.235)
+    ax = fig.add_subplot(gs[0, 0])
+    voltage = fig.add_subplot(gs[1, 0])
+    for plot in (ax, voltage):
+        style_axes(plot, theme, "x")
+        plot.set_xlim(0, 100)
+        plot.set_xticks(np.arange(0, 101, 10))
+    ax.set_title("A    Cell 1 spike times (ms)", fontsize=11, loc="left", weight="bold", pad=9)
+    ax.set(yticks=[1, 0], yticklabels=["No junction", "Connected"], ylim=(-.65, 1.65))
+    ax.set_xticklabels([])
+    voltage.set_title("B    Cell 2 never spiked, but its voltage changed", fontsize=11, loc="left", weight="bold", pad=9)
+    voltage.set(xlabel="Simulated time (ms)", ylabel="Membrane voltage (mV)", ylim=(-69.86, -67.55))
+    voltage.set_yticks([-69.6, -69.2, -68.8, -68.4, -68.0])
+    direct, coupled = g["disconnected"][0], g["stepped"][0]
+    for first, last in zip(direct, coupled, strict=True):
+        ax.plot([first, last], [.80, .20], color=theme["axis"], lw=1.2)
+    for arm, y, color, style, label in (("disconnected", 1, theme["blue"], "--", "No junction"),
+                                       ("stepped", 0, theme["teal"], "-", "Connected")):
+        times, values = g[arm]
+        ax.vlines(times, y - .20, y + .20, color=color, linewidth=3)
+        for time in times:
+            ax.text(time, y + (.30 if y else -.30), f"{time:.1f}", ha="center",
+                    va="bottom" if y else "top", color=color, fontsize=9, weight="bold")
+        voltage.plot(np.arange(1, len(values) + 1) / 10, values, style, color=color, lw=1.8, label=label)
+    voltage.legend(loc="upper left", ncols=2, frameon=False, fontsize=9)
+    peak = g["result"]["peak_step"]
+    voltage.annotate(f"Peak at {peak / 10:.1f} ms", xy=(peak / 10, g["stepped"][1][peak - 1]),
+                     xytext=(70, -67.76), arrowprops=dict(arrowstyle="->", color=theme["ink2"]),
+                     fontsize=9, color=theme["ink2"], ha="left")
+    diagram = fig.add_subplot(gs[0, 1])
+    diagram.set_title("C    NEST solves the coupling", fontsize=11, loc="left", weight="bold", pad=9)
+    diagram.set(xlim=(0, 10), ylim=(0, 5))
+    diagram.axis("off")
+    for x, cell, drive in ((1.6, "Cell 1", "230 pA"), (8.4, "Cell 2", "0 pA")):
+        diagram.add_patch(mpatches.FancyBboxPatch((x - 1.5, 1.75), 3, 2.63, boxstyle="round,pad=.05,rounding_size=.18",
+                                                 facecolor=theme["teal_soft"], edgecolor=theme["teal"], lw=1.15))
+        diagram.text(x, 3.54, cell, ha="center", va="center", fontsize=11, weight="bold", color=theme["teal"])
+        diagram.text(x, 2.5, drive, ha="center", va="center", fontsize=9)
+    for x, end, y in ((3.25, 6.75, 3.37), (6.75, 3.25, 2.72)):
+        diagram.annotate("", (end, y), (x, y), arrowprops=dict(arrowstyle="-|>", lw=1.4, color=theme["ink2"]))
+    diagram.text(5, .61, "Both directions · weight 0.5 each", color=theme["ink2"], ha="center", fontsize=9.6)
+    table = fig.add_subplot(gs[1, 1])
+    table.set_title("D    Peak voltage change in cell 2", fontsize=11, loc="left", weight="bold", pad=9)
+    table.set(xlim=(0, 1), ylim=(-.15, 6.6))
+    table.axis("off")
+    for x, label in ((.015, "Cell 1 (pA)"), (.565, "Peak (mV)"), (.975, "At (ms)")):
+        table.text(x, 5.97, label, ha="left" if x < .1 else "right", weight="bold", color=theme["ink2"], fontsize=9.3)
+    for i, row in enumerate(g["summary"]):
+        y = 5.11 - i * .9
+        table.axhline(y + .49, lw=.7, color=theme["border"])
+        if i == 4:
+            table.axhspan(y - .43, y + .43, color=theme["teal_soft"], zorder=-1)
+        labels = [str(row["drive_pA"]), f"{row['max_change_mV']:.3f}", f"{row['peak_step'] / 10:.1f}"]
+        for x, text in zip((.015, .565, .975), labels, strict=True):
+            table.text(x, y, text, va="center", ha="left" if x < .1 else "right", fontsize=10.5,
+                       color=theme["teal"] if i == 4 else theme["ink"], weight="bold" if i == 4 else "normal")
+    table.text(.015, .12, "Absolute difference from the no-junction run.", fontsize=8.6, color=theme["ink2"])
+    fig.text(.105, .069, "The meter reported through 99 ms of the 100 ms run.",
+             fontsize=9.0, color=theme["ink2"])
+    return fig
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "docs" / "figures" / "ncp2")
@@ -1246,6 +1349,7 @@ def main() -> None:
     from coverage_ncp2 import totals
     data = {
         "reply_sample": example(),
+        "electrical": electrical_data(),
         "coverage": totals(),
         "controls": historical_controls(),
         "music": music_data(),
@@ -1268,6 +1372,7 @@ def main() -> None:
         ("ncp2-nest-coupling", fig_nest),
         ("ncp2-music-trains", fig_music),
         ("ncp2-reply-boundaries", fig_replies),
+        ("ncp2-gap-voltage", fig_electrical),
     ]
 
     if set(DESCRIPTIONS) != {name for name, _ in generators}:

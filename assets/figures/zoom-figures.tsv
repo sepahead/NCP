@@ -1,5 +1,6 @@
 # base: https://raw.githubusercontent.com/sepahead/NCP/main/
 image	height	source	source_sha256
+ncp2-layouts.png	1370	docs/diagrams/ncp2-layouts-light.svg	5c5dcb48ab3bda9abac63ef3f71c014fedc5513a136815ada46bea2cc21cc2d9
 ncp2-why.png	1527	docs/diagrams/ncp2-why-light.svg	0939bd54763ada0a244a0b3486848aafd7915c0826a6edf5a0996d6ec158b4d9
 ncp2-architecture.png	1216	docs/figures/ncp2/ncp2-architecture-light.svg	a9beb48cb48497ce341d88b1d8a2865a313139997e045b55c6338d0955906688
 ncp2-latency-comparison.png	883	docs/figures/ncp2/ncp2-latency-comparison-light.svg	4383bdaf73ab2e4da39b209fed8ea3588bed5de44e895e29a9b506badbc618cc

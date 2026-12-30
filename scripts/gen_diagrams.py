@@ -35,7 +35,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
+import lzma
 import math
 import re
 import shutil
@@ -2165,7 +2167,124 @@ def ncp2_export() -> Canvas:
     return _finish(c, bottom)
 
 
+def ncp2_layouts() -> Canvas:
+    """The four routing cases, not four different wire formats."""
+    c = Canvas(
+        "ncp2-layouts", WIDTH, 1400,
+        "Four ways to connect simulation owners",
+        "Each kernel supplies one read. A host checks every required input in plan order before a world steps. "
+        "A shared read does not advance its source twice. One or two kernels drive one or two worlds. "
+        + NCP2_UNRELEASED,
+    )
+    top = header(c, "NCP 2   /   SIMULATION ROUTES", "Read each kernel once. Step each world once.")
+    c.text(MARGIN, top + 26, "Each kernel and world has one writer. Arrows show one tick. Feedback goes to the next tick.", LABEL)
+    width, height = (WIDTH - 2 * MARGIN - 32) / 2, 276
+    panels = (
+        (1, 1, "One to one", "One observation drives one world."),
+        (1, 2, "One to many", "Send the same observation to both worlds."),
+        (2, 1, "Many to one", "Combine A and B before advancing the world."),
+        (2, 2, "Many to many", "Each world combines A and B once."),
+    )
+    for i, (sources, targets, title, caption) in enumerate(panels):
+        x = MARGIN + (i % 2) * (width + 32)
+        y = top + 56 + (i // 2) * (height + 28)
+        key = f"layout-{i}"
+        box = c.node(key, Box(x, y, width, height))
+        c.shape("rect", x=x, y=y, w=width, h=height, rx=12, fill="card", stroke="rule", stroke_width=2)
+        c.text(x + 24, y + 41, title, TITLE, container=key)
+        c.text(box.right - 24, y + 41, f"{sources} : {targets}", CELL_HEAD, anchor="end", container=key)
+        c.text(x + 24, y + 247, caption, BODY, container=key)
+        host_key, mid = key + "-host", y + 134
+        host = c.node(host_key, Box(box.cx - 96, mid - 47, 192, 94), key)
+        c.shape("rect", x=host.x, y=host.y, w=host.w, h=host.h, rx=12, fill="tint", stroke="lapis", stroke_width=3)
+        c.text(box.cx, mid - 6, "Loop host", CELL_HEAD, anchor="middle", container=host_key)
+        c.text(box.cx, mid + 26, "Check A" if sources == 1 else "Check A and B", CELL, anchor="middle", container=host_key)
+        for left, count, accent in ((True, sources, "turquoise"), (False, targets, "bronze")):
+            for j in range(count):
+                label = "Kernel " + "AB"[j] if left else "World " + str(j + 1)
+                name = key + "-" + label.replace(" ", "-")
+                offset = 0 if count == 1 else (2 * j - 1)
+                cy = mid + offset * 41
+                side = c.node(name, Box(x + 24 if left else box.right - 190, cy - 30, 166, 60), key)
+                c.shape("rect", x=side.x, y=side.y, w=side.w, h=side.h, rx=8, fill="card", stroke=accent, stroke_width=3)
+                c.text(side.cx, cy + 9, label, CELL, anchor="middle", container=name)
+                a, b = (side.right, host.x) if left else (side.x, host.right)
+                stop, bend = mid + offset * 20, (a + b) / 2
+                points = [(a, cy), (b, stop)] if not offset else [(a, cy), (bend, cy), (bend, stop), (b, stop)]
+                if left:
+                    c.connector(name + "-read", points, name, host_key, accent)
+                else:
+                    c.connector(name + "-step", points[::-1], host_key, name, accent)
+    bottom = note(c, "stop", box.bottom + 32, "IF ONE REQUIRED REPLY IS MISSING",
+                  "Stop. A world may have advanced. A new session cannot undo that step.").bottom
+    return _finish(c, bottom)
+
+
+def precise_example() -> tuple[int, int, float]:
+    """Use the same measured event as the independent RC8 reader."""
+    source = ROOT / "benchmarks/nest-campaign/gap-owner/records/owners.jsonl.xz"
+    data = source.read_bytes()
+    if hashlib.sha256(data).hexdigest() != "03688ee83893ab249a1cf351d760ef1ace1263a582df306a7e1f6715b50c7635":
+        raise ValueError("unexpected precise-event archive")
+    with lzma.LZMAFile(io.BytesIO(data)) as stream:
+        case = json.loads(stream.readline(256 * 1024))
+    summary, arms = case["summary"], case["arms"]
+    if case["nest"] != "3.10.0" or [summary[k] for k in ("model", "seed", "threads", "interval_ms", "cells")] != [
+        "precise", 20261271, 1, 1, 128
+    ]:
+        raise ValueError("wrong precise-event case")
+    reads = arms["stepped"]["spikes"][:9]
+    if any(arms[k]["spikes"][:9] != reads for k in ("python", "rust")) or [len(r) for r in reads] != [0] * 8 + [6]:
+        raise ValueError("wrong spike reads")
+    (event,) = [row for row in reads[-1] if row[0] == 1]
+    return event[1], len(reads[-1]), struct.unpack(">d", bytes.fromhex(event[2]))[0]
+
+
+def ncp2_spike() -> Canvas:
+    """Place one recorded event inside its 0.1 ms grid interval."""
+    grid, count, offset = precise_example()
+    c = Canvas(
+        "ncp2-spike", WIDTH, 1200, "A spike before the grid point",
+        "The ninth one-millisecond reply included a spike from cell 1. The integer grid step gives 8.6 ms. "
+        "Subtract the binary64 offset to get about 8.5638066 ms. The first eight spike reads were empty. "
+        + NCP2_UNRELEASED,
+    )
+    top = header(c, "NCP 2   /   NEST 3.10.0   /   PRECISE SPIKES", "When did cell 1 fire, and when could the host know?")
+    c.text(MARGIN, top + 27, "128 cells   ·   Seed 20261271   ·   One NEST thread   ·   0.1 ms grid   ·   1 ms between reads", LABEL)
+    y = top + 133
+    a, b = 144, WIDTH - 144
+    event = b - (b - a) * offset / 0.1
+    c.shape("line", x1=a, y1=y, x2=b, y2=y, stroke="muted", width=3)
+    c.shape("line", x1=event, y1=y, x2=b, y2=y, stroke="turquoise", width=8)
+    for x, step in ((a, grid - 1), (b, grid)):
+        label, tick = f"{step / 10:.1f} ms", f"Step {step}"
+        c.shape("line", x1=x, y1=y - 18, x2=x, y2=y + 18, stroke="lapis", width=4)
+        c.text(x, y - 40, tick, CELL_HEAD, anchor="middle")
+        c.text(x, y + 57, label, TITLE, anchor="middle")
+    c.shape("circle", cx=event, cy=y, r=12, fill="turquoise")
+    c.text(event, y - 40, "Spike", CELL_YES, anchor="middle")
+    c.text(event, y + 57, f"{grid * 0.1 - offset:.7f} ms", TITLE, anchor="middle")
+    c.text((event + b) / 2, y - 14, f"Offset {offset:.7f} ms", CELL_YES, anchor="middle")
+    y += 115
+    c.text(MARGIN, y, "Spikes in each 1 ms reply", TITLE_NARROW)
+    w = (WIDTH - 2 * MARGIN + 12) / 9 - 12
+    for i in range(9):
+        x = MARGIN + i * (w + 12)
+        name = f"reply-{i + 1}"
+        c.node(name, Box(x, y + 25, w, 99))
+        c.shape("rect", x=x, y=y + 25, w=w, h=99, rx=8, fill="tint" if i == 8 else "card",
+                stroke="turquoise" if i == 8 else "rule", stroke_width=3)
+        c.text(x + w / 2, y + 65, f"Reply {i + 1}", CELL_HEAD, anchor="middle", container=name)
+        c.text(x + w / 2, y + 102, f"{count} spikes" if i == 8 else "Empty", CELL_YES if i == 8 else SMALL,
+               anchor="middle", container=name)
+    bottom = note(c, "event-time", y + 152, "READ THE EVENT, NOT ONLY THE TOTAL",
+                  "Subtract the offset from the grid time. Keep the cell, step, 64-bit offset and reply number for every spike.").bottom
+    return _finish(c, bottom)
+
+
 DIAGRAMS = {
+    "ncp2-layouts": ncp2_layouts,
+    "ncp2-spike": ncp2_spike,
     "ncp2-modules": ncp2_modules,
     "ncp2-export": ncp2_export,
     "ncp2-call": ncp2_call,
@@ -2184,6 +2303,8 @@ DIAGRAMS = {
 # ─────────────────────────────── validation ────────────────────────────────
 
 DIAGRAM_OWNERS: dict[str, Path] = {
+    "ncp2-layouts": ROOT / "docs" / "NCP-2-NEST.md",
+    "ncp2-spike": ROOT / "docs" / "NCP-2-NEST.md",
     "ncp2-modules": ROOT / "docs" / "NCP-2-MODULES.md",
     "ncp2-export": ROOT / "benchmarks" / "route-evidence" / "README.md",
     "ncp2-call": ROOT / "docs" / "NCP-2-GUIDE.md",
@@ -2201,6 +2322,8 @@ DIAGRAM_OWNERS: dict[str, Path] = {
 # Exact labels that must survive editorial changes, and retired labels that
 # must not return. Contract-derived text keeps each figure on its source.
 REQUIRED_TEXT: dict[str, tuple[str, ...]] = {
+    "ncp2-layouts": ("One to one", "One to many", "Many to one", "Many to many", "World 2", "Kernel B"),
+    "ncp2-spike": ("8.5638066 ms", "Step 86", "Reply 9", "6 spikes"),
     "ncp2-modules": ("Kernel A", "Kernel B", "East world", "West world", "Stop dispatch"),
     "ncp2-export": ("36 or 36", "36 or 51", "561 input pairs", "24 pairs"),
     "ncp2-call": ("receipt of response 0", "possibly executed"),
@@ -2232,7 +2355,7 @@ OTHER_PUBLIC_SVGS = (
     ROOT / "assets" / "zoom.svg",
     *(PLOT_DIR / f"ncp2-{name}-{theme['name']}.svg"
       for name in ("architecture", "latency-comparison", "speed-evolution", "reliability-faults",
-                   "nest-coupling", "music-trains", "reply-boundaries") for theme in THEMES),
+                   "nest-coupling", "music-trains", "reply-boundaries", "gap-voltage") for theme in THEMES),
 )
 
 

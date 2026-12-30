@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Correction to earlier comparisons, 29 December 2026
+
+- [Recalculate 840 scheduled runs](docs/NCP-2-EVIDENCE.md#e09-one-pipe-case-and-twelve-ratios). The November summary confused one pipe case with a median across cases.
+  The Python ratio for a checked pipe with zero spikes was 1.69, not 1.50. The corresponding Rust ratio was 1.22.
+  Outside NCP 2, 49 of 100 configurations moved by more than 3%. These are not RC8 measurements.
+- Correct the remaining [design-table percentiles](docs/NCP-2-EVIDENCE.md#e06-incorrect-published-percentiles). Count each shared NEST reference once.
+  Keep all schedules, measurements and failed criteria unchanged.
+- Distinguish a start from a usable observation, a recording from delivery and a lease check from a completion deadline.
+
+### NCP 2 simulator evidence, 28 December 2026
+
+- Check [RC8 Python and Rust owners](benchmarks/nest-campaign/gap-owner/README.md) against direct NEST 3.10.0 and 3.11.0. Retain the precise event rows and the complete electrical-coupling runs. Neither check changes the SDK or wire.
+- Show [four layouts, one precise spike and one measured voltage response](docs/NCP-2-NEST.md). Distinguish a NEST worker from a scheduler worker and an electrical synapse from delayed feedback.
+
 ### NCP 2 revision 8, 27 December 2026
 
 - Document the [module boundaries](docs/NCP-2-MODULES.md). Check package dependencies, ordinary exchange paths and six forbidden changes. Keep the offline analysis out of both SDKs.
@@ -222,12 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   420 runs, none disturbed or failed. R2 and R3 hold: with the same integrity check and the same
   kind of connection, NCP 2 is faster than gRPC and Zenoh in Rust and than gRPC in Python. R1 does
   not: in Python, HTTP/1.1 was faster than NCP 2 over a pipe at 127 spikes in one block and at 1788.
-  Revision 7 is 1.2 times slower in Rust and 1.5 times slower in Python than the SDKs before
-  revision 3 (11.0 against 9.0 µs, and 65.6 against 38.8 µs, with no spikes), while every other
-  system kept its time within 3 percent. A profile of the Python SDK attributes the difference to
-  the pure state machines of revision 3 and the checks of every message; making them faster is
-  open work. The README, the guide, the comparison document, the release record, and the known
-  limitations now give both results.
+- **Correction, 29 December:** the [per-setting calculation](docs/NCP-2-EVIDENCE.md#e09-one-pipe-case-and-twelve-ratios) supersedes the original speed summary.
+  The checked pipe ratios were 1.22 in Rust and 1.69 in Python. The other configurations did not all stay within 3%.
+  The [alternating diagnostic](benchmarks/comparison/speed-by-revision/README.md) found the largest increase at revision 3.
+
 - NEST content protocol 3 (fixed before its trials) checked revision 7 with eight networks of
   seven NEST neuron models, Hodgkin-Huxley, Izhikevich, generalized integrate-and-fire with escape
   noise, precise spike times, and the Brunel network with STDP among them, at 1 to 8 threads and

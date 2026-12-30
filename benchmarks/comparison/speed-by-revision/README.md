@@ -2,10 +2,10 @@
 
 This directory holds a diagnostic, not a preregistered protocol. It tests no hypothesis.
 
-[Comparison protocol 3](../README.md#results-of-protocol-3) found that one small call of
-revision 7 took 1.2 times as long in Rust and 1.5 times as long in Python as with the SDKs
-of comparison protocol 2. That comparison has only two points. This diagnostic times the SDKs
-of each revision between them, to find which revision changed the time and by how much.
+[Comparison protocols 2 and 3](../../../docs/NCP-2-EVIDENCE.md#e09-one-pipe-case-and-twelve-ratios) used different days and power sources.
+For the checked pipe without spikes, the later median was 1.22 times the earlier Rust median and 1.69 times the earlier Python median.
+The Python median of twelve ratios was 1.50. It was not the pipe ratio.
+This diagnostic alternates builds to locate changes between the two endpoints.
 
 The runner was committed and pushed (commit `47529d3`) before its recorded runs.
 
@@ -60,7 +60,7 @@ summary gives the median and the quartiles of the run medians.
 
 ### The second parse in the Python decoder
 
-Since 23 October 2026 (commit `d7aa89f`), the Python frame decoder parses a frame a second
+In the 23 October 2026 build (`d7aa89f`), the Python decoder parsed a frame a second
 time when its text contains `-0` that a regular expression matches. The second parse tells
 the integer `-0`, which the specification forbids, from the same characters in a string.
 The expression also matches characters in a string. Every frame carries the session
@@ -197,15 +197,15 @@ The third run took place on 15 December 2026 with `run_bisection.py` at commit `
 | `9df6b71` | Speed changes (Nov 2026) | 9.7 | −0.1 | 54.9 | −9.2 | 248 |
 | `3d9e213` | **Dec 2026 opt+hardening** | **9.5** | **−0.1** | **35.6** | **−19.3** | **162** |
 
-- **Full Python recovery:** `3d9e213` cuts 19.3 µs over `9df6b71` and 28.5 µs over revision 7 (`727289e`), bringing Python to **0.913x** of pre-revision-1 protocol 2 (35.6 vs 39.0 µs) and reducing function calls per exchange from 292 to **162** (below protocol 2's 190) while keeping pure immutable state machines intact.
+- **Python in this test.** The selected median at `3d9e213` was 35.6 µs, compared with 39.0 µs at `c701f56`.
+  The profile counted 162 calls per exchange, down from 292 at revision 7. These measurements do not test RC8.
 - **Rust:** `3d9e213` measures **9.5 µs** (−0.1 µs vs `9df6b71`, 1.062x of protocol 2).
 
 ### Ratios against the comparison benchmark
 
-This diagnostic finds revision 7 1.11 times slower in Rust and 1.60 times slower in Python than
-the SDKs of protocol 2. Comparison protocol 3 found 1.22 and 1.69 (11.0 against 9.0 µs, 65.6
+In the first diagnostic, the revision 7 medians were 1.11 and 1.60 times the protocol 2 medians for Rust and Python, respectively. Comparison protocol 3 found 1.22 and 1.69 (11.0 against 9.0 µs, 65.6
 against 38.8 µs). The clients differ: protocol 3 used the clients of the comparison harness.
-Revision 3 is the one large step in both measurements.
+Only the alternating diagnostic timed intermediate revisions.
 
 ### The second parse
 

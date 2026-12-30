@@ -2,25 +2,30 @@
 
 See the [corrections and current checks](../NCP-2-EVIDENCE.md) before using a number from the earlier design studies.
 
-Status: decided on 23 October 2026 by the owner (option B of the council review). Revision 3 of the specification, of 13 November 2026, adds the decisions of section 12, revision 4 of the same day those of section 13, revision 5, of 14 November 2026, those of section 14, and revision 6, of 15 November 2026, those of section 15.
+The owner selected option B on 23 October 2026. Sections 12 to 18 record later corrections.
+Earlier alternatives and measurements describe the builds named there, not a qualification of the latest SDKs.
+
 The normative rules are in the [specification](../../spec/NCP-2.md). This record explains why.
 The [revision 8 decisions](#18-revision-8) supersede earlier plans where the scope changed.
 The advisory reviews that led to the decisions of sections 13 to 15 are kept in [`reviews/ncp2-advisory/`](../../reviews/ncp2-advisory/README.md), with their probes and prototypes.
 
 ## 1. The problem
 
-Research on closed loops couples programs that different people write and run: a neural simulator (NEST, through Engram), a body or world simulator (CREBAIN), monitors (Galadriel), recorders (Prisoma), and, on real machines, an authorization gate (Haldir).
-Each program keeps its own process, language, dependencies, and failures.
-The coupling must:
+A neural simulator advances one interval. A separate body simulator uses its result to advance a world.
+If a process stops between those actions, repeating the neural step may change the experiment.
+A transport acknowledgment cannot decide whether to repeat the step.
 
-1. Run each step at most once, even when a response is lost and the client sends the request again, and exactly once when a retry reaches the same owner.
-2. Detect damaged, foreign, repeated, and missing messages, and never accept a late message as new.
-3. Give a known outcome for every fault and never accept a wrong result.
-4. Move bulk data, such as spikes and images, within bounded memory.
-5. Give identical results from Rust and Python and from any transport binding.
-6. Leave a hash-chained record that proves which frames crossed the coupling and in which order.
-7. Add as little latency per step as possible.
-8. Stay small enough for a research group to read and audit.
+The [exchange assumptions](../../spec/NCP-2.md#77-properties) define the scope of the design:
+
+1. Limit each positive-sequence wire request to one start. A new request can repeat an action.
+2. Match a response to the right opening and request. Never turn missing evidence into a refusal.
+3. Allow only one outstanding request per session. On a retrying link, keep the exact bytes for another attempt.
+4. Bound a frame before allocating its payload. Give applications typed arrays for bulk data.
+5. Use the same admission and verdict rules in Python and Rust. Delivery and timeout behavior depend on the binding.
+6. Allow a recorder to check the order of local observations. A send attempt is not proof of delivery.
+7. Measure both the cost of a call and the effect on the coupled simulation.
+
+The core exchanges messages. Applications own units, timing windows, state transitions and authority over devices.
 
 ## 2. What existed before
 
@@ -53,7 +58,7 @@ All values are medians from preregistered campaigns on one Apple M4 Max computer
 
 ## 4. Assumptions questioned and decisions
 
-Each row names an assumption of NCP 1, the question, and the decision.
+These choices concern the original design. The last column notes changes relevant to current users.
 
 | # | Assumption | Question | Decision |
 | --- | --- | --- | --- |
@@ -63,13 +68,13 @@ Each row names an assumption of NCP 1, the question, and the decision.
 | 4 | JSON numbers and base64 carry bulk data. | What is cheapest for arrays? | Binary attachments, aligned to 8 bytes, referenced from JSON as typed arrays. Receivers read them in place. |
 | 5 | One fixed 64 KiB frame bound fits all. | Who knows the right bound? | The session. The client requests a bound at `open`; the owner can lower it; 64 MiB is the largest. |
 | 6 | A separate buffer system is needed for bulk data. | Do larger frames and attachments cover the uses? | Yes for spikes, readouts, and camera images up to tens of megabytes. Remove the buffer system. Larger objects travel out of band with a digest in the message. |
-| 7 | The protocol defines roles and data types. | Who owns them? | The applications. The core knows only `open`, `close`, and the application's operation names. Contracts are documents identified by their digest. |
-| 8 | Remote use needs its own protocol family. | What does remote use need from the protocol? | The same frames over another binding. One core, two bindings. |
-| 9 | Zenoh is required. | Which uses need a routing fabric? | Live fleets of robots or drones: discovery, many subscribers, lossy links, embedded devices. Keep Zenoh as an optional binding, built with TLS only, without QUIC. Everything else uses pipes, Unix sockets, or TCP. |
-| 10 | Every use is a lockstep call. | Do live sensors need exactly-once? | No. Old sensor values are useless. Streams: sequenced, hash-chained, no retries, loss detected. |
-| 11 | Recording is a separate application role. | Can recording be part of every session? | Yes. Any binding can write a transcript; a verifier checks the chain offline. Prisoma builds on this. |
+| 7 | The protocol defines roles and data types. | Who owns them? | Applications define operations and units. The core handles `open`, `close` and `ncp.ping`. Negotiated features can define additional operations. |
+| 8 | Remote use needs another protocol. | Can the exchange stay the same? | Yes. The specification defines byte streams and Zenoh. The optional [local adapter](../../bindings/iceoryx2/README.md) is a separate SDK component. |
+| 9 | Zenoh is required. | When does routing help? | Keep Zenoh optional for discovery, queries and publication. Use a private pipe or socket when one local pair suffices. |
+| 10 | Every use is a lockstep call. | What do readers of telemetry need? | Streams number and link publications. Subscribers can detect gaps, not a lost final message without a later observation. Applications define freshness. |
+| 11 | A separate program must record sessions. | Can either endpoint record? | A local tap can write a transcript. An offline verifier checks recorded chains, not physical delivery. |
 | 12 | The SDKs need many dependencies. | What is the minimum? | Python: standard library only. Rust: `serde`, `serde_json`, `sha2`, `socket2` for socket buffer sizes (decision 16), and `getrandom` for nonces (decision 44). Zenoh only in the optional binding. |
-| 13 | Two version lines (SDK and wire) are clear. | Do users understand them? | No. One version: NCP 2 for protocol and SDKs. |
+| 13 | A version number establishes compatibility. | Which identities must agree? | Wire `2` is distinct from a specification revision, SDK package, binding, contract and recording format. Check the actual [application pins](NCP-2-MIGRATION.md#current-consumer-inventory). |
 | 14 | The receiver must compute every digest again. | What does the second hash protect? | Only against damage between the endpoints. Identities, the acknowledgement chain, and transcripts need one hash for each frame, and the sender computes it. On a pipe pair or a Unix domain socket with no program in between, a receiver may skip the comparison (specification, section 3, rule 5). The default stays on. Measured with Rust at both ends: 34.9 to 24.6 µs at 1,788 spikes per call (21 KiB), 974 to 568 µs at 1 MiB. |
 | 15 | A receiver must know every code. | What happens when a later version adds a code or an `open` response member? | A strict 2.0 client would read the response as a bad frame. Receivers use the outcome of an unknown code, and clients ignore unknown `open` response members (specification 7.5 and 7.1). NCP 2 can grow without a new protocol version. |
 | 16 | The kernel's default socket buffers suit NCP. | Do they suit large frames? | No. macOS gives a Unix domain socket 8 KiB buffers. A 1 MiB echo between two Python threads took 1391 µs with them and 121 µs with 1 MiB buffers; over TCP loopback, 335 and 168 µs. Both SDKs set 1 MiB send and receive buffers on Unix domain sockets and TCP connections (specification 9.1, rule 8). The kernel uses the memory only while data waits. In Rust this needs `socket2`, because the standard library cannot set buffer sizes and the crate forbids `unsafe` code. |
@@ -82,9 +87,9 @@ Each row names an assumption of NCP 1, the question, and the decision.
 | CBOR or another binary encoding for the whole message | Needs a library in Python. JSON headers stay small because bulk data is in attachments. |
 | Canonical JSON (RFC 8785) | Number formatting differs between languages. Hashing the exact bytes makes canonical form unnecessary. |
 | Chunked transfer of large results | Adds a second protocol. Per-session bounds and attachments cover the measured uses. |
-| Shared memory for local frames | Fastest for very large data, but adds platform code and lifetime rules. Measure first; add only for a demonstrated need. |
+| Shared memory for local frames | Initially deferred. The [optional iceoryx2 adapter](../../bindings/iceoryx2/README.md) now carries NCP frames between trusted local peers. Raw shared-memory timing is not its exchange cost. |
 | A Rust accelerator for the Python SDK (a PyO3 module) | Measured warm: decoding a step request takes 4.4 µs, and encoding a 21.8 kB spike response 16.1 µs, of which 9.4 µs is the SHA-256 digest that a Rust codec also computes. A Rust codec could save about 10 to 12 µs of a NEST exchange that costs 30 to 150 µs: the codec time that is not hashing, and about 2 µs of hashing, because Rust's `sha2` is faster than the NEST environment's OpenSSL. Inside the NEST process the owner's code runs 1.6 times (counts) to 3.2 times (spikes) slower than without NEST; how much of that a Rust codec would remove is not measured ([profile](../../benchmarks/nest-campaign/profiling/README.md)). It would add a compiled extension to every Python installation. Reconsider when a profile on a target platform shows the Python codec as most of the coupling cost. |
-| gRPC as the transport | At-most-once by default, HTTP/2 stack, no hash chain. NRP-core uses it; we compare against it instead. |
+| gRPC as the transport | Useful for typed RPC across languages. The comparison clients did not implement the NCP response chain. Applications can add equivalent rules. |
 | ROS 2 as the live binding | Large runtime for every user. A later bridge can map NCP streams and commands to ROS 2 for robots that use it. Zenoh on the same network does not make NCP messages ROS 2 messages. |
 | Removing Zenoh entirely | Leaves live fleets without discovery and fan-out. Kept as an option instead. |
 | No digest | Removes the identities, the acknowledgement chain, and transcripts: the reasons for NCP. |
@@ -96,10 +101,10 @@ Each row names an assumption of NCP 1, the question, and the decision.
 
 | Attack or fault | Result |
 | --- | --- |
-| Replay of a frame from another session | `wrong_session` |
+| Valid request naming another session on a connection that holds one | `wrong_session` after the version check |
 | Replay of an earlier request in the same session | `seq_stale`, or the kept response if it is the last one |
-| A different request with the same sequence number | `seq_conflict` |
-| Acknowledgement of a response that the client did not get | `ack_mismatch`; nothing executes |
+| Different request at the current retained sequence number | `seq_conflict`. A lower sequence gets `seq_stale`. |
+| Acknowledgment that differs from the retained response identity | `ack_mismatch` for the next otherwise admissible request. A matching field is not independent proof of delivery. |
 | Damaged frame | Digest mismatch: bad frame. A receiver that turned off the comparison on a local binding (specification, section 3, rule 5) does not detect it while the session runs; the transcript verifier does. |
 | False content from a peer | An authenticated channel can identify a party. A faulty or dishonest authorized party can still report false data. Check semantics in the application. |
 | Copy of a request of an earlier opening, after the owner restarted or forgot the session | `session_expired` while the owner holds no session. Once a delayed copy of `open` opened the session again, `ack_mismatch` or `seq_gap`: each opening has its own nonce, so the chains of two openings share no request. The client ends the session with the request possibly executed (rule 7.6.4). |
@@ -109,103 +114,119 @@ Each row names an assumption of NCP 1, the question, and the decision.
 | Lost framing on a byte stream | Magic check; the connection closes |
 | Parser differences | Duplicate names, large integers, unpaired surrogates, and deep nesting are rejected in both languages |
 | Owner that sends a stale response | The client checks `request` and `seq` |
-| Two owners on one Zenoh key | Prevented by rule 9.2.5 and Zenoh access control; NCP does not detect it |
+| Two responders on one Zenoh service key | The deployment must enforce a single owner. NCP cannot enforce that condition across independent responders. |
 | A crash during a step | `owner_failure` or a closed connection: the client treats the step as possibly executed and ends the session |
-| Result larger than the bound | `result_too_large` says that the step executed; the client can raise the bound for the next run |
-| Lost stream messages | Reported as a gap with the count |
-| Changed stream message, or one inserted with the expected `seq` | Broken chain: not accepted. A message inserted with a larger `seq` is accepted and reported as a gap; integrity against insertion rests on the binding's authentication (section 13) |
+| Result larger than the frame or JSON bound | `result_too_large` establishes a start. Increasing the frame bound cannot raise the JSON limit or recover that result. |
+| Lost stream messages | The next higher sequence can reveal a gap if the subscriber still has state. Loss at the end may remain invisible. |
+| Wrong preceding identity on the next stream sequence | `broken_chain`. A jump can instead start a new segment with a gap. Authenticate the publisher and check freshness separately. |
 
 ## 7. Test strategy
 
-Every level runs in the gate, except the campaigns, which run before a release and after each change that can affect their results.
+The [core gate](../../scripts/check_ncp2.sh) runs implementation checks and replays stored evidence. It does not launch the full campaigns or every consumer.
 
 | Level | What it checks | How |
 | --- | --- | --- |
-| Unit | Each function of each SDK | Standard test runners |
-| Conformance | Every requirement of the specification | Shared vectors in `conformance/`: frames, messages, authenticated frames, owner rules, client rules, streams, transcripts, contracts, and schemas. Both SDKs must give identical results. [`conformance/requirements.json`](../../conformance/requirements.json) maps each requirement line of the specification and of its profiles to the vectors, tests, model checks, and Lean claims that test it, and a check keeps the map complete. |
+| Unit | Local SDK behavior | Rust and Python test suites, including optimized Python |
+| Conformance | Rules, examples and uncovered premises | The [requirements map](../../conformance/requirements.json) links rules to vectors, tests and model results. An entry with a reason but no executable check is not a passed test. |
 | Cross-language | Rust and Python together | Rust client with Python owner and the reverse, with attachments, over pipes, Unix domain sockets, and TCP |
 | Model | Check specific faults in the software | The [bounded searches](../../model/README.md) check Python core (5,150,954 states), Lockstep (565,424 with one fault or 13,621,815 with two) and Rounds (1,862). The compiled Rust search covers 35,947 core states with up to three faults. Separate Rust checks cover eight Lockstep assertions and eight Rounds examples. |
-| Proof | Relate protocol decisions to their stated assumptions | The [48 protocol claims and six further results](../../formal/README.md) concern models. They use only `propext`, `Classical.choice` and `Quot.sound` among axioms. The fresh checker replays `AllProofs`. Each of 51 selected model changes affects its target proof. Rule 5.7 still requires evidence before retaining a history after restart. |
+| Proof | Selected model claims | Lean checks [48 protocol claims and six projections](../../formal/README.md), plus [20 operational claims](../../formal/COVERAGE.md). The application must establish the restart assumptions. |
 | Fuzz | Decoders and message checks under arbitrary input | Differential: `conformance/fuzz.py` sends random, edited, and damaged frames with valid digests, structured array references, and messages with changed members, to both implementations, with bounds around each frame's length. Acceptance, messages, identities, array bytes, and the request, response, and stream forms must be equal, and no implementation may crash. |
-| Modular composition | The ecosystem as a set of optional modules | [`python/tests/test_composition.py`](../../python/tests/test_composition.py), in the gate: a host with stand-in neural, body, monitor, and recorder modules, each its own process, in every subset of the optional monitor and recorder, without a fault and with a kill, a stall, or a raising handler in each module present (40 runs of 40 steps). A fault in the neural module or the body ends the run at its step, executed `unknown`; a fault in an optional module never stops the loop; every transcript verifies with the NCP verifier, except the unanswered request of a killed or stalled module; two runs with the same seed give the same message bodies, and optional modules change none of the loop's bodies. Prisoma verifies transcripts once it uses NCP 2 |
+| Modular composition | Optional monitor and recorder failures | The [composition test](../../python/tests/test_composition.py) runs 40 configurations with stand-ins. It distinguishes an unavailable optional module from a failed step. This is not a test of the full applications. |
 | Faults | Behavior under real faults | Bit flips, truncation, repeated frames, killed processes, stalls, oversized frames, raising handlers, and Zenoh loss/delay/replay/two-faults. On December 2026 SDKs (`c07127c` and `93fa84a`): [protocol 10](../../benchmarks/fault-campaign/README.md#results-of-protocols-10-and-11) (4,560 Unix/TCP trials, E1–E8), [protocol 11](../../benchmarks/fault-campaign/README.md#results-of-protocols-10-and-11) (960 Zenoh trials, E1–E4, Z1–Z2), and [protocol 12](../../benchmarks/fault-campaign/README.md#protocol-12-pipes-and-bounded-soaks-on-the-december-2026-sdks) (4,170 pipe trials + 9 bounded soaks totaling 6.6M calls, E1–E9). Zero wrong results, zero steps run twice, and zero false verdicts |
 | Soak | Resources over long runs | Memory and open descriptors over 10^6 calls. Protocol 3: nine soaks of 200,000 to 1,000,000 calls, memory growth at most 0.69 %, constant descriptors |
-| Performance | The targets in section 8 | Preregistered protocols, three shuffled blocks |
-| Consumers | Each project's own gates | CI of CREBAIN, Galadriel, Prisoma, Haldir |
+| Performance | Call latency and simulation overhead | See the schedules below. The speed diagnostic was exploratory. |
+| Consumers | Selected application components | Check the [pinned source, actual runtime and each project gate](NCP-2-MIGRATION.md#current-consumer-inventory) separately. |
 
 ## 8. Performance targets and comparisons
 
-Targets for NCP 2 on the same computer as section 3, tested by preregistered protocols:
+The following benchmarks ran on one Apple M4 Max. They tested earlier builds, **not revision 8**.
+The call targets and NEST targets use different measurements. See the [corrected percentiles](../NCP-2-EVIDENCE.md#e06-incorrect-published-percentiles) and [timing definitions](../NCP-2-EVIDENCE.md#e07-two-nest-timing-questions).
 
-| Measure | NCP 1.0.1 | NCP 2 target | NCP 2 measured |
-| --- | --- | --- | --- |
-| Rust client and Rust echo owner, one call (0 spikes/call) | 35.6 µs | ≤ 15 µs | 9.7 µs in [protocol 6](../../benchmarks/comparison/README.md#results-of-protocol-6) (`c07127c`, p99 13.8 µs); earlier 9.1 µs (protocol 1), 9.0 µs (protocol 2), 11.0 µs (protocol 3) |
-| Python client and Python echo owner, one call (0 spikes/call) | 466 µs | ≤ 150 µs | 34.5 µs in [protocol 6](../../benchmarks/comparison/README.md#results-of-protocol-6) (`c07127c`, p99 45.8 µs); earlier 38.6 µs (protocol 1), 38.8 µs (protocol 2), 65.6 µs (protocol 3) |
-| NEST coupling, cost per exchange, Rust host | 0.23–0.29 ms | ≤ 0.10 ms | 0.030 ms, the median of six configurations at Δ = 1 ms ([NEST protocol 6](../../benchmarks/nest-campaign/README.md#in-short-protocol-6-and-content-protocol-5-december-2026-sdks), `93fa84a`, 774/774 runs, G2). Measured inside the processes, an exchange adds 23.3 to 34.0 µs (Rust) and 46.9 to 66.5 µs (Python), against 216.2 to 245.0 µs and 487.1 to 521.3 µs for NCP 1.0.1 (G6) |
-| Spike payloads (D4 of the NEST campaign) | 0.4–1.4 ms, and failure above 64 KiB | ≤ 0.15 ms, no failure | No failure: NCP 2 carried every step, also with 10,000 neurons at 5 ms, and both hosts received exact bit-for-bit spikes and membrane potentials across all 216 trials of [content protocol 5](../../benchmarks/nest-campaign/README.md#results-of-content-protocol-5) (`c07127c`: 66.17M spikes, 5.07M off-grid, 172.71M float64 Vm samples). Measured inside the processes (December 2026 protocol 6, G7), an exchange adds 39.1 to 130.7 µs (Rust) and 70.8 to 170.7 µs (Python). Without NEST (protocol 6), 1,788 spikes per call (21 KiB) take 33.0 µs (Rust) and 76.3 µs (Python) |
+[Comparison protocol 6](../../benchmarks/comparison/README.md#results-of-protocol-6) at `c07127c` measured a round trip with the same language at each end.
 
-In comparison protocol 1, all five preregistered hypotheses held: NCP 2 was 4.2 to 165 times faster than NCP 1.0.1, added 4.6 µs to a raw pipe, and was faster than gRPC and Zenoh in Rust and than gRPC and HTTP/1.1 in Python up to 1,788 spikes per call (21 KiB). At 1 MiB per call (87,381 spikes per call), systems without an integrity check are faster by about the time of one SHA-256 digest.
+<!-- timings-echo:begin -->
+| Checked pipe, no spikes | Median target | Median | Median of block 99th percentiles |
+| --- | ---: | ---: | ---: |
+| Rust | ≤15 µs | 9.7 µs | 16.250 µs |
+| Python | ≤150 µs | 34.5 µs | 64.084 µs |
+<!-- timings-echo:end -->
 
-Comparison protocol 2 repeated the benchmark on the power adapter under controlled conditions: H1 to H5 held again, and when gRPC, ZeroMQ, HTTP/1.1, and Zenoh made the same SHA-256 check of each message as NCP 2, the fastest NCP 2 arm was faster than all of them in both languages at every payload size, 1 MiB included ([results](../../benchmarks/comparison/README.md#results-of-protocol-2)).
+The [NEST timing study](../../benchmarks/nest-campaign/results-6/summary.md) at `93fa84a` used a different reference for each comparison.
 
-Comparison protocol 3 ran the same configurations with revision 7 ([results](../../benchmarks/comparison/README.md#results-of-protocol-3)), where revision 3's pure immutable state machines made Python 1.5x slower on small calls. Protocol 5 (`9df6b71`) recovered part of that cost (9.9 µs Rust, 52.4 µs Python), and the December 2026 hot-path optimization (`3d9e213` / `c07127c`) reduced Python function calls per exchange from 292 to 162 ([speed bisection run 3](../../benchmarks/comparison/speed-by-revision/README.md#third-run): 35.6 µs, 0.913 times the selected median or 0.909 times the full median of protocol 2). In [comparison protocol 6](../../benchmarks/comparison/README.md#results-of-protocol-6), small calls took **9.7 µs** (Rust) and **34.5 µs** (Python), and the ranking depends on the message size, transport and integrity checks. H5 and R1 failed in this comparison. Comparison protocol 4 measured request and response over shared memory with iceoryx2, both ends polling: about ten times faster than NCP 2 over a pipe up to 1,788 spikes per call, also with the same check ([results](../../benchmarks/comparison/README.md#results-of-protocol-4)).
+| Question | Target | Observed statistic |
+| --- | ---: | --- |
+| Rust, 1 ms NEST steps, no spike payload, six settings (`93fa84a`, G2) | ≤100 µs | Median of the six wall-time differences per exchange: 30 µs at the reported precision. |
+| Rust with spikes, 10,000 cells, four threads, 5 ms steps (`93fa84a`, G3) | ≤150 µs | **Failed**. The median paired wall-time difference per exchange was 264.010 µs. |
+| Rust with spikes, time outside owner work (`93fa84a`, G7) | ≤150 µs | The largest median was 130.730 µs. It does not replace G3. |
 
-[Multi-agent protocol 2](../../benchmarks/multi-agent/README.md#results-of-protocol-2-december-2026-sdks) (`93fa84a`, 390/390 runs, 0 disturbed) passed 13 of 14 hypotheses (`F1–F5`, `R1–R3`, `R5`, `R6`, and `M1–M3`, with `R4` missing by 0.01 at `N = 1` only). With `call_all`, one host finished a round over 256 owners in 1.03 ms (Rust, or 644.5 µs with 8-thread `split`) and 2.98 ms (Python). In rounds, 1 to 256 agents always agreed on world state regardless of arrival order, and Rust `Rounds` (`ncp::Rounds`) matched Python `Rounds` `final_state` bit for bit while running 2.09x to 4.00x faster (749.5 µs at 64 agents and 4.03 ms at 256 agents). An MPI owner with 1 to 8 ranks added at most 3.4 µs per call up to 1,788 spikes per call (21 KiB), with every checked spike exact.
+The call targets concern medians. They are not deadlines.
+The [link and digest checks](NCP-2-COMPARISON.md#benchmark-summary-across-comparisons) changed the ranking.
+R2 and R3 held for the matched links and checks. H5 and R1 failed. At 1,788 spikes, HTTP beat the Python pipe program in two blocks.
+A raw pipe is a reference implementation, not a theoretical lower bound. We did not time a gRPC NEST owner in this comparison.
 
-In NEST protocol 5, NCP 2 met its in-process targets (G6, G7) and its median per-exchange target (G2). The two wall-time hypotheses failed in one configuration each (G1, G3). In those cases, NEST's own work varied between runs by more than one exchange, so whether coupling slows NEST's own work remains open.
+### What the earlier builds tell us
 
-Comparisons, with the same workloads, appear as figures in this repository:
+- [Comparison protocols 2 and 3](../NCP-2-EVIDENCE.md#e09-one-pipe-case-and-twelve-ratios) used different dates and power sources. The checked pipe ratios without spikes were 1.22 for Rust and 1.69 for Python.
+  The Python median of twelve ratios was 1.50. It is not the cost of the revision 3 state machine.
+- The [alternating diagnostic](../../benchmarks/comparison/speed-by-revision/README.md#third-run) located an increase between revisions 2 and 3.
+  The third run counted 292 Python function calls per exchange for revision 7 and 162 at `3d9e213`.
+  The latter median was 35.6 µs, or 0.909 times the early baseline with all runs included.
+- [Shared memory protocol 4](../../benchmarks/comparison/README.md#results-of-protocol-4) timed raw polling with iceoryx2 0.10.0, not the current NCP adapter.
+- [Multi-agent protocol 2](../../benchmarks/multi-agent/README.md#results-of-protocol-2-december-2026-sdks) used 1 to 256 sessions and 1 to 8 MPI ranks on one computer.
+  Thirteen of fourteen criteria held. R4 missed at one agent. The [block ranges](../../benchmarks/multi-agent/results-2/summary.md) distinguish independent owners from a shared world.
 
-- Exchange latency and throughput from 0 bytes to 1 MiB per call: NCP 2 (Rust, Python), NCP 1.0.1, gRPC (Rust and Python, the transport recommended by NRP-core), HTTP with JSON (NRP-core JSON engines), ZeroMQ request-reply, and Zenoh query-reply. A raw pipe echo gives the lower bound.
-- NEST coupling: NCP 2, NCP 1.0.1, MUSIC, and a raw round trip after each interval across networks, sizes, thread counts, and intervals. Every pipe or socket coupling pays the raw round-trip floor, gRPC included. Because the comparison benchmark measures gRPC on the same payloads, a gRPC NEST owner would add comparable transport cost.
-- Correct-content throughput: wall time of runs whose delivered spikes are exact. MUSIC is exact only with one NEST thread in this build. NCP 1.0.1 and NCP 2 are exact with any thread count (content protocols 1 to 5).
-- Multi-agent scaling: 1 to 256 sessions with Rust and Python hosts ([multi-agent benchmark](../../benchmarks/multi-agent/README.md), parts F and R).
-- MPI: rank-0 owner pattern with 1 to 8 MPI ranks on one computer (multi-agent benchmark, part M).
-- Feature comparison of NCP 2, MUSIC, NRP-core, FMI 3 co-simulation, gRPC, ROS 2, and Zenoh: [NCP 2 compared with other tools](NCP-2-COMPARISON.md).
+### Check content before comparing execution time
 
-Every figure states the computer, software versions, load, and scope limits.
+In [content protocol 5](../../benchmarks/nest-campaign/README.md#results-of-content-protocol-5) at `c07127c`, each host matched the same 216 whole-run references.
+The references contained 33,082,902 spikes and 86,356,800 voltage samples. In 5,071,542 spikes the offset bits differed from positive zero.
+The earlier totals of 66.17 million spikes and 172.71 million samples counted the shared references twice.
+
+A whole-run match cannot show when a controller could use an event.
+[Content protocol 6](../../benchmarks/nest-campaign/step-replay/README.md) compared 691,200 reads per client in 576 trials.
+The [separate MUSIC study](../../benchmarks/nest-campaign/music-threads/README.md) found a mismatch in 48 of 64 runs on one installation.
+Do not generalize either result to untested models, mappings or thread counts.
+The [RC8 checks](../NCP-2-NEST.md) cover precise spikes and electrical coupling at one and two native threads. They did not measure speed.
 
 ## 9. Migration
 
-Each step leaves every project working.
+The original plan proposed removing legacy source after all migrations. NCP 1 left `main` on 26 December 2026, before that condition held.
+Existing Git objects and tags `v0.8.0`, `sdk-v1.0.0` and `sdk-v1.0.1` preserve earlier source.
+The [consumer inventory](NCP-2-MIGRATION.md#current-consumer-inventory) records the actual component revisions.
 
-1. NCP: reference SDKs (`python/`, `rust/`), conformance vectors, model checkers, transcript verifiers, and benchmarks alongside NCP 1 code.
-2. Local users: CREBAIN native body, Galadriel adapter, Prisoma capture.
-3. Former modular users: CREBAIN integrations, Prisoma Agent Bridge.
-4. Optional Zenoh binding, then former wire-1.0 users: Galadriel's NCP crate, Prisoma's observer, CREBAIN's application, and Haldir (new lineage epoch for its NCP pin).
-5. Engram's NEST application, in agreement with its owner.
-6. Removal of NCP 1 families from NCP's main branch. Their final state stays reachable through the tag `ncp-1-archive`.
-7. Release of NCP 2.0 after its gates and owner approval.
+1. Keep historical, operational and simulation paths distinct. Check each dependency at build, launch and `open`.
+2. Test new components against their own contracts. Never substitute a simulation for a command gate.
+3. Repeat affected studies after an SDK change. Leave tagging and publication to the owner after all [release gates](../release/NCP-2.0.0.md#gates-for-the-tag) pass.
 
 ## 10. Risks
 
 | Risk | Control |
 | --- | --- |
-| The migration touches every project | One project at a time, each with its own gates, and the old SDK stays available until the last user moves |
-| Performance targets are not met | Targets are tested, not assumed; a miss is reported with its cause |
-| Engram's owner is another agent | NCP 1.0.1 stays usable; the migration is offered, not forced |
+| The migration touches several projects | Test each component at its exact pin. Keep older dependencies reproducible while they are needed. |
+| A performance target is missed | Keep the failed criterion and the measurements. Report a cause only if the experiment isolates it. |
+| Engram uses more than one interface | The standalone NEST service is distinct from the legacy backend and the extension host. |
 | Haldir's lineage | Its NCP move needs an owner-signed epoch like epochs 20 and 21 |
-| Hidden users of the TypeScript and C++ code | Checked before removal; a small NCP 2 implementation replaces them where needed |
+| TypeScript and C++ consumers | This repository has no NCP 2 SDK for either language. Check the actual consumer and bridge before removing older dependencies. |
 | Misuse of the optional digest comparison | Off only by an explicit option; the documentation states the conditions; the transcript verifier always compares |
 
 ## 11. Coordination across sessions
 
-NCP 2 makes each request of a session run at most once, with a known or possibly-executed outcome, and each session verifiable. Applications build coordination between sessions on these properties.
-This section states the limits, what NCP gives, the patterns that work with NCP 2 as specified, and the profiles that are planned or deferred.
+A session orders one exchange at a time. The core cannot order independent sessions against each other.
 
 ### 11.1 Limits that no protocol removes
 
-- **Consensus.** No deterministic algorithm reaches agreement on an asynchronous network if one process can crash (Fischer, Lynch, and Paterson, 1985). Raft and Paxos are always safe and make progress only while the network behaves.
-- **Atomic commit.** Two-phase commit is safe, but it blocks if the coordinator fails after the participants voted yes. Commit that does not block needs consensus (Gray and Lamport, 2006) or a bound on message delay.
-- **Lossy links.** No finite exchange of messages gives two parties common knowledge of a decision (the two generals problem).
-- **Physical actions.** A robot cannot undo a movement. For robots, an atomic action means a check of feasibility and a coordinated start, not a rollback.
+- **Consensus.** In a fully asynchronous system with a possible crash, deterministic consensus cannot guarantee termination in all executions (Fischer, Lynch and Paterson, 1985).
+  Practical algorithms need explicit failure and timing assumptions for progress.
+- **Atomic commit.** A prepared participant can block if the coordinator fails. A different agreement protocol changes the failure model, not the need for one.
+- **Lossy links.** A missing acknowledgment leaves its sender unsure what the peer received. Adding another acknowledgment moves the same problem.
+- **Physical actions.** An external effect can outlive a session. A coordinated start cannot undo a movement.
 
 ### 11.2 What NCP gives
 
-- **Retry-safe messages.** Each call executes at most once, and its outcome says whether it executed: yes, no, or unknown. After a failure, at most one call in each session is unknown.
-- **Verifiable references.** Identities are SHA-256 digests of exact bytes. A message can name other messages by identity, and no message can name a message that was made after it.
-- **Evidence.** Each session is one hash chain. The identity of the last response commits to every admitted exchange of the session (specification, section 7.7, property 8).
-- **A vote step.** An owner checks a request (`validate`) before it executes it (`execute`). A declined request changes no state, its answer is kept, and it never executes.
+- **A bound on ambiguity.** Under [section 7.7](../../spec/NCP-2.md#77-properties), a positive-sequence wire request starts at most once. At most the last request in each session can have an uncertain verdict.
+- **References.** A message can name another frame by its exact identity. A reference alone does not establish causal order between independent programs.
+- **Evidence.** The final admitted response commits to prior admitted exchanges in that opening. A transcript also records local attempts outside that chain.
+- **Validation.** A decline changes exchange state but does not start the application operation. Validation must not change application state.
 
 ### 11.3 Patterns with NCP 2 as specified
 
@@ -215,7 +236,7 @@ This section states the limits, what NCP gives, the patterns that work with NCP 
 | Many clients, one owner (N → 1) | One owner process serves one session for each connection. The application decides how requests from different sessions combine. |
 | Many to many (N → N) | Sessions for commands, streams for sensors and telemetry. Across computers, the Zenoh binding routes and discovers. |
 | Order across sessions | An owner that serves many sessions executes their requests in an order that its application controls. For a replayable order, the application makes the order deterministic (rounds, section 11.4) instead of recording an arrival order. |
-| Atomic action across owners | Two-phase commit in the application: `prepare` (validate and hold) to every owner, then `commit` or `abort`. NCP makes each message run at most once and each vote verifiable by its identity. The limits of section 11.1 apply. |
+| Coordinated decisions across owners | Define preparation, durable decisions and recovery in the application. A vote can be lost. NCP alone neither commits nor rolls back the group. |
 | Replicated owners | An external consensus service, such as etcd or openraft, chooses the active owner. NCP does not include consensus. |
 | Clusters | Specification section 16. |
 
@@ -225,10 +246,10 @@ This section states the limits, what NCP gives, the patterns that work with NCP 
 | --- | --- | --- |
 | Rounds | An owner applies round k only when every agent sent it or a deadline passed, in a fixed order, and returns to each agent the identities of the requests that it applied. Multi-agent steps become deterministic and verifiable. | Specified in [`spec/NCP-2-ROUNDS.md`](../../spec/NCP-2-ROUNDS.md) and implemented in the Python SDK (`ncp.Rounds`, `ncp.RoundRecord`). In the multi-agent benchmark, a round took 2.6 ms with 64 agents and 16.6 ms with 256, 1.4 to 2.3 times the cost of applying requests on arrival, and the final state was the same in every run. A member without a request at the deadline is excluded from later rounds, so an agent that stops delays the others once. The record carries the request identities as one `u8` array, 32 bytes for each agent, because every agent receives the whole record and a JSON list of hexadecimal identities would need 67 bytes for each agent and the work of encoding them. Rust follows with its first consumer. |
 | Zenoh binding | Routing, discovery, and lossy links for fleets (specification 9.2). | Implemented as optional packages for Python and Rust in [`bindings/zenoh`](../../bindings/zenoh/README.md), with TCP and TLS links only, mutual TLS, access control on both sides, one thread for each session, session expiry (rule 9.2.7), and the stop of rule 9.2.9; 120 [local measurements](../../benchmarks/zenoh-benchmark/README.md) at `c07127c`. |
-| Lockstep | Each step names the tick that it advances to and the state that it answers; after a lost session, the `open` response of a new session tells the client whether its last step ran. | Specified in [`spec/NCP-2-LOCKSTEP.md`](../../spec/NCP-2-LOCKSTEP.md) and implemented in both SDKs (`Lockstep`, `LockstepClient`). It turns "possibly executed" into "ran" or "did not run" for an owner that keeps its state, without durable session state. |
+| Lockstep | One opening holds the right to step. After loss, `open` reads the clock but does not decide recovery. | Both SDKs implement [revision 5](../../spec/NCP-2-LOCKSTEP.md). Only a successful recovery `take` supplies a verdict. A negative also needs an exact clock and safe history. |
 | Two-phase actions | Operations `ncp.prepare`, `ncp.commit`, `ncp.abort`, and `ncp.status`, with a deadline and an optional start time. | Deferred until a consumer needs it. Needs a model check with crashes and losses first. |
 | Causal references | A body member `ncp.refs` lists the identities that a message depends on; a verifier builds the happens-before graph across transcripts. | Deferred until a tool such as Prisoma needs the graph. Applications can put identities in their bodies today. |
-| Session resume | A client continues a session after an owner restart; "unknown" becomes "executed" or "not executed". | Deferred. It needs durable session state before each response (one fsync per call) and an application that restores its own state, which NEST cannot do. For owners that keep their state, the lockstep profile gives the verdict without it. |
+| Session resume | Continuing the same opening after restart | Not supported. The owner must discard live openings. A separate recovery protocol can use durable application evidence. |
 
 Specification section 15 reserves the `ncp.` names for these profiles.
 

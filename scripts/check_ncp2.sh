@@ -51,6 +51,8 @@ echo "== Replay NEST content and fault reports with positive and adverse control
 "$python" -O -I -S -B benchmarks/check_measurements.py
 "$python" -I -S -B benchmarks/check_timings.py
 "$python" -O -I -S -B benchmarks/check_timings.py
+"$python" -IBS benchmarks/revision_ratios.py
+"$python" -OIBS benchmarks/revision_ratios.py
 "$python" -I -S -B benchmarks/readme_times.py
 "$python" -O -I -S -B benchmarks/readme_times.py
 "$python" -I -S -B benchmarks/coverage_ncp2.py > "$work/coverage.json"
@@ -64,6 +66,7 @@ echo "== Reproduce the retained MUSIC discrepancy, including every channel"
 
 echo "== Paired Rust and Python NEST owners, MUSIC routes and candidate controls"
 for check in benchmarks/nest-campaign/rust-owner/retained.py benchmarks/nest-campaign/rust-owner/activity.py \
+             benchmarks/nest-campaign/gap-owner/replay.py benchmarks/nest-campaign/gap-owner/controls.py \
              benchmarks/matched/test_matched.py; do
     "$python" -IBS "$check"
     "$python" -OIBS "$check"

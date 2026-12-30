@@ -27,7 +27,7 @@ publish, sign, tag, or replace independent certification.
 | --- | --- |
 | `check_markdown_links.py [--self-test]` | Checks every repository-relative Markdown link and anchor plus repository wording policy. |
 | `check_agent_index.py` | Validates `agent-index.json` schema, referenced paths, scripts, and absence of machine-specific paths. |
-| `gen_diagrams.py [--check\|--write-font-metrics\|--check-font-metrics]` | Generates and validates all 24 NCP 2 light/dark SVG diagrams in `docs/diagrams/` and checks `assets/logo-{light,dark}.svg` for font metrics, overlap, contrast (>= 4.5:1), and SVG accessibility. |
+| `gen_diagrams.py [--check\|--write-font-metrics\|--check-font-metrics]` | Generates and validates all 28 NCP 2 light/dark SVG diagrams in `docs/diagrams/` and checks `assets/logo-{light,dark}.svg` for font metrics, overlap, contrast (>= 4.5:1), and SVG accessibility. |
 | `gen_ncp2_figures.py` | Regenerates the publication light/dark SVG figures in `docs/figures/ncp2/` from retained benchmark data. |
 | `build_ncp2_release.py OUT_DIR [--records DIR] [--python PYTHON] [--rust-sbom]` | Verifies version coherence, license copies, and package README URLs, then builds reproducible twice-compared Python wheels/sdists and the Rust core `.crate` archive with `SHA256SUMS` and `dependencies.json`. `--rust-sbom` adds unsigned CycloneDX 1.6 inventories of the Rust source graphs, not of deployed programs. |
 

@@ -1,6 +1,6 @@
 # Can we trust the reply to a simulation step?
 
-The original review covered revision 7 on 19 December 2026. The two application studies below used revision 8. Start with a client that asked for tick 41.
+The original review covered revision 7 on 19 December 2026. The new NEST and application studies below used revision 8. Start with a client that asked for tick 41.
 If its clock stays at 40 after a timeout, it has learned only that it lacks a reply.
 An earlier request may already have changed the network. A second advance can change
 membrane potentials, plastic weights and the random draws that determine future spikes.
@@ -9,6 +9,17 @@ This can happen between two processes on one machine. No radio interference is n
 The [guide](NCP-2-GUIDE.md) explains the client rules. This record identifies the
 decisions behind them, the exact tests and the failures of earlier checks. The
 [status page](NCP-2-STATUS.md) separates local results from release conditions.
+
+## What spike totals do not show
+
+The [RC8 readback](../benchmarks/nest-campaign/gap-owner/README.md) used the [same SDK](https://github.com/sepahead/NCP/commit/52716db0f7448b1caf7ddc1bb9ddd788d34f69a0) in both studies. We checked each NEST installation separately. Each condition used one or two native threads, not a pool of simultaneous callers to one kernel.
+
+| Test on each installation | Direct stepped reference | What matched for each owner |
+| --- | --- | --- |
+| Precise cells and a plastic network | 20 conditions, 2,000 reads | All reads. All 12,754 positive offsets stayed in the correct reply. |
+| Reciprocal electrical edge inside one kernel | 10 conditions, 1,000 reads | All reads, including 950 with no spike. All 19,800 available voltage samples matched. |
+
+A precise spike needs its offset from the grid and its first available reply. A gap junction needs a solver that couples voltages. In a follow-up comparison, connecting the cells changed their voltages without changing either cell's spike count. See the [recorded example](NCP-2-NEST.md#keep-a-gap-junction-inside-the-solver). No speed comparison or assertion about a split solver follows from the match.
 
 ## Can the host see less than its recorder?
 
@@ -303,6 +314,13 @@ was assembled. We replaced it with a [generated table](../benchmarks/readme_time
 For example, the 1,788-spike Python pipe case reads 76.3 and 107.3 microseconds
 instead of 76.3 and 93.7. Reinstating the old value must fail the current check.
 
+The earlier design table still gave 13.8 µs for Rust and 45.8 µs for Python in the checked pipe case without spikes.
+The three recorded 99th percentiles were 16.250, 17.917 and 15.042 µs for Rust.
+They were 53.583, 64.084 and 72.959 µs for Python.
+Their medians were **16.250** and **64.084 µs**, displayed as 16.2 and 64.1 at one decimal place with ties to even.
+The [table checker](../benchmarks/readme_times.py) now rebuilds the [design rows](design/NCP-2-DESIGN.md#8-performance-targets-and-comparisons) and the [same-link comparison](design/NCP-2-COMPARISON.md#benchmark-summary-across-comparisons).
+Its controls restore each incorrect percentile and substitute a different link or digest setting. Missing and repeated tables must also fail.
+
 The [timing checks](../benchmarks/check_timings.py) reconstruct each scheduled order,
 verify the pins, read recorded run statistics and recompute the displayed summaries.
 They reject 21 adverse inputs per mode. The retained files contain summaries of
@@ -364,6 +382,40 @@ connection forms agreed with each other but missed entire cell trains in 48 of
 64 runs. The tests use different interfaces. They cannot isolate the cause or
 establish a general ranking. Always compare equivalent outputs before speed.
 
+### E09. One pipe case and twelve ratios
+
+The earlier summary gave the Python pipe case a ratio of 1.50. That number summarized twelve configurations, not the pipe case.
+For a checked pipe with **zero spikes**, Python took 1.69 times as long and Rust took 1.22 times as long.
+These are exploratory comparisons of two earlier builds, not RC8 timings.
+
+[Protocol 2](../benchmarks/comparison/PROTOCOL-2.md) used `c701f56` on AC power on 2 November 2026.
+[Protocol 3](../benchmarks/comparison/PROTOCOL-3.md) used `36ddbd2` on battery on 18 November.
+Each study had three blocks of 140 configurations. The table uses the median of three block medians for each configuration.
+Divide the later time by the earlier time before rounding. A ratio above one means the later run took longer.
+
+The first three numeric columns describe only the checked pipe without spikes.
+The last two use four links or modes at 0, 127 and 1,788 spikes, with the same language on both ends.
+The modes are checked pipes, unchecked pipes, Unix sockets and TCP.
+
+<!-- timings-ratios:begin -->
+| Client and owner | Protocol 2 (µs) | Protocol 3 (µs) | Pipe ratio | Median of 12 ratios | Range of 12 ratios |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rust | 9.000 | 10.958 | 1.22 | 1.15 | 0.95 to 1.30 |
+| Python | 38.833 | 65.583 | 1.69 | 1.50 | 1.23 to 1.78 |
+
+- Rust pipe block medians (µs): 8.959, 9.000, 9.125 vs. 10.916, 10.958, 10.958.
+- Python pipe block medians (µs): 32.750, 40.833, 38.833 vs. 66.458, 65.583, 37.833.
+- Outside NCP 2, 49 of 100 configurations changed by more than 3% in either direction.
+<!-- timings-ratios:end -->
+
+The Python block ranges overlap. The days, power sources and client programs differ.
+The original statement that every other system stayed within 3% does not hold for individual configurations.
+This comparison cannot isolate the cost of an SDK change. The [alternating diagnostic](../benchmarks/comparison/speed-by-revision/README.md) is a separate experiment.
+
+Run `python3 -IBS benchmarks/revision_ratios.py` to check all 840 scheduled runs and this table.
+The [checker](../benchmarks/revision_ratios.py) rejects altered inputs and a table that exchanges the two Python ratios.
+It uses retained run summaries, not a new sample of individual calls.
+
 ## Reproduce the review
 
 Use the repository root, an empty build directory and a separate output directory.
@@ -379,6 +431,7 @@ git show 4dc4746c440ec8e4ca75b5f068ce00d634f69ae7:README.md > "$work/earlier.md"
 "$PYTHON" -IBS benchmarks/review_early_table.py "$work/earlier.md"
 "$PYTHON" -IBS benchmarks/coverage_ncp2.py
 "$PYTHON" -IBS benchmarks/readme_times.py --emit
+"$PYTHON" -IBS benchmarks/readme_times.py --emit-design
 "$PYTHON" -IBS benchmarks/nest-campaign/step-replay/analyze.py
 "$PYTHON" -OIBS benchmarks/nest-campaign/step-replay/analyze.py
 scripts/check_ncp2.sh

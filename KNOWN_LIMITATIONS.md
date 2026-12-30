@@ -7,8 +7,8 @@ hidden by a version bump, optimistic default, model review, or local-only test.
 
 ## Formal and empirical scope
 
-- **Model scope.** The [48 protocol claims and six further results](formal/README.md)
-  concern Lean 4 models. They use only `propext`, `Classical.choice`, and `Quot.sound`
+- **Model scope.** The [48 protocol claims and six projection results](formal/README.md) concern Lean 4 models.
+  The [20 operational claims](formal/COVERAGE.md) address selected concurrency, recovery, recording and scheduling decisions. They use only `propext`, `Classical.choice`, and `Quot.sound`
   among axioms. The fresh checker replays `AllProofs`. Each of 51 selected model
   changes affects its target proof. Rule 5.7 still requires evidence before retaining
   a history after restart. `ClientTruthfulAcrossRestarts` assumes separate openings
@@ -33,20 +33,15 @@ hidden by a version bump, optimistic default, model review, or local-only test.
 - **One author.** The same author wrote the specification, both SDKs, the vectors,
   the Lean models, and the model checks. The two SDKs are two implementations by
   one author. The [Go witness](conformance/go/README.md) is separate source written from the specification and vectors, not a third-party implementation or full SDK.
-- **Speed and comparison limits.** Revision 3 rebuilt both SDKs around pure state
-  machines and slowed small Python calls by 1.5x. Hot-path optimization in December
-  2026 (`3d9e213`) recovered that slowdown without changing wire rules or immutable
-  state: in the [third speed bisection](benchmarks/comparison/speed-by-revision/README.md#third-run),
-  Python dropped to 35.6 µs (0.913 times the selected median or 0.909 times the full
-  median of pre-rev-1 protocol 2) and Rust dropped to 9.5 µs. In
-  [comparison protocol 6](benchmarks/comparison/README.md#results-of-protocol-6),
-  a small call (0 spikes per call) takes 9.7 µs in Rust and 34.5 µs in Python.
-  The Python and HTTP medians reverse order between blocks at 1,788 spikes (H5 and
-  R1 failed), and the 150 µs NEST wall-time target failed at 10,000 neurons and 5 ms
-  (G3: 264.0 µs). A comparison of medians cannot certify a deadline.
-- **Single-host evidence only.** All benchmark and fault campaigns ran on one macOS
-  laptop over local links and loopback TCP. None of the benchmarks or fault campaigns
-  ran on Linux or across separate hosts. Only the test gates run on Linux in hosted CI.
+- **Speed.** The [November comparison](docs/NCP-2-EVIDENCE.md#e09-one-pipe-case-and-twelve-ratios) used different days and power sources.
+  A Python pipe call with zero spikes took 1.69 times as long in the later study. The median of twelve ratios was 1.50.
+  The [December diagnostic](benchmarks/comparison/speed-by-revision/README.md#third-run) measured 35.6 µs for Python and 9.5 µs for Rust at `3d9e213`.
+  Neither result measures revision 8.
+- **Missed targets.** [Comparison protocol 6](benchmarks/comparison/README.md#results-of-protocol-6) did not establish H5 or R1.
+  Python and HTTP changed order between blocks at 1,788 spikes.
+  With 10,000 neurons and 5 ms steps, the [Rust wall-time difference](docs/NCP-2-EVIDENCE.md#e07-two-nest-timing-questions) was 264.0 µs per exchange. G3 required at most 150 µs.
+- **One computer.** The listed timing and fault studies used a macOS laptop with local links and loopback TCP.
+  [Local Linux containers](benchmarks/linux-local/README.md) share a kernel. Neither those containers nor hosted test jobs establish behavior across physical hosts.
 
 ## Implementation and protocol boundaries
 
@@ -57,20 +52,20 @@ hidden by a version bump, optimistic default, model review, or local-only test.
   identifiers from the operating system generator through `getrandom` on every
   platform and panics if that generator fails rather than falling back to a weaker
   source (rule 7.1.5).
-- **Recovery.** Never restore a session after an owner restart. A lost reply can leave a start unknown.
-  Lockstep can resolve some starts with an exact matching identity and tick. A negative verdict needs
-  the same history and evidence for every start, including failed and overlapping steps.
-  A monitor clock is not a checkpoint. Rounds revision 3 alone has no lost-result recovery.
-- **Dispatch.** A [checked call](docs/design/checked-calls.md) can bound the time to an owner decision,
-  not time to completion or actuation. A [topology](python/examples/topology.md) cannot roll back a partial tick.
-  The [IPC selector](bindings/iceoryx2/README.md) trusts the launcher's route evidence. Never transfer
-  an outstanding operation to another connection or silently reduce protection.
+- **Recovery.** Never restore a live opening. A replacement Lockstep writer needs a successful `take`, not just the tick or term.
+  An exact matching request and tick establish a start, not completion.
+  A negative verdict needs the exact prior clock and history. After restart it also needs a consistent state and evidence across all starts.
+  Include failed and in-flight steps. See [checkpoint limits](spec/NCP-2-LOCKSTEP.md#71-checkpoint-procedure-informative).
+  The [optional round lookup](docs/NCP-2-ROUND-RECEIPTS.md) only returns retained evidence. Absence is not a refusal.
+- **Dispatch.** A [checked call](docs/design/checked-calls.md) tests the opening lease on the owner clock just before admitting the callback.
+  The deadline does not force a decision, callback start, completion or physical action by a given time.
+  A [topology](python/examples/topology.md) cannot roll back a partial tick.
+  The [route selector](bindings/iceoryx2/README.md) trusts the launcher's evidence. Never move a pending call to another connection.
+
 - **Dependencies.** The current [dependency status](SECURITY.md#dependency-status) distinguishes a disabled
   feature from a patched library, and the optional plot stack from the measurement tools.
-- **Profiles without production consumers.** No external consumer exercises streams,
-  the Zenoh binding, contract schemas, authenticated frames, feature operations,
-  decline reasons, `ncp.reasons`, lockstep, or rounds in production yet.
-- **Streams** provide ordering and loss detection, not guaranteed delivery.
+- **Consumers.** The [inventory](docs/design/NCP-2-MIGRATION.md#current-consumer-inventory) covers specific components. It does not establish production use of any profile.
+- **Streams.** A sequence jump reveals a gap. Without another message, the subscriber may never detect a lost final message.
 
 ## Safety and scientific non-claims
 

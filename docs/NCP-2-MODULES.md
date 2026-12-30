@@ -23,6 +23,8 @@ The [two-world example](https://github.com/sepahead/crebain/blob/89ef72fe93ef155
 
 For one network and one robot, keep the same rules and omit the scheduler if there is only one sequential path. For multiple sources, keep a single writer for the target even when several inputs reach the same part. A thread-bound kernel can run in its own service process, with calls from the worker pool. The caller must prevent aliases of the same underlying mutable state. The scheduler cannot detect them.
 
+The [NEST examples](NCP-2-NEST.md) separate scheduler workers from NEST threads. They show how to keep precise times and where to put an electrical synapse. Two cells in different NEST threads can still share one solver and one writer.
+
 ## Add only what you need
 
 | Decision | Component and owner | Failure boundary |

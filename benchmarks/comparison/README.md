@@ -134,8 +134,11 @@ All values are in [`results-3/summary.md`](results-3/summary.md).
 
 Exploratory results:
 
-- **Revision 7 is slower than the SDKs before revision 3.** [`results-3/revisions.md`](results-3/revisions.md) compares each NCP 2 configuration with protocol 2. Up to 1,788 spikes/call, the median ratio is 1.21 in Rust (0.95 to 1.51) and 1.50 in Python (1.23 to 1.78): 11.0 µs against 9.0 µs at 0 spikes/call in Rust, and 65.6 µs against 38.8 µs in Python. At 1 MiB, where SHA-256 dominates, ratios are 0.99 to 1.07. Other systems stayed within 0.97 to 1.03, so the slowdown came from the SDKs. The [speed bisection](speed-by-revision/README.md) isolates nearly all of it to revision 3.
-- **Where the time goes in Python.** Profiling 6,100 pipe calls at protocol 2 and revision 7 shows about 36 percent more function calls per side. Revision 3 rewrote both SDKs as pure state machines for model checking, adding `dataclasses.replace` copies, full message validation (`check_request`, `check_response`), extra layers, and observer events. (Protocol 6 later recovered this entire Python overhead.)
+- **Exploratory comparison with protocol 2.** The [individual ratios](results-3/revisions.md) for a checked pipe without spikes were 1.22 in Rust and 1.69 in Python.
+  Across [twelve configurations per language](../../docs/NCP-2-EVIDENCE.md#e09-one-pipe-case-and-twelve-ratios), the median ratios were 1.15 in Rust and 1.50 in Python.
+  The studies used different days and power sources. Outside NCP 2, 49 of 100 configurations moved by more than 3%.
+- **Python profile.** The [alternating diagnostic](speed-by-revision/README.md#results) found the largest increase between revisions 2 and 3.
+  The extra work included state copies, message checks and observer calls. A function count is not a measurement of time per function.
 - **The same integrity check at every payload size.** In Rust, NCP 2 stayed fastest with SHA-256 at every N, including 1 MiB (895.1 µs against 1,154.2 µs for Zenoh). In Python, ZeroMQ IPC beat revision 7 at 0 and 127 spikes/call (58.5 and 60.0 µs against 65.6 and 75.0 µs), and Zenoh TCP led at 1,788 spikes/call (86.7 µs against 99.8 µs), while NCP 2 led at 1 MiB (813.8 µs against 862.8 µs for Zenoh).
 
 ## Protocol 4
@@ -219,8 +222,11 @@ The 420 runs ran on 15 December 2026 from 04:01 to 04:15 UTC on clean commit `c0
 </picture>
 </a>
 
-- **A small call (0 spikes/call, ~16 B):** **9.7 µs** in Rust over a pipe (10.2 µs Unix, 25.2 µs TCP) and **34.5 µs** in Python over a pipe (34.9 µs Unix, 47.8 µs TCP). That is 0.66x of protocol 5 in Python (`52.4` to `34.5 µs`) and 0.89x of pre-revision-1 protocol 2 (`38.8` to `34.5 µs`).
-- **Matching SHA-256 integrity:** NCP 2 is the fastest measured protocol at every payload size (0, 127, 1,788, and 87,381 spikes per call, ~16 B to 1 MiB) in both Rust and Python (pipe for 0 to 1,788 spikes per call, Unix socket at 1 MiB: 763.2 against 811.0 µs for Zenoh and 826.5 µs for HTTP/1.1).
+- **Checked pipe without spikes.** The Rust median was 9.7 µs. The Python median was 34.5 µs.
+  The Python median in protocol 5 was 52.4 µs. This comparison did not alternate programs in one run.
+- **The same link matters.** With matching digest checks and a 1 MiB reply, Python NCP 2 took 763.2 µs over a Unix socket.
+  Over TCP it took 898.6 µs. On that same link Zenoh took 811.0 µs and HTTP/1.1 took 826.5 µs.
+  The [generated comparison](../../docs/design/NCP-2-COMPARISON.md#benchmark-summary-across-comparisons) keeps the link fixed. A raw pipe with a digest is a separate control.
 - Additional Protocol 6 vector figures: [calls](results-6/figures/calls_light.svg) ([dark](results-6/figures/calls_dark.svg)), [NCP 2 vs NCP 1.0.1](results-6/figures/versions_light.svg) ([dark](results-6/figures/versions_dark.svg)), [pipe decomposition](results-6/figures/decomposition_light.svg) ([dark](results-6/figures/decomposition_dark.svg)), and [p50/p95/p99 tails](results-6/figures/tails_light.svg) ([dark](results-6/figures/tails_dark.svg)).
 
 ## Correction to the protocol

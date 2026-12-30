@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="1600" height="683" viewBox="0 0 1600 683" role="img" aria-labelledby="ncp2-spike-title ncp2-spike-desc">
+<title id="ncp2-spike-title">A spike before the grid point</title>
+<desc id="ncp2-spike-desc">The ninth one-millisecond reply included a spike from cell 1. The integer grid step gives 8.6 ms. Subtract the binary64 offset to get about 8.5638066 ms. The first eight spike reads were empty. NCP 2 is UNRELEASED. It is not release or certification evidence.</desc>
+<defs>
+<style>.s{font-family:'Source Sans Pro', 'Source Sans 3', Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif}.r{font-family:'Latin Modern Roman', 'LM Roman 10', 'Times New Roman', 'Liberation Serif', Times, serif}</style>
+<pattern id="ncp2-spike-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="12" stroke="#E5BA48" stroke-width="3"/></pattern>
+</defs>
+<rect width="1600" height="683" fill="#0D1826"/>
+<path d="M52 66 L1548 66" stroke="#2C435D" stroke-width="2" fill="none" stroke-linecap="butt"/>
+<path d="M52 66 L260 66" stroke="#E5BA48" stroke-width="7" fill="none" stroke-linecap="butt"/>
+<path d="M144 279 L1456 279" stroke="#9DB0C0" stroke-width="3" fill="none" stroke-linecap="butt"/>
+<path d="M981.1 279 L1456 279" stroke="#4EC6C2" stroke-width="8" fill="none" stroke-linecap="butt"/>
+<path d="M144 261 L144 297" stroke="#6FA8DC" stroke-width="4" fill="none" stroke-linecap="butt"/>
+<path d="M1456 261 L1456 297" stroke="#6FA8DC" stroke-width="4" fill="none" stroke-linecap="butt"/>
+<circle cx="981.1" cy="279" r="12" fill="#4EC6C2"/>
+<rect x="52" y="419" width="155.6" height="99" rx="8" fill="#142336" stroke="#2C435D" stroke-width="3"/>
+<rect x="219.6" y="419" width="155.6" height="99" rx="8" fill="#142336" stroke="#2C435D" stroke-width="3"/>
+<rect x="387.1" y="419" width="155.6" height="99" rx="8" fill="#142336" stroke="#2C435D" stroke-width="3"/>
+<rect x="554.7" y="419" width="155.6" height="99" rx="8" fill="#142336" stroke="#2C435D" stroke-width="3"/>
+<rect x="722.2" y="419" width="155.6" height="99" rx="8" fill="#142336" stroke="#2C435D" stroke-width="3"/>
+<rect x="889.8" y="419" width="155.6" height="99" rx="8" fill="#142336" stroke="#2C435D" stroke-width="3"/>
+<rect x="1057.3" y="419" width="155.6" height="99" rx="8" fill="#142336" stroke="#2C435D" stroke-width="3"/>
+<rect x="1224.9" y="419" width="155.6" height="99" rx="8" fill="#142336" stroke="#2C435D" stroke-width="3"/>
+<rect x="1392.4" y="419" width="155.6" height="99" rx="8" fill="#172B42" stroke="#4EC6C2" stroke-width="3"/>
+<rect x="52" y="546" width="1496" height="97" rx="10" fill="#1B2E43" stroke="#2C435D" stroke-width="2"/>
+<path d="M80 546 L228 546" stroke="#E5BA48" stroke-width="5" fill="none" stroke-linecap="butt"/>
+<text x="52" y="46" class="s" font-size="24" fill="#9DB0C0" font-weight="700" letter-spacing="2">NCP 2   /   NEST 3.10.0   /   PRECISE SPIKES</text>
+<text x="52" y="114" class="s" font-size="38" fill="#6FA8DC" font-weight="700">When did cell 1 fire, and when could the host know?</text>
+<text x="52" y="173" class="s" font-size="25" fill="#9DB0C0" font-weight="600">128 cells   ·   Seed 20261271   ·   One NEST thread   ·   0.1 ms grid   ·   1 ms between reads</text>
+<text x="144" y="239" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Step 85</text>
+<text x="144" y="336" class="s" font-size="28" fill="#FAF8F2" font-weight="700" text-anchor="middle">8.5 ms</text>
+<text x="1456" y="239" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Step 86</text>
+<text x="1456" y="336" class="s" font-size="28" fill="#FAF8F2" font-weight="700" text-anchor="middle">8.6 ms</text>
+<text x="981.1" y="239" class="s" font-size="25" fill="#4EC6C2" font-weight="700" text-anchor="middle">Spike</text>
+<text x="981.1" y="336" class="s" font-size="28" fill="#FAF8F2" font-weight="700" text-anchor="middle">8.5638066 ms</text>
+<text x="1218.6" y="265" class="s" font-size="25" fill="#4EC6C2" font-weight="700" text-anchor="middle">Offset 0.0361934 ms</text>
+<text x="52" y="394" class="s" font-size="26" fill="#FAF8F2" font-weight="700">Spikes in each 1 ms reply</text>
+<text x="129.8" y="459" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Reply 1</text>
+<text x="129.8" y="496" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">Empty</text>
+<text x="297.3" y="459" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Reply 2</text>
+<text x="297.3" y="496" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">Empty</text>
+<text x="464.9" y="459" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Reply 3</text>
+<text x="464.9" y="496" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">Empty</text>
+<text x="632.4" y="459" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Reply 4</text>
+<text x="632.4" y="496" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">Empty</text>
+<text x="800" y="459" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Reply 5</text>
+<text x="800" y="496" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">Empty</text>
+<text x="967.6" y="459" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Reply 6</text>
+<text x="967.6" y="496" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">Empty</text>
+<text x="1135.1" y="459" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Reply 7</text>
+<text x="1135.1" y="496" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">Empty</text>
+<text x="1302.7" y="459" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Reply 8</text>
+<text x="1302.7" y="496" class="s" font-size="24" fill="#9DB0C0" font-weight="600" text-anchor="middle">Empty</text>
+<text x="1470.2" y="459" class="s" font-size="24" fill="#6FA8DC" font-weight="700" text-anchor="middle">Reply 9</text>
+<text x="1470.2" y="496" class="s" font-size="25" fill="#4EC6C2" font-weight="700" text-anchor="middle">6 spikes</text>
+<text x="84" y="584" class="s" font-size="24" fill="#9DB0C0" font-weight="600">READ THE EVENT, NOT ONLY THE TOTAL</text>
+<text x="84" y="622" class="r" font-size="25" fill="#FAF8F2">Subtract the offset from the grid time. Keep the cell, step, 64-bit offset and reply number for every spike.</text>
+</svg>
